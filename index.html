@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웹앱 전시장</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,"Noto Sans KR",sans-serif;background:#f4f6fb;color:#1c2333}
+[hidden]{display:none!important}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px}
+.primary{background:#3157d5;color:#fff;font-weight:700}
+.primary:disabled{background:#aab3cc;cursor:default}
+#entry{max-width:420px;margin:0 auto;padding:6vh 20px}
+#entry h1{text-align:center;margin-bottom:24px}
+#entry label{display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:20px}
+#entry label span{width:60px}
+#entry select,#entry input{flex:1;padding:12px;font-size:20px;border:2px solid #cdd4e6;border-radius:10px;background:#fff;min-width:0}
+#enterBtn{width:100%;padding:16px;font-size:22px;margin-top:8px}
+#entryMsg{color:#c62828;text-align:center;margin-top:10px;min-height:1.4em}
+header{position:sticky;top:0;background:#fff;box-shadow:0 2px 8px #0001;padding:10px 14px;z-index:2}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+#who{font-weight:700}
+#sync{font-size:14px;color:#666;margin-left:auto}
+.small{padding:8px 12px;background:#e8ecf8;font-size:15px}
+#tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}
+#tabs button{padding:12px 4px;background:#e8ecf8;font-weight:700;font-size:17px}
+#tabs button.on{background:#3157d5;color:#fff}
+@media(max-width:700px){#tabs{grid-template-columns:repeat(3,1fr)}}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;padding:16px}
+.card{background:#fff;min-height:110px;padding:16px;font-size:21px;font-weight:700;box-shadow:0 2px 8px #0001;position:relative;word-break:break-all;color:inherit}
+.card.done{background:#e8f6ea}
+.card small{display:block;color:#e49b00;font-size:18px;margin-top:6px}
+.empty{grid-column:1/-1;text-align:center;color:#777;padding:40px}
+#viewer{position:fixed;inset:0;background:#fff;z-index:5;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;gap:10px;padding:8px;background:#1c2333;color:#fff}
+#bar b{flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#bar button{padding:10px 16px;font-weight:700;white-space:nowrap}
+#rateBtn{background:#ffc531;color:#1c2333}
+#rateBtn:disabled{background:#59617a;color:#cfd4e4;cursor:default}
+#frameBox{flex:1;display:flex}
+#frameBox iframe{flex:1;border:0;width:100%}
+#modal{position:fixed;inset:0;background:#0008;z-index:9;display:flex;align-items:center;justify-content:center;padding:16px}
+.box{background:#fff;border-radius:16px;padding:24px;max-width:440px;width:100%;text-align:center}
+.box h2{margin-bottom:14px;word-break:break-all;font-size:22px}
+#stars button{background:none;font-size:52px;color:#ccd1de;padding:0 4px}
+#stars button.on{color:#ffb400}
+.box .row{justify-content:center;margin-top:18px}
+.box .row button{padding:12px 28px;font-size:18px}
+#modalMsg{margin-top:10px;color:#555;min-height:1.4em}
+</style>
+</head>
+<body>
+<section id="entry">
+  <h1>⭐ 웹앱 전시장</h1>
+  <form id="entryForm" novalidate>
+    <label><span>학년</span><select id="g"><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option></select></label>
+    <label><span>반</span><select id="c"><option value="">선택</option><option value="1">1반</option><option value="2">2반</option><option value="3">3반</option><option value="4">4반</option><option value="5">5반</option><option value="6">6반</option></select></label>
+    <label><span>번호</span><input id="n" type="number" inputmode="numeric" min="1" max="40"></label>
+    <button class="primary" id="enterBtn">입장하기</button>
+    <div id="entryMsg"></div>
+  </form>
+</section>
+
+<section id="gallery" hidden>
+  <header>
+    <div class="row">
+      <span id="who"></span><span id="count"></span><span id="sync"></span>
+      <button class="small" id="reload">🔄 새 앱 확인</button>
+      <button class="small" id="logout">나가기</button>
+    </div>
+    <div id="tabs"></div>
+  </header>
+  <div id="grid"></div>
+</section>
+
+<section id="viewer" hidden>
+  <div id="bar"><button id="back">← 목록</button><b id="appName"></b><button id="rateBtn"></button></div>
+  <div id="frameBox"></div>
+</section>
+
+<div id="modal" hidden>
+  <div class="box">
+    <h2 id="modalTitle"></h2>
+    <div id="stars"></div>
+    <div id="modalMsg"></div>
+    <div class="row"><button class="small" id="cancel">닫기</button><button class="primary" id="ok">평가 저장</button></div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+'use strict';
+const SERVER = (window.SHOW_CONFIG || {}).SERVER_URL || '';
+const NEED_MS = 10000;               // 10초 이상 사용해야 평가
+const LETTERS = ['A','B','C','D','E','F'];
+const Q_KEY = 'wsx_queue', V_PREFIX = 'wsx_voted_';
+const $ = id => document.getElementById(id);
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+let me = null, apps = [], teamClass = [], tab = 0, voted = {}, state = 'unknown';
+let queue = store.get(Q_KEY, []);
+const used = {};                     // 앱별 사용 시간(ms)
+let current = null, tick = null, lastTick = 0, checking = false;
+
+/* ---------- 학생별 고정 랜덤 (반·번호가 같으면 항상 같은 결과) ---------- */
+function hash(s){ let h = 2166136261; for(const ch of s){ h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed){ return () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function teamsFor(m){
+  const first = ((m.n - 1) + (m.c - 1)) % 6 + 1;       // A개발팀이 되는 반: 고르게 나눔
+  const rest = [1,2,3,4,5,6].filter(x => x !== first);
+  const r = rng(hash(`team-${m.g}-${m.c}-${m.n}`));
+  for(let i = rest.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  return [first, ...rest];
+}
+const orderKey = a => hash(`app-${me.g}-${me.c}-${me.n}-${a.c}-${a.name}`);
+const appId = a => a.c + '/' + a.file.normalize('NFC');
+const myId = () => `${me.g}-${me.c}-${me.n}`;
+
+/* ---------- 저장 서버 ---------- */
+async function api(body, timeout = 20000){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
+  try{
+    const res = await fetch(SERVER, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body), signal:ctl.signal});
+    const data = await res.json();
+    if(!data.ok) throw new Error(data.error || 'error');
+    return data;
+  } finally { clearTimeout(t); }
+}
+
+let sending = false, sendTimer = null, fails = 0, notice = '';
+function schedule(ms){ clearTimeout(sendTimer); sendTimer = setTimeout(flush, ms); }
+async function flush(){
+  if(!SERVER || sending || !queue.length) return;
+  sending = true;
+  const batch = queue.slice(0, 10);
+  try{
+    const r = await api({action:'vote', votes:batch});
+    state = r.state;
+    const handled = new Set([...(r.saved || []), ...(r.rejected || [])]);
+    const refused = batch.filter(v => (r.rejected || []).includes(v.id));
+    queue = queue.filter(v => !handled.has(v.id));
+    store.set(Q_KEY, queue);
+    if(refused.length){
+      for(const v of refused){
+        const sid = `${v.g}-${v.c}-${v.n}`, key = v.ac + '/' + v.file;
+        const map = store.get(V_PREFIX + sid, {}); delete map[key]; store.set(V_PREFIX + sid, map);
+        if(me && sid === myId()) delete voted[key];
+      }
+      notice = state === 'closed' ? '평가가 마감되어 저장되지 않았어요' : state === 'ready' ? '아직 평가 시작 전이라 저장되지 않았어요' : '저장되지 않은 평가가 있어요';
+      render(); updateRateBtn();
+    }
+    fails = 0;
+  }catch(e){ fails++; }
+  sending = false;
+  showSync();
+  if(queue.length) schedule((fails ? Math.min(30000, 3000 * 2 ** (fails - 1)) : 800) + Math.random() * 2000);
+}
+function showSync(){
+  const el = $('sync');
+  if(!SERVER) el.textContent = '⚠ 저장 연결 전(연습 화면)';
+  else if(queue.length) el.textContent = `⏳ 저장 중 ${queue.length}개`;
+  else el.textContent = notice;
+}
+addEventListener('online', () => schedule(Math.random() * 2000));
+
+async function syncMine(attempt = 0){
+  if(!SERVER || !me) return;
+  const who = myId();
+  const before = new Set(Object.keys(voted));
+  try{
+    const r = await api({action:'enter', g:me.g, c:me.c, n:me.n});
+    if(!me || myId() !== who) return;
+    state = r.state;
+    const merged = Object.assign({}, r.votes);
+    for(const v of queue) if(`${v.g}-${v.c}-${v.n}` === who) merged[v.ac + '/' + v.file] = v.stars;
+    for(const k in voted) if(!before.has(k)) merged[k] = voted[k];   // 확인하는 사이에 한 평가
+    voted = merged; store.set(V_PREFIX + who, voted);
+    render(); updateRateBtn();
+  }catch(e){
+    if(attempt < 4) setTimeout(() => { if(me && myId() === who) syncMine(attempt + 1); }, 3000 * (attempt + 1) + Math.random() * 3000);
+  }
+}
+
+/* ---------- 앱 목록 ---------- */
+async function loadApps(){
+  try{
+    const res = await fetch('apps.json?t=' + Date.now(), {cache:'no-store'});
+    if(!res.ok) throw 0;
+    apps = (await res.json()).apps;
+    return true;
+  }catch(e){ return false; }
+}
+
+function render(){
+  if(!me) return;
+  $('who').textContent = `${me.g}학년 ${me.c}반 ${me.n}번`;
+  $('count').textContent = `내 평가 ${apps.filter(a => voted[appId(a)]).length}/${apps.length}`;
+  $('tabs').replaceChildren(...LETTERS.map((L, i) => {
+    const b = document.createElement('button');
+    b.textContent = L + '개발팀'; b.className = i === tab ? 'on' : '';
+    b.onclick = () => { tab = i; render(); scrollTo(0, 0); };
+    return b;
+  }));
+  const list = apps.filter(a => a.c === teamClass[tab]).sort((a, b) => orderKey(a) - orderKey(b));
+  const cards = list.map(a => {
+    const b = document.createElement('button');
+    const s = voted[appId(a)];
+    b.className = 'card' + (s ? ' done' : '');
+    b.textContent = a.name;
+    if(s){ const m = document.createElement('small'); m.textContent = '✔ ' + '★'.repeat(s); b.appendChild(m); }
+    b.onclick = () => openApp(a);
+    return b;
+  });
+  if(!cards.length){ const d = document.createElement('div'); d.className = 'empty'; d.textContent = '아직 올라온 앱이 없어요.'; cards.push(d); }
+  $('grid').replaceChildren(...cards);
+  showSync();
+}
+
+/* ---------- 앱 실행 ---------- */
+function openApp(a){
+  current = a;
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock');
+  f.setAttribute('allow', 'web-share; clipboard-write; vibrate; autoplay');
+  f.src = `apps/${a.c}/${encodeURIComponent(a.file)}?v=${a.v}`;
+  $('frameBox').replaceChildren(f);
+  $('appName').textContent = a.name;
+  $('viewer').hidden = false;
+  history.pushState({app:1}, '');
+  lastTick = Date.now();
+  clearInterval(tick);
+  tick = setInterval(() => {
+    const now = Date.now();
+    if(!document.hidden) used[appId(current)] = (used[appId(current)] || 0) + Math.min(now - lastTick, 1000);
+    lastTick = now;
+    updateRateBtn();
+  }, 250);
+  updateRateBtn();
+}
+function updateRateBtn(){
+  if(!current || checking) return;
+  const b = $('rateBtn'), s = voted[appId(current)];
+  const left = Math.ceil((NEED_MS - (used[appId(current)] || 0)) / 1000);
+  if(s){ b.disabled = true; b.textContent = '✔ 평가함 ' + '★'.repeat(s); }
+  else if(left > 0){ b.disabled = true; b.textContent = `★ 평가하기 (${left}초)`; }
+  else { b.disabled = false; b.textContent = '★ 평가하기'; }
+}
+function closeApp(){
+  if(!current) return;
+  clearInterval(tick); current = null;
+  $('frameBox').replaceChildren(); $('viewer').hidden = true; $('modal').hidden = true;
+  render();
+}
+$('back').onclick = () => { closeApp(); if(history.state && history.state.app) history.back(); };   // 화면의 ← 목록
+addEventListener('popstate', () => closeApp());                                            // 태블릿의 뒤로 가기
+
+/* ---------- 별점 ---------- */
+let picked = 0;
+function drawStars(){
+  [...$('stars').children].forEach((b, i) => b.classList.toggle('on', i < picked));
+  $('ok').disabled = !picked;
+}
+for(let i = 1; i <= 5; i++){
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = '★'; b.setAttribute('aria-label', i + '점');
+  b.onclick = () => { picked = i; drawStars(); $('modalMsg').textContent = `${i}점 · 저장하면 바꿀 수 없어요`; };
+  $('stars').appendChild(b);
+}
+$('rateBtn').onclick = async () => {
+  const a = current;
+  if(SERVER && (state === 'ready' || state === 'closed')){
+    checking = true; $('rateBtn').disabled = true; $('rateBtn').textContent = '확인 중…';
+    try{ state = (await api({action:'status'}, 8000)).state; }catch(e){ state = 'unknown'; }
+    checking = false;
+    if(current !== a) return;
+    updateRateBtn();
+  }
+  picked = 0; drawStars();
+  $('modalTitle').textContent = a.name;
+  const blocked = state === 'ready' ? '아직 평가 시작 전이에요. 선생님 안내 후 눌러 주세요.' : state === 'closed' ? '평가가 마감되었어요.' : '';
+  $('stars').hidden = $('ok').hidden = !!blocked;
+  $('modalMsg').textContent = blocked || '별을 눌러 주세요';
+  $('modal').hidden = false;
+};
+$('cancel').onclick = () => { $('modal').hidden = true; };
+$('ok').onclick = () => {
+  if(!picked || !current || voted[appId(current)]) return;
+  const a = current, file = a.file.normalize('NFC');
+  voted[appId(a)] = picked; store.set(V_PREFIX + myId(), voted);
+  if(SERVER){
+    queue = store.get(Q_KEY, queue);
+    queue.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g:me.g, c:me.c, n:me.n, ac:a.c, file, name:a.name, stars:picked, at:Date.now()});
+    store.set(Q_KEY, queue);
+    notice = '✔ 저장됨';
+    schedule(200 + Math.random() * 1500);
+  }
+  $('modal').hidden = true;
+  updateRateBtn(); showSync();
+};
+
+/* ---------- 입장 ---------- */
+$('entryForm').onsubmit = async e => {
+  e.preventDefault();
+  const g = +$('g').value, c = +$('c').value, n = Number($('n').value);
+  if(!c){ $('entryMsg').textContent = '반을 선택해 주세요.'; return; }
+  if(!Number.isInteger(n) || n < 1 || n > 40){ $('entryMsg').textContent = '번호를 바르게 입력해 주세요.'; return; }
+  $('enterBtn').disabled = true; $('entryMsg').textContent = '';
+  const ok = await loadApps();
+  $('enterBtn').disabled = false;
+  if(!ok){ $('entryMsg').textContent = '앱 목록을 불러오지 못했어요. 다시 눌러 주세요.'; return; }
+  me = {g, c, n}; teamClass = teamsFor(me); tab = 0; state = 'unknown'; notice = '';
+  voted = store.get(V_PREFIX + myId(), {});
+  for(const k in used) delete used[k];
+  $('entry').hidden = true; $('gallery').hidden = false;
+  render();
+  setTimeout(syncMine, Math.random() * 2500);   // 170명이 한꺼번에 몰리지 않게
+};
+$('logout').onclick = () => { me = null; $('gallery').hidden = true; $('entry').hidden = false; $('entryForm').reset(); };
+$('reload').onclick = async () => {
+  const b = $('reload'); b.disabled = true;
+  const ok = await loadApps(); render();
+  if(!ok) $('sync').textContent = '목록을 불러오지 못했어요';
+  setTimeout(() => b.disabled = false, 5000);
+};
+showSync();
+if(queue.length) schedule(1000 + Math.random() * 3000);
+</script>
+</body>
+</html>

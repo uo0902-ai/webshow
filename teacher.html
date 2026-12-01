@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전시장 교사 페이지</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,"Noto Sans KR",sans-serif;background:#f4f6fb;color:#1c2333;padding:16px;max-width:1100px;margin:auto}
+[hidden]{display:none!important}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:8px;padding:9px 14px;background:#e3e8f6}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:#3157d5;color:#fff;font-weight:700}
+input,select{padding:9px;border:1px solid #c6cde0;border-radius:8px}
+h1{font-size:22px;margin-bottom:12px}h2{font-size:18px;margin-bottom:10px}
+.panel{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px #0001}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav{margin-bottom:12px}nav button.on{background:#3157d5;color:#fff}
+.classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:12px 0}
+.drop{border:2px dashed #9aa7cc;border-radius:12px;padding:10px;min-height:150px;background:#fafbff}
+.drop.over{background:#e5ecff;border-color:#3157d5}
+.drop h3{font-size:16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.item{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #eef0f7}
+.item span{flex:1;word-break:break-all}
+.item button{padding:4px 8px;font-size:13px}
+.new{color:#1a7f37;font-weight:700}.del{text-decoration:line-through;color:#c62828}
+.warn{color:#c62828;font-size:13px}
+.msg{margin-top:8px;min-height:1.4em;white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{border-bottom:1px solid #e5e8f2;padding:7px;text-align:center}
+td.l{text-align:left;word-break:break-all}
+.dim{color:#888}
+#preview{position:fixed;inset:0;background:#fff;z-index:9;display:flex;flex-direction:column}
+#preview iframe{flex:1;border:0}
+#preview .row{padding:8px;background:#1c2333;color:#fff}
+#stateNow{font-weight:700;font-size:18px}
+</style>
+</head>
+<body>
+<h1>🧑‍🏫 웹앱 전시장 · 교사 페이지</h1>
+
+<div class="panel" id="login">
+  <form id="loginForm" class="row">
+    <input id="pw" type="password" placeholder="교사 비밀번호" autocomplete="current-password">
+    <button class="primary">들어가기</button>
+  </form>
+  <div class="msg" id="loginMsg"></div>
+</div>
+
+<div id="main" hidden>
+  <nav class="row">
+    <button data-tab="publish" class="on">① 앱 게시</button>
+    <button data-tab="control">② 평가 제어</button>
+    <button data-tab="result">③ 결과</button>
+    <button data-tab="students">④ 참여 현황</button>
+    <button data-tab="test">⑤ 수업 전 시험</button>
+  </nav>
+
+  <section data-panel="publish" class="panel">
+    <h2>앱 게시 — 파일 이름이 곧 앱 이름입니다</h2>
+    <div class="row">
+      <label>GitHub 계정 <input id="owner" size="14"></label>
+      <label>저장소 <input id="repo" size="14"></label>
+      <label>토큰 <input id="token" type="password" size="26" placeholder="github_pat_…" autocomplete="off"></label>
+      <button id="connect">연결</button>
+    </div>
+    <div class="msg" id="connMsg">토큰은 저장하지 않습니다. 이 창을 닫으면 지워집니다.</div>
+    <div class="classes" id="classes"></div>
+    <div class="row"><button class="primary" id="publishBtn" disabled>게시</button><button id="resetBtn">올릴 목록 비우기</button><a id="studentLink" href="index.html" target="_blank">학생 페이지 열기</a></div>
+    <div class="msg" id="pubMsg"></div>
+  </section>
+
+  <section data-panel="control" class="panel" hidden>
+    <h2>평가 제어</h2>
+    <p>지금 상태: <span id="stateNow"></span></p><br>
+    <div class="row">
+      <button data-state="ready">대기 (시작 전)</button>
+      <button data-state="open" class="primary">평가 시작</button>
+      <button data-state="closed">평가 마감</button>
+    </div>
+    <div class="msg" id="ctlMsg"></div>
+  </section>
+
+  <section data-panel="result" class="panel" hidden>
+    <h2>결과</h2>
+    <div class="row">
+      <button class="primary" data-refresh>새로 고침</button>
+      <select id="filter"><option value="0">전체 순위</option><option value="1">1반</option><option value="2">2반</option><option value="3">3반</option><option value="4">4반</option><option value="5">5반</option><option value="6">6반</option></select>
+      <button id="csvBtn">앱별 집계 저장(CSV)</button>
+      <button id="rawBtn">전체 평가 기록 저장(CSV)</button>
+      <label><input type="checkbox" id="auto"> 30초마다 자동</label>
+    </div>
+    <div class="msg" id="resMsg"></div>
+    <table><thead><tr><th>순위</th><th>반</th><th>앱 이름</th><th>평균</th><th>참여</th><th>총점</th></tr></thead><tbody id="resBody"></tbody></table>
+    <p class="dim">순위는 평균 점수 기준입니다. 참여 10명 미만은 "참고"로 표시하고 순위에서 뺍니다.</p>
+  </section>
+
+  <section data-panel="students" class="panel" hidden>
+    <h2>참여 현황</h2>
+    <div class="row"><button class="primary" data-refresh>새로 고침</button><span id="stuSum"></span></div>
+    <table><thead><tr><th>학년</th><th>반</th><th>번호</th><th>평가한 앱 수</th><th>평균으로 준 점수</th><th></th></tr></thead><tbody id="stuBody"></tbody></table>
+    <p class="dim">평가를 한 번도 하지 않은 번호는 목록에 나오지 않습니다. 삭제는 평가를 마감하거나 대기 상태에서만 됩니다.</p>
+  </section>
+
+  <section data-panel="test" class="panel" hidden>
+    <h2>수업 전 시험 — 가상 학생 170명</h2>
+    <p>170명이 5초 안에 입장하고, 1분 동안 평가 510건을 보냅니다. 기록은 시트의 "시험" 탭에만 남습니다. 수업 중에는 누르지 마세요.</p><br>
+    <div class="row"><button class="primary" id="loadBtn">시험 시작</button><button id="clearBtn">시험 기록 지우기</button></div>
+    <div class="msg" id="testMsg"></div>
+  </section>
+</div>
+
+<div id="preview" hidden>
+  <div class="row"><button id="pvClose">← 닫기</button><b id="pvName"></b></div>
+  <div id="pvBox" style="flex:1;display:flex"></div>
+</div>
+
+<script src="config.js"></script>
+<script src="shim.js"></script>
+<script>
+'use strict';
+const SERVER = (window.SHOW_CONFIG || {}).SERVER_URL || '';
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+let pw = '', rows = [];
+const STATE_NAME = {ready:'대기 (시작 전)', open:'평가 진행 중', closed:'마감'};
+const ERR = {bad_password:'비밀번호가 다릅니다.', no_password:'Apps Script의 스크립트 속성에 TEACHER_PASSWORD를 넣어 주세요.', open:'평가를 마감한 뒤에 삭제해 주세요.'};
+
+async function api(body, timeout = 60000){
+  if(!SERVER) throw new Error('config.js에 SERVER_URL이 비어 있습니다.');
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
+  try{
+    const res = await fetch(SERVER, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({...body, pw}), signal:ctl.signal});
+    const d = await res.json();
+    if(!d.ok) throw new Error(ERR[d.error] || d.error);
+    return d;
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- 로그인: 서버가 연결되기 전에도 게시 화면은 쓸 수 있음 ---------- */
+$('loginForm').onsubmit = async e => {
+  e.preventDefault(); pw = $('pw').value;
+  if(!SERVER){ enter('ready'); $('ctlMsg').textContent = $('resMsg').textContent = 'config.js에 SERVER_URL을 넣어야 평가 기능을 쓸 수 있습니다.'; return; }
+  $('loginMsg').textContent = '확인 중…';
+  try{ enter((await api({action:'login'})).state); }
+  catch(err){ $('loginMsg').textContent = err.message; }
+};
+function enter(s){ setStateView(s); $('login').hidden = true; $('main').hidden = false; loadPublished(); }
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.tab);
+  if((b.dataset.tab === 'result' || b.dataset.tab === 'students') && SERVER) refresh();
+});
+
+/* ---------- ① 게시 ---------- */
+let published = [];                 // {c, file}
+const adds = new Map(), dels = new Set();   // 키: "반/파일"
+const guessOwner = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
+$('owner').value = guessOwner;
+$('repo').value = guessOwner ? location.pathname.split('/').filter(Boolean).filter(p => !p.endsWith('.html'))[0] || '' : '';
+
+function cleanName(name){
+  let base = name.normalize('NFC').replace(/\.html?$/i, '').replace(/[\\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '');
+  return (base.slice(0, 60) || '앱') + '.html';
+}
+async function gh(path, opt = {}){
+  const o = $('owner').value.trim(), r = $('repo').value.trim(), t = $('token').value.trim();
+  if(!o || !r || !t) throw new Error('GitHub 계정, 저장소, 토큰을 모두 입력해 주세요.');
+  const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(r)}${path}`, {
+    method: opt.method || 'GET', cache:'no-store',
+    headers:{Authorization:'Bearer ' + t, Accept:'application/vnd.github+json'},
+    body: opt.body ? JSON.stringify(opt.body) : undefined
+  });
+  if(!res.ok){
+    const msg = {401:'토큰이 틀렸거나 만료되었습니다.', 403:'토큰 권한이 부족합니다(Contents: Read and write).', 404:'저장소를 찾지 못했거나 토큰에 이 저장소가 선택되지 않았습니다.'}[res.status];
+    const err = new Error(msg || `GitHub 오류 ${res.status}`); err.status = res.status; throw err;
+  }
+  return res.json();
+}
+async function loadPublished(){
+  try{
+    if($('token').value.trim()){
+      const head = await gh('/git/ref/heads/main');
+      const tree = await gh(`/git/trees/${head.object.sha}?recursive=1`);
+      published = tree.tree.map(x => x.path.match(/^apps\/([1-6])\/([^\/]+\.html?)$/i)).filter(Boolean).map(m => ({c:+m[1], file:m[2]}));
+    }else{
+      const res = await fetch('apps.json?t=' + Date.now(), {cache:'no-store'});
+      published = res.ok ? (await res.json()).apps : [];
+    }
+  }catch(e){ $('connMsg').textContent = e.message; }
+  drawClasses();
+}
+$('connect').onclick = async () => {
+  $('connMsg').textContent = '확인 중…';
+  try{ await gh('/git/ref/heads/main'); $('connMsg').textContent = '✔ 저장소 연결됨'; await loadPublished(); }
+  catch(e){ $('connMsg').textContent = e.message; }
+};
+function addFiles(c, files){
+  const skipped = [];
+  for(const f of files){
+    if(!/\.html?$/i.test(f.name)){ skipped.push(f.name); continue; }
+    const file = cleanName(f.name), key = c + '/' + file;
+    if(adds.has(key)) skipped.push(f.name + ' (같은 이름이 이미 있어 새 파일로 바꿈)');
+    adds.set(key, {c, file, blob:f}); dels.delete(key);
+  }
+  $('pubMsg').textContent = skipped.length ? '확인: ' + skipped.join(', ') : '';
+  drawClasses();
+}
+function drawClasses(){
+  $('classes').replaceChildren(...[1,2,3,4,5,6].map(c => {
+    const pick = el('input', {type:'file', accept:'.html,.htm', multiple:true, hidden:true});
+    pick.dataset.c = c;
+    pick.onchange = () => { addFiles(c, [...pick.files]); };
+    const names = new Map();
+    published.filter(a => a.c === c).forEach(a => names.set(a.file, {file:a.file, live:true}));
+    adds.forEach(a => { if(a.c === c) names.set(a.file, {...(names.get(a.file) || {file:a.file}), add:a}); });
+    const box = el('div', {className:'drop'},
+      el('h3', {}, `${c}반 (${[...names.keys()].filter(f => !dels.has(c + '/' + f)).length}개)`, el('button', {textContent:'파일 고르기', onclick:() => pick.click()})), pick);
+    [...names.values()].sort((a, b) => a.file.localeCompare(b.file, 'ko')).forEach(x => {
+      const key = c + '/' + x.file, gone = dels.has(key);
+      const label = el('span', {textContent:x.file.replace(/\.html?$/i, '') + (x.add ? (x.live ? ' (바꾸기)' : ' (새 파일)') : ''), className: gone ? 'del' : x.add ? 'new' : ''});
+      const item = el('div', {className:'item'}, label);
+      if(x.add) item.append(el('button', {textContent:'미리보기', onclick:() => preview(x.add)}));
+      item.append(el('button', {textContent: gone ? '삭제 취소' : x.add ? '빼기' : '삭제', onclick:() => {
+        if(x.add) adds.delete(key); else if(gone) dels.delete(key); else dels.add(key);
+        drawClasses();
+      }}));
+      box.append(item);
+      if(x.add) x.add.blob.text().then(t => {
+        const w = [];
+        if(/�/.test(t)) w.push('한글이 깨질 수 있음(UTF-8 아님)');
+        if(!/<[a-z!]/i.test(t)) w.push('HTML이 아닌 것 같음');
+        if(/(src|href)=["'](?!https?:|data:|#|mailto:|\/\/)[^"']+\.(png|jpe?g|gif|css|js|mp3|wav)["']/i.test(t)) w.push('따로 있는 그림·파일을 불러옴(안 보일 수 있음)');
+        if(w.length) item.after(el('div', {className:'warn', textContent:'⚠ ' + w.join(' · ')}));
+      });
+    });
+    box.ondragover = e => { e.preventDefault(); box.classList.add('over'); };
+    box.ondragleave = () => box.classList.remove('over');
+    box.ondrop = e => { e.preventDefault(); box.classList.remove('over'); addFiles(c, [...e.dataTransfer.files]); };
+    return box;
+  }));
+  const n = adds.size + dels.size;
+  $('publishBtn').disabled = !n;
+  $('publishBtn').textContent = n ? `게시 (올리기 ${adds.size} · 삭제 ${dels.size})` : '게시';
+}
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => e.preventDefault());
+
+async function preview(a){
+  const f = document.createElement('iframe');
+  // 학생 앱이 교사 페이지의 토큰을 읽지 못하도록 격리해서 실행합니다.
+  f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
+  f.srcdoc = injectShim(await a.blob.text());
+  $('pvBox').replaceChildren(f); $('pvName').textContent = a.file.replace(/\.html$/, ''); $('preview').hidden = false;
+}
+$('pvClose').onclick = () => { $('pvBox').replaceChildren(); $('preview').hidden = true; };
+$('resetBtn').onclick = () => { adds.clear(); dels.clear(); $('pubMsg').textContent = ''; drawClasses(); };
+
+const b64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for(let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+$('publishBtn').onclick = async () => {
+  const msg = t => $('pubMsg').textContent = t;
+  $('publishBtn').disabled = true;
+  const upload = [...adds.values()], remove = [...dels];
+  try{
+    const entries = [];
+    for(let i = 0; i < upload.length; i++){
+      msg(`파일 올리는 중 ${i + 1}/${upload.length}`);
+      const blob = await gh('/git/blobs', {method:'POST', body:{content: await b64(upload[i].blob), encoding:'base64'}});
+      entries.push({path:`apps/${upload[i].c}/${upload[i].file}`, mode:'100644', type:'blob', sha:blob.sha});
+    }
+    remove.forEach(k => entries.push({path:'apps/' + k, mode:'100644', type:'blob', sha:null}));
+    msg('게시하는 중…');
+    for(let attempt = 0; ; attempt++){
+      const head = await gh('/git/ref/heads/main');
+      const commit = await gh('/git/commits/' + head.object.sha);
+      const tree = await gh('/git/trees', {method:'POST', body:{base_tree:commit.tree.sha, tree:entries}});
+      const next = await gh('/git/commits', {method:'POST', body:{message:`앱 게시: 올리기 ${upload.length}, 삭제 ${remove.length}`, tree:tree.sha, parents:[head.object.sha]}});
+      try{ await gh('/git/refs/heads/main', {method:'PATCH', body:{sha:next.sha}}); break; }
+      catch(e){ if(e.status !== 422 || attempt >= 2) throw e; }
+    }
+    adds.clear(); dels.clear(); await loadPublished();
+    watchDeploy(upload, remove);
+  }catch(e){ msg('실패: ' + e.message + '\n올릴 목록은 그대로입니다. 다시 [게시]를 눌러 주세요.'); drawClasses(); }
+};
+let watchId = 0;
+async function watchDeploy(upload, remove){
+  const id = ++watchId, start = Date.now();
+  const hex = async blob => { const t = await blob.arrayBuffer(); return [...new Uint8Array(await crypto.subtle.digest('SHA-1', t))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 8); };
+  const want = await Promise.all(upload.map(async a => ({key:a.c + '/' + a.file, v:await hex(a.blob)})));
+  while(id === watchId){
+    const sec = Math.round((Date.now() - start) / 1000);
+    try{
+      const res = await fetch('apps.json?t=' + Date.now(), {cache:'no-store'});
+      const live = new Map((await res.json()).apps.map(a => [a.c + '/' + a.file.normalize('NFC'), a.v]));
+      if(want.every(w => live.get(w.key) === w.v) && remove.every(k => !live.has(k.normalize('NFC')))){
+        $('pubMsg').textContent = `✔ 학생 페이지에 반영되었습니다. (앱 ${live.size}개)`; return;
+      }
+    }catch(e){}
+    if(sec > 600){ $('pubMsg').textContent = '10분이 지나도 반영되지 않았습니다. GitHub 저장소의 Actions 탭에서 빨간 표시를 확인해 주세요.'; return; }
+    $('pubMsg').textContent = `저장소에 올렸습니다. 학생 페이지 반영을 기다리는 중… ${sec}초`;
+    await new Promise(r => setTimeout(r, 8000));
+  }
+}
+
+/* ---------- ② 평가 제어 ---------- */
+function setStateView(s){
+  $('stateNow').textContent = STATE_NAME[s] || s;
+}
+document.querySelectorAll('[data-state]').forEach(b => b.onclick = async () => {
+  if(b.dataset.state === 'closed' && !confirm('평가를 마감할까요?')) return;
+  $('ctlMsg').textContent = '바꾸는 중…';
+  try{ setStateView((await api({action:'setState', state:b.dataset.state})).state); $('ctlMsg').textContent = '✔ 바뀌었습니다.'; }
+  catch(e){ $('ctlMsg').textContent = e.message; }
+});
+
+/* ---------- ③ 결과 · ④ 현황 ---------- */
+let table = [], busy = false;
+async function refresh(){
+  if(busy) return; busy = true;
+  $('resMsg').textContent = '불러오는 중…';
+  try{
+    const [d, list] = await Promise.all([api({action:'results'}), fetch('apps.json?t=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.json() : {apps:[]}).catch(() => ({apps:[]}))]);
+    rows = d.rows; setStateView(d.state);
+    const map = new Map();
+    list.apps.forEach(a => map.set(a.c + '/' + a.file.normalize('NFC'), {c:a.c, name:a.name, count:0, sum:0}));
+    rows.forEach(r => {
+      const k = r.ac + '/' + r.file;
+      if(!map.has(k)) map.set(k, {c:r.ac, name:r.name + ' (목록에 없음)', count:0, sum:0});
+      const x = map.get(k); x.count++; x.sum += r.stars;
+    });
+    table = [...map.values()].map(x => ({...x, avg:x.count ? x.sum / x.count : 0}));
+    drawResults(); drawStudents();
+    $('resMsg').textContent = `${new Date().toLocaleTimeString('ko-KR')} 기준 · 평가 ${rows.length}건`;
+  }catch(e){ $('resMsg').textContent = e.message; }
+  busy = false;
+}
+function ranked(){
+  const f = +$('filter').value;
+  const list = table.filter(x => !f || x.c === f).sort((a, b) => (b.count >= 10) - (a.count >= 10) || b.avg - a.avg || b.count - a.count);
+  let rank = 0, prev = null;
+  return list.map((x, i) => {
+    if(x.count < 10) return {...x, rank:'참고'};
+    const a = x.avg.toFixed(2); if(a !== prev){ rank = i + 1; prev = a; }
+    return {...x, rank};
+  });
+}
+function drawResults(){
+  $('resBody').replaceChildren(...ranked().map(x => el('tr', {className: x.count < 10 ? 'dim' : ''},
+    ...[x.rank, x.c + '반', x.name, x.count ? x.avg.toFixed(2) : '-', x.count + '명', x.sum + '점'].map((v, i) => el('td', {textContent:v, className: i === 2 ? 'l' : ''})))));
+}
+$('filter').onchange = drawResults;
+function drawStudents(){
+  const m = new Map();
+  rows.forEach(r => { const k = [r.g, r.c, r.n].join('-'); if(!m.has(k)) m.set(k, {g:r.g, c:r.c, n:r.n, count:0, sum:0}); const x = m.get(k); x.count++; x.sum += r.stars; });
+  const list = [...m.values()].sort((a, b) => a.g - b.g || a.c - b.c || a.n - b.n);
+  $('stuSum').textContent = `참여 ${list.length}명 · ` + [1,2,3,4,5,6].map(c => `${c}반 ${list.filter(x => x.c == c).length}`).join(' / ');
+  $('stuBody').replaceChildren(...list.map(x => {
+    const del = el('button', {textContent:'기록 삭제', onclick:async () => {
+      if(!confirm(`${x.g}학년 ${x.c}반 ${x.n}번의 평가 ${x.count}건을 지울까요? 되돌릴 수 없습니다.`)) return;
+      del.disabled = true;
+      try{ await api({action:'deleteStudent', g:x.g, c:x.c, n:x.n}); refresh(); }
+      catch(e){ alert(e.message); del.disabled = false; }
+    }});
+    return el('tr', {}, ...[x.g, x.c, x.n, x.count, (x.sum / x.count).toFixed(2)].map(v => el('td', {textContent:v})), el('td', {}, del));
+  }));
+}
+document.querySelectorAll('[data-refresh]').forEach(b => b.onclick = refresh);
+setInterval(() => { if($('auto').checked && !$('main').hidden) refresh(); }, 30000);
+function saveCsv(name, data){
+  const cell = v => { let s = String(v); if(/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const a = el('a', {href:URL.createObjectURL(new Blob(['﻿' + data.map(r => r.map(cell).join(',')).join('\r\n')], {type:'text/csv'})), download:name});
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('csvBtn').onclick = () => saveCsv('앱별_집계.csv', [['순위','반','앱 이름','평균','참여 인원','총점'], ...ranked().map(x => [x.rank, x.c, x.name, x.count ? x.avg.toFixed(2) : '', x.count, x.sum])]);
+$('rawBtn').onclick = () => saveCsv('평가_기록.csv', [['저장시각','학년','반','번호','앱의 반','앱 이름','별점'], ...rows.map(r => [new Date(r.t).toLocaleString('ko-KR'), r.g, r.c, r.n, r.ac, r.name, r.stars])]);
+
+/* ---------- ⑤ 부하 시험 ---------- */
+$('loadBtn').onclick = async () => {
+  if(!confirm('가상 170명 시험을 시작할까요? 약 1~3분 걸립니다.')) return;
+  const b = $('loadBtn'); b.disabled = true;
+  const stat = {enterOk:0, enterFail:0, voteOk:0, voteFail:0, retry:0, slow:0};
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const show = head => $('testMsg').textContent = `${head}\n입장 성공 ${stat.enterOk}/170 (실패 ${stat.enterFail})\n평가 저장 ${stat.voteOk}/510 (실패 ${stat.voteFail})\n다시 보낸 횟수 ${stat.retry}\n가장 오래 걸린 요청 ${(stat.slow / 1000).toFixed(1)}초`;
+  async function tries(body){
+    for(let i = 0; i < 6; i++){
+      const t = Date.now();
+      try{ await api(body, 20000); stat.slow = Math.max(stat.slow, Date.now() - t); return true; }
+      catch(e){ stat.retry++; await wait(Math.min(30000, 3000 * 2 ** i) + Math.random() * 2000); }
+    }
+    return false;
+  }
+  try{
+    await api({action:'testClear'});
+    const run = Date.now().toString(36);
+    const timer = setInterval(() => show('시험 중…'), 1000);
+    await Promise.all(Array.from({length:170}, async (_, i) => {
+      const s = {g:1, c:i % 6 + 1, n:Math.floor(i / 6) + 1};
+      await wait(Math.random() * 5000);
+      (await tries({action:'testEnter', ...s})) ? stat.enterOk++ : stat.enterFail++;
+      await Promise.all([0,1,2].map(async k => {
+        await wait(Math.random() * 60000);
+        const v = {id:`${run}-${i}-${k}`, ...s, ac:k + 1, file:'시험.html', name:'시험', stars:5, at:Date.now()};
+        (await tries({action:'testVote', votes:[v]})) ? stat.voteOk++ : stat.voteFail++;
+      }));
+    }));
+    clearInterval(timer);
+    const saved = (await api({action:'testCount'})).count;
+    show((!stat.enterFail && !stat.voteFail && saved === 510 ? '✔ 통과' : '✖ 확인 필요') + ` · 시트에 기록된 평가 ${saved}/510`);
+  }catch(e){ $('testMsg').textContent = e.message; }
+  b.disabled = false;
+};
+$('clearBtn').onclick = async () => {
+  try{ await api({action:'testClear'}); $('testMsg').textContent = '✔ 시험 기록을 지웠습니다.'; }catch(e){ $('testMsg').textContent = e.message; }
+};
+</script>
+</body>
+</html>
