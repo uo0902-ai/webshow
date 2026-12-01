@@ -30,6 +30,26 @@
     var i = m.index + m[0].length;
     return html.slice(0, i) + TAG + html.slice(i);
   }
-  if (typeof module !== 'undefined') module.exports = inject;
-  else root.injectShim = inject;
+  // 파일 이름 예: 이름_1201_1425_6xox6pkoie_code_artifact (2).html
+  var RULE = /^[^_]+_\d{4}_\d{4}_([a-z0-9]{6,})_(.+)$/i;
+  function bare(file) {                       // 확장자와 끝의 (2) 같은 번호를 뗍니다.
+    return file.normalize('NFC').replace(/\.html?$/i, '').replace(/(\s*\(\d+\))+\s*$/, '').trim();
+  }
+  // 학생에게 보이는 앱 이름
+  function appName(file) {
+    var base = bare(file), m = base.match(RULE);
+    var name = (m ? m[2] : base).replace(/_+/g, ' ').replace(/^\s*\d\s*반[\s_-]*/, '').replace(/\s+/g, ' ').trim();
+    return name.slice(0, 60) || '앱';
+  }
+  // 저장할 파일 이름: 만든 학생의 이름이 공개 주소에 남지 않게 합니다.
+  function storedName(file) {
+    var base = bare(file), m = base.match(RULE);
+    if (m) return m[1].toLowerCase() + '.html';
+    var h = 2166136261;
+    for (var i = 0; i < base.length; i++) h = Math.imul(h ^ base.charCodeAt(i), 16777619);
+    return 'app-' + (h >>> 0).toString(36) + '.html';
+  }
+  var tools = { inject: inject, appName: appName, storedName: storedName };
+  if (typeof module !== 'undefined') module.exports = tools;
+  else root.appTools = tools;
 })(this);

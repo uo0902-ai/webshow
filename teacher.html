@@ -22,9 +22,10 @@ nav{margin-bottom:12px}nav button.on{background:#3157d5;color:#fff}
 .drop.over{background:#e5ecff;border-color:#3157d5}
 .drop h3{font-size:16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .item{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #eef0f7}
-.item span{flex:1;word-break:break-all}
+.item input{flex:1;min-width:0;padding:4px 6px}
 .item button{padding:4px 8px;font-size:13px}
-.new{color:#1a7f37;font-weight:700}.del{text-decoration:line-through;color:#c62828}
+.item input.new{border-color:#1a7f37;color:#1a7f37;font-weight:700}.item input.del{text-decoration:line-through;color:#c62828}
+.item small{color:#1a7f37;white-space:nowrap}
 .warn{color:#c62828;font-size:13px}
 .msg{margin-top:8px;min-height:1.4em;white-space:pre-wrap}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -58,7 +59,8 @@ td.l{text-align:left;word-break:break-all}
   </nav>
 
   <section data-panel="publish" class="panel">
-    <h2>앱 게시 — 파일 이름이 곧 앱 이름입니다</h2>
+    <h2>앱 게시 — 파일 이름에서 앱 이름이 자동으로 정해집니다</h2>
+    <p class="dim" style="margin-bottom:8px">이름 칸을 눌러 고친 뒤 [게시]를 누르면 바뀝니다. 파일 이름 앞의 학생 이름은 올라가지 않습니다.</p>
     <div class="row">
       <label>GitHub 계정 <input id="owner" size="14"></label>
       <label>저장소 <input id="repo" size="14"></label>
@@ -99,7 +101,7 @@ td.l{text-align:left;word-break:break-all}
   <section data-panel="students" class="panel" hidden>
     <h2>참여 현황</h2>
     <div class="row"><button class="primary" data-refresh>새로 고침</button><span id="stuSum"></span></div>
-    <table><thead><tr><th>학년</th><th>반</th><th>번호</th><th>평가한 앱 수</th><th>평균으로 준 점수</th><th></th></tr></thead><tbody id="stuBody"></tbody></table>
+    <table><thead><tr><th>학년</th><th>반</th><th>번호</th><th>이름</th><th>평가한 앱 수</th><th>평균으로 준 점수</th><th></th></tr></thead><tbody id="stuBody"></tbody></table>
     <p class="dim">평가를 한 번도 하지 않은 번호는 목록에 나오지 않습니다. 삭제는 평가를 마감하거나 대기 상태에서만 됩니다.</p>
   </section>
 
@@ -154,16 +156,14 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 });
 
 /* ---------- ① 게시 ---------- */
-let published = [];                 // {c, file}
-const adds = new Map(), dels = new Set();   // 키: "반/파일"
+let published = [];                 // {c, file, name}
+const adds = new Map(), dels = new Set(), renames = new Map();   // 키: "반/파일"
+const nfc = s => s.normalize('NFC');
+const nameOf = (c, file) => { const k = c + '/' + nfc(file); return renames.get(k) ?? adds.get(k)?.name ?? published.find(a => a.c === c && nfc(a.file) === nfc(file))?.name ?? appTools.appName(file); };
 const guessOwner = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
 $('owner').value = guessOwner;
 $('repo').value = guessOwner ? location.pathname.split('/').filter(Boolean).filter(p => !p.endsWith('.html'))[0] || '' : '';
 
-function cleanName(name){
-  let base = name.normalize('NFC').replace(/\.html?$/i, '').replace(/[\\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '');
-  return (base.slice(0, 60) || '앱') + '.html';
-}
 async function gh(path, opt = {}){
   const o = $('owner').value.trim(), r = $('repo').value.trim(), t = $('token').value.trim();
   if(!o || !r || !t) throw new Error('GitHub 계정, 저장소, 토큰을 모두 입력해 주세요.');
@@ -178,12 +178,20 @@ async function gh(path, opt = {}){
   }
   return res.json();
 }
+async function readNames(tree){
+  const x = tree.find(t => t.path === 'apps/names.json');
+  if(!x) return {};
+  const blob = await gh('/git/blobs/' + x.sha);
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(blob.content.replace(/\s/g, '')), ch => ch.charCodeAt(0))));
+}
 async function loadPublished(){
   try{
     if($('token').value.trim()){
       const head = await gh('/git/ref/heads/main');
       const tree = await gh(`/git/trees/${head.object.sha}?recursive=1`);
-      published = tree.tree.map(x => x.path.match(/^apps\/([1-6])\/([^\/]+\.html?)$/i)).filter(Boolean).map(m => ({c:+m[1], file:m[2]}));
+      const names = await readNames(tree.tree);
+      published = tree.tree.map(x => x.path.match(/^apps\/([1-6])\/([^\/]+\.html?)$/i)).filter(Boolean)
+        .map(m => ({c:+m[1], file:m[2], name:names[m[1] + '/' + nfc(m[2])] || appTools.appName(m[2])}));
     }else{
       const res = await fetch('apps.json?t=' + Date.now(), {cache:'no-store'});
       published = res.ok ? (await res.json()).apps : [];
@@ -197,14 +205,14 @@ $('connect').onclick = async () => {
   catch(e){ $('connMsg').textContent = e.message; }
 };
 function addFiles(c, files){
-  const skipped = [];
+  const notes = [];
   for(const f of files){
-    if(!/\.html?$/i.test(f.name)){ skipped.push(f.name); continue; }
-    const file = cleanName(f.name), key = c + '/' + file;
-    if(adds.has(key)) skipped.push(f.name + ' (같은 이름이 이미 있어 새 파일로 바꿈)');
-    adds.set(key, {c, file, blob:f}); dels.delete(key);
+    if(!/\.html?$/i.test(f.name)){ notes.push(f.name + ' (html 파일이 아님)'); continue; }
+    const file = appTools.storedName(f.name), key = c + '/' + file;
+    if(adds.has(key)) notes.push(f.name + ' (같은 파일이 이미 있어 새 것으로 바꿈)');
+    adds.set(key, {c, file, name:appTools.appName(f.name), blob:f}); dels.delete(key);
   }
-  $('pubMsg').textContent = skipped.length ? '확인: ' + skipped.join(', ') : '';
+  $('pubMsg').textContent = notes.length ? '확인: ' + notes.join(', ') : '';
   drawClasses();
 }
 function drawClasses(){
@@ -217,16 +225,27 @@ function drawClasses(){
     adds.forEach(a => { if(a.c === c) names.set(a.file, {...(names.get(a.file) || {file:a.file}), add:a}); });
     const box = el('div', {className:'drop'},
       el('h3', {}, `${c}반 (${[...names.keys()].filter(f => !dels.has(c + '/' + f)).length}개)`, el('button', {textContent:'파일 고르기', onclick:() => pick.click()})), pick);
-    [...names.values()].sort((a, b) => a.file.localeCompare(b.file, 'ko')).forEach(x => {
-      const key = c + '/' + x.file, gone = dels.has(key);
-      const label = el('span', {textContent:x.file.replace(/\.html?$/i, '') + (x.add ? (x.live ? ' (바꾸기)' : ' (새 파일)') : ''), className: gone ? 'del' : x.add ? 'new' : ''});
-      const item = el('div', {className:'item'}, label);
+    const count = new Map();
+    names.forEach(x => { if(!dels.has(c + '/' + x.file)){ const n = nameOf(c, x.file); count.set(n, (count.get(n) || 0) + 1); } });
+    [...names.values()].sort((a, b) => nameOf(c, a.file).localeCompare(nameOf(c, b.file), 'ko') || a.file.localeCompare(b.file)).forEach(x => {
+      const key = c + '/' + x.file, gone = dels.has(key), current = nameOf(c, x.file);
+      const input = el('input', {value:current, maxLength:60, disabled:gone, className: gone ? 'del' : x.add ? 'new' : '', title:x.add ? x.add.blob.name : x.file});
+      input.setAttribute('aria-label', '앱 이름');
+      input.oninput = () => {
+        const v = input.value.trim(), original = x.add ? x.add.name : published.find(a => a.c === c && a.file === x.file).name;
+        if(v && v !== original) renames.set(key, v); else renames.delete(key);
+        updatePublishButton();
+      };
+      input.onchange = () => setTimeout(() => { if(!$('classes').contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') drawClasses(); }, 200);
+      const item = el('div', {className:'item'}, input);
+      if(x.add) item.append(el('small', {textContent:x.live ? '바꾸기' : '새 파일'}));
       if(x.add) item.append(el('button', {textContent:'미리보기', onclick:() => preview(x.add)}));
       item.append(el('button', {textContent: gone ? '삭제 취소' : x.add ? '빼기' : '삭제', onclick:() => {
-        if(x.add) adds.delete(key); else if(gone) dels.delete(key); else dels.add(key);
+        if(x.add){ adds.delete(key); renames.delete(key); } else if(gone) dels.delete(key); else { dels.add(key); renames.delete(key); }
         drawClasses();
       }}));
       box.append(item);
+      if(!gone && count.get(current) > 1) box.append(el('div', {className:'warn', textContent:'⚠ 같은 반에 같은 이름이 있습니다'}));
       if(x.add) x.add.blob.text().then(t => {
         const w = [];
         if(/�/.test(t)) w.push('한글이 깨질 수 있음(UTF-8 아님)');
@@ -240,9 +259,13 @@ function drawClasses(){
     box.ondrop = e => { e.preventDefault(); box.classList.remove('over'); addFiles(c, [...e.dataTransfer.files]); };
     return box;
   }));
-  const n = adds.size + dels.size;
+  updatePublishButton();
+}
+function renamedOnly(){ return [...renames.keys()].filter(k => !adds.has(k)).length; }
+function updatePublishButton(){
+  const n = adds.size + dels.size + renamedOnly();
   $('publishBtn').disabled = !n;
-  $('publishBtn').textContent = n ? `게시 (올리기 ${adds.size} · 삭제 ${dels.size})` : '게시';
+  $('publishBtn').textContent = n ? `게시 (올리기 ${adds.size} · 삭제 ${dels.size} · 이름 수정 ${renamedOnly()})` : '게시';
 }
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => e.preventDefault());
@@ -251,17 +274,19 @@ async function preview(a){
   const f = document.createElement('iframe');
   // 학생 앱이 교사 페이지의 토큰을 읽지 못하도록 격리해서 실행합니다.
   f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
-  f.srcdoc = injectShim(await a.blob.text());
-  $('pvBox').replaceChildren(f); $('pvName').textContent = a.file.replace(/\.html$/, ''); $('preview').hidden = false;
+  f.srcdoc = appTools.inject(await a.blob.text());
+  $('pvBox').replaceChildren(f); $('pvName').textContent = nameOf(a.c, a.file); $('preview').hidden = false;
 }
 $('pvClose').onclick = () => { $('pvBox').replaceChildren(); $('preview').hidden = true; };
-$('resetBtn').onclick = () => { adds.clear(); dels.clear(); $('pubMsg').textContent = ''; drawClasses(); };
+$('resetBtn').onclick = () => { adds.clear(); dels.clear(); renames.clear(); $('pubMsg').textContent = ''; drawClasses(); };
 
 const b64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for(let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
 $('publishBtn').onclick = async () => {
   const msg = t => $('pubMsg').textContent = t;
   $('publishBtn').disabled = true;
   const upload = [...adds.values()], remove = [...dels];
+  const changed = new Map(renames);
+  upload.forEach(a => { const k = a.c + '/' + a.file; changed.set(k, renames.get(k) || a.name); });
   try{
     const entries = [];
     for(let i = 0; i < upload.length; i++){
@@ -274,17 +299,22 @@ $('publishBtn').onclick = async () => {
     for(let attempt = 0; ; attempt++){
       const head = await gh('/git/ref/heads/main');
       const commit = await gh('/git/commits/' + head.object.sha);
-      const tree = await gh('/git/trees', {method:'POST', body:{base_tree:commit.tree.sha, tree:entries}});
-      const next = await gh('/git/commits', {method:'POST', body:{message:`앱 게시: 올리기 ${upload.length}, 삭제 ${remove.length}`, tree:tree.sha, parents:[head.object.sha]}});
+      const now = await gh(`/git/trees/${head.object.sha}?recursive=1`);
+      const names = await readNames(now.tree);
+      changed.forEach((v, k) => names[k] = v);
+      remove.forEach(k => delete names[nfc(k)]);
+      const all = [...entries, {path:'apps/names.json', mode:'100644', type:'blob', content:JSON.stringify(names, null, 1)}];
+      const tree = await gh('/git/trees', {method:'POST', body:{base_tree:commit.tree.sha, tree:all}});
+      const next = await gh('/git/commits', {method:'POST', body:{message:`앱 게시: 올리기 ${upload.length}, 삭제 ${remove.length}, 이름 ${changed.size}`, tree:tree.sha, parents:[head.object.sha]}});
       try{ await gh('/git/refs/heads/main', {method:'PATCH', body:{sha:next.sha}}); break; }
       catch(e){ if(e.status !== 422 || attempt >= 2) throw e; }
     }
-    adds.clear(); dels.clear(); await loadPublished();
-    watchDeploy(upload, remove);
+    adds.clear(); dels.clear(); renames.clear(); await loadPublished();
+    watchDeploy(upload, remove, changed);
   }catch(e){ msg('실패: ' + e.message + '\n올릴 목록은 그대로입니다. 다시 [게시]를 눌러 주세요.'); drawClasses(); }
 };
 let watchId = 0;
-async function watchDeploy(upload, remove){
+async function watchDeploy(upload, remove, changed){
   const id = ++watchId, start = Date.now();
   const hex = async blob => { const t = await blob.arrayBuffer(); return [...new Uint8Array(await crypto.subtle.digest('SHA-1', t))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 8); };
   const want = await Promise.all(upload.map(async a => ({key:a.c + '/' + a.file, v:await hex(a.blob)})));
@@ -292,8 +322,10 @@ async function watchDeploy(upload, remove){
     const sec = Math.round((Date.now() - start) / 1000);
     try{
       const res = await fetch('apps.json?t=' + Date.now(), {cache:'no-store'});
-      const live = new Map((await res.json()).apps.map(a => [a.c + '/' + a.file.normalize('NFC'), a.v]));
-      if(want.every(w => live.get(w.key) === w.v) && remove.every(k => !live.has(k.normalize('NFC')))){
+      const apps = (await res.json()).apps;
+      const live = new Map(apps.map(a => [a.c + '/' + nfc(a.file), a.v]));
+      const liveName = new Map(apps.map(a => [a.c + '/' + nfc(a.file), a.name]));
+      if(want.every(w => live.get(w.key) === w.v) && remove.every(k => !live.has(nfc(k))) && [...changed].every(([k, v]) => liveName.get(k) === v)){
         $('pubMsg').textContent = `✔ 학생 페이지에 반영되었습니다. (앱 ${live.size}개)`; return;
       }
     }catch(e){}
@@ -323,10 +355,10 @@ async function refresh(){
     const [d, list] = await Promise.all([api({action:'results'}), fetch('apps.json?t=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.json() : {apps:[]}).catch(() => ({apps:[]}))]);
     rows = d.rows; setStateView(d.state);
     const map = new Map();
-    list.apps.forEach(a => map.set(a.c + '/' + a.file.normalize('NFC'), {c:a.c, name:a.name, count:0, sum:0}));
+    list.apps.forEach(a => { const key = a.c + '/' + nfc(a.file); map.set(key, {key, c:a.c, name:a.name, count:0, sum:0}); });
     rows.forEach(r => {
       const k = r.ac + '/' + r.file;
-      if(!map.has(k)) map.set(k, {c:r.ac, name:r.name + ' (목록에 없음)', count:0, sum:0});
+      if(!map.has(k)) map.set(k, {key:k, c:r.ac, name:r.name + ' (목록에 없음)', count:0, sum:0});
       const x = map.get(k); x.count++; x.sum += r.stars;
     });
     table = [...map.values()].map(x => ({...x, avg:x.count ? x.sum / x.count : 0}));
@@ -352,7 +384,7 @@ function drawResults(){
 $('filter').onchange = drawResults;
 function drawStudents(){
   const m = new Map();
-  rows.forEach(r => { const k = [r.g, r.c, r.n].join('-'); if(!m.has(k)) m.set(k, {g:r.g, c:r.c, n:r.n, count:0, sum:0}); const x = m.get(k); x.count++; x.sum += r.stars; });
+  rows.forEach(r => { const k = [r.g, r.c, r.n].join('-'); if(!m.has(k)) m.set(k, {g:r.g, c:r.c, n:r.n, count:0, sum:0}); const x = m.get(k); x.count++; x.sum += r.stars; if(r.who) x.who = r.who; });
   const list = [...m.values()].sort((a, b) => a.g - b.g || a.c - b.c || a.n - b.n);
   $('stuSum').textContent = `참여 ${list.length}명 · ` + [1,2,3,4,5,6].map(c => `${c}반 ${list.filter(x => x.c == c).length}`).join(' / ');
   $('stuBody').replaceChildren(...list.map(x => {
@@ -362,7 +394,7 @@ function drawStudents(){
       try{ await api({action:'deleteStudent', g:x.g, c:x.c, n:x.n}); refresh(); }
       catch(e){ alert(e.message); del.disabled = false; }
     }});
-    return el('tr', {}, ...[x.g, x.c, x.n, x.count, (x.sum / x.count).toFixed(2)].map(v => el('td', {textContent:v})), el('td', {}, del));
+    return el('tr', {}, ...[x.g, x.c, x.n, x.who || '', x.count, (x.sum / x.count).toFixed(2)].map(v => el('td', {textContent:v})), el('td', {}, del));
   }));
 }
 document.querySelectorAll('[data-refresh]').forEach(b => b.onclick = refresh);
@@ -373,7 +405,7 @@ function saveCsv(name, data){
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $('csvBtn').onclick = () => saveCsv('앱별_집계.csv', [['순위','반','앱 이름','평균','참여 인원','총점'], ...ranked().map(x => [x.rank, x.c, x.name, x.count ? x.avg.toFixed(2) : '', x.count, x.sum])]);
-$('rawBtn').onclick = () => saveCsv('평가_기록.csv', [['저장시각','학년','반','번호','앱의 반','앱 이름','별점'], ...rows.map(r => [new Date(r.t).toLocaleString('ko-KR'), r.g, r.c, r.n, r.ac, r.name, r.stars])]);
+$('rawBtn').onclick = () => saveCsv('평가_기록.csv', [['저장시각','학년','반','번호','이름','앱의 반','앱 이름','별점'], ...rows.map(r => [new Date(r.t).toLocaleString('ko-KR'), r.g, r.c, r.n, r.who || '', r.ac, (table.find(t => t.key === r.ac + '/' + r.file) || r).name, r.stars])]);
 
 /* ---------- ⑤ 부하 시험 ---------- */
 $('loadBtn').onclick = async () => {

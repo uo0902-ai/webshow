@@ -2,7 +2,10 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const src = path.resolve(process.argv[2] || '.'), out = path.resolve(process.argv[3] || '_site');
 
-const inject = require(path.join(src, 'shim.js'));
+const { inject, appName } = require(path.join(src, 'shim.js'));
+// 교사 페이지에서 정한 앱 이름
+let names = {};
+try { names = JSON.parse(fs.readFileSync(path.join(src, 'apps', 'names.json'), 'utf8')); } catch (e) {}
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -20,7 +23,7 @@ for (let c = 1; c <= 6; c++) {
     fs.writeFileSync(path.join(out, 'apps', String(c), file), inject(html));
     apps.push({
       c, file,
-      name: file.replace(/\.html?$/i, '').normalize('NFC'),
+      name: names[c + '/' + file.normalize('NFC')] || appName(file),
       v: crypto.createHash('sha1').update(raw).digest('hex').slice(0, 8)
     });
   }

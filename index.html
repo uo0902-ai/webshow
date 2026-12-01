@@ -58,6 +58,7 @@ header{position:sticky;top:0;background:#fff;box-shadow:0 2px 8px #0001;padding:
     <label><span>학년</span><select id="g"><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option></select></label>
     <label><span>반</span><select id="c"><option value="">선택</option><option value="1">1반</option><option value="2">2반</option><option value="3">3반</option><option value="4">4반</option><option value="5">5반</option><option value="6">6반</option></select></label>
     <label><span>번호</span><input id="n" type="number" inputmode="numeric" min="1" max="40"></label>
+    <label><span>이름</span><input id="nm" type="text" maxlength="10" autocomplete="off"></label>
     <button class="primary" id="enterBtn">입장하기</button>
     <div id="entryMsg"></div>
   </form>
@@ -117,7 +118,7 @@ function teamsFor(m){
   for(let i = rest.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   return [first, ...rest];
 }
-const orderKey = a => hash(`app-${me.g}-${me.c}-${me.n}-${a.c}-${a.name}`);
+const orderKey = a => hash(`app-${me.g}-${me.c}-${me.n}-${a.c}-${a.file}`);
 const appId = a => a.c + '/' + a.file.normalize('NFC');
 const myId = () => `${me.g}-${me.c}-${me.n}`;
 
@@ -198,7 +199,7 @@ async function loadApps(){
 
 function render(){
   if(!me) return;
-  $('who').textContent = `${me.g}학년 ${me.c}반 ${me.n}번`;
+  $('who').textContent = `${me.g}학년 ${me.c}반 ${me.n}번 ${me.name}`;
   $('count').textContent = `내 평가 ${apps.filter(a => voted[appId(a)]).length}/${apps.length}`;
   $('tabs').replaceChildren(...LETTERS.map((L, i) => {
     const b = document.createElement('button');
@@ -294,7 +295,7 @@ $('ok').onclick = () => {
   voted[appId(a)] = picked; store.set(V_PREFIX + myId(), voted);
   if(SERVER){
     queue = store.get(Q_KEY, queue);
-    queue.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g:me.g, c:me.c, n:me.n, ac:a.c, file, name:a.name, stars:picked, at:Date.now()});
+    queue.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g:me.g, c:me.c, n:me.n, ac:a.c, file, name:a.name, who:me.name, stars:picked, at:Date.now()});
     store.set(Q_KEY, queue);
     notice = '✔ 저장됨';
     schedule(200 + Math.random() * 1500);
@@ -306,14 +307,15 @@ $('ok').onclick = () => {
 /* ---------- 입장 ---------- */
 $('entryForm').onsubmit = async e => {
   e.preventDefault();
-  const g = +$('g').value, c = +$('c').value, n = Number($('n').value);
+  const g = +$('g').value, c = +$('c').value, n = Number($('n').value), name = $('nm').value.trim();
   if(!c){ $('entryMsg').textContent = '반을 선택해 주세요.'; return; }
   if(!Number.isInteger(n) || n < 1 || n > 40){ $('entryMsg').textContent = '번호를 바르게 입력해 주세요.'; return; }
+  if(name.length < 2){ $('entryMsg').textContent = '이름을 입력해 주세요.'; return; }
   $('enterBtn').disabled = true; $('entryMsg').textContent = '';
   const ok = await loadApps();
   $('enterBtn').disabled = false;
   if(!ok){ $('entryMsg').textContent = '앱 목록을 불러오지 못했어요. 다시 눌러 주세요.'; return; }
-  me = {g, c, n}; teamClass = teamsFor(me); tab = 0; state = 'unknown'; notice = '';
+  me = {g, c, n, name}; teamClass = teamsFor(me); tab = 0; state = 'unknown'; notice = '';
   voted = store.get(V_PREFIX + myId(), {});
   for(const k in used) delete used[k];
   $('entry').hidden = true; $('gallery').hidden = false;
