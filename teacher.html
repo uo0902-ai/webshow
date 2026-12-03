@@ -65,9 +65,9 @@ td.l{text-align:left;word-break:break-all}
       <label>GitHub 계정 <input id="owner" size="14"></label>
       <label>저장소 <input id="repo" size="14"></label>
       <label>토큰 <input id="token" type="password" size="26" placeholder="github_pat_…" autocomplete="off"></label>
-      <button id="connect">연결</button>
+      <button id="connect">연결</button><button id="forgetTok">저장된 토큰 지우기</button>
     </div>
-    <div class="msg" id="connMsg">토큰은 저장하지 않습니다. 이 창을 닫으면 지워집니다.</div>
+    <div class="msg" id="connMsg">연결에 성공하면 토큰이 이 브라우저에 저장됩니다. 공용 컴퓨터에서는 [저장된 토큰 지우기]를 누르세요.</div>
     <div class="classes" id="classes"></div>
     <div class="row"><button class="primary" id="publishBtn" disabled>게시</button><button id="resetBtn">올릴 목록 비우기</button><a id="studentLink" href="index.html" target="_blank">학생 페이지 열기</a></div>
     <div class="msg" id="pubMsg"></div>
@@ -164,6 +164,8 @@ const guessOwner = location.hostname.endsWith('.github.io') ? location.hostname.
 $('owner').value = guessOwner;
 $('repo').value = guessOwner ? location.pathname.split('/').filter(Boolean).filter(p => !p.endsWith('.html'))[0] || '' : '';
 
+try{ $('token').value = localStorage.getItem('wsx_token') || ''; }catch(e){}
+$('forgetTok').onclick = () => { try{ localStorage.removeItem('wsx_token'); }catch(e){} $('token').value = ''; $('connMsg').textContent = '저장된 토큰을 지웠습니다.'; };
 async function gh(path, opt = {}){
   const o = $('owner').value.trim(), r = $('repo').value.trim(), t = $('token').value.trim();
   if(!o || !r || !t) throw new Error('GitHub 계정, 저장소, 토큰을 모두 입력해 주세요.');
@@ -201,7 +203,7 @@ async function loadPublished(){
 }
 $('connect').onclick = async () => {
   $('connMsg').textContent = '확인 중…';
-  try{ await gh('/git/ref/heads/main'); $('connMsg').textContent = '✔ 저장소 연결됨'; await loadPublished(); }
+  try{ await gh('/git/ref/heads/main'); try{ localStorage.setItem('wsx_token', $('token').value.trim()); }catch(e){} $('connMsg').textContent = '✔ 저장소 연결됨 (토큰은 이 브라우저에 저장됨)'; await loadPublished(); }
   catch(e){ $('connMsg').textContent = e.message; }
 };
 function addFiles(c, files){
