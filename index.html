@@ -171,11 +171,11 @@ function showSync(){
 addEventListener('online', () => schedule(Math.random() * 2000));
 
 async function syncMine(attempt = 0){
-  if(!SERVER || !me || me.teacher) return;
+  if(!SERVER || !me) return;
   const who = myId();
   const before = new Set(Object.keys(voted));
   try{
-    const r = await api({action:'enter', g:me.g, c:me.c, n:me.n, name:me.name});
+    const r = await api(me.teacher ? {action:'enter', g:'T', name:'t', tid:me.n} : {action:'enter', g:me.g, c:me.c, n:me.n, name:me.name});
     if(!me || myId() !== who) return;
     state = r.state;
     const merged = Object.assign({}, r.votes);
@@ -191,7 +191,7 @@ async function syncMine(attempt = 0){
 /* ---------- 앱이 열린 횟수 (누른 횟수가 아니라 화면이 열린 횟수) ---------- */
 let vqueue = store.get('wsx_views', []), vSending = false, vTimer = null, vFails = 0;
 function addView(a){
-  if(!SERVER || !me || me.teacher) return;
+  if(!SERVER || !me) return;
   vqueue = store.get('wsx_views', vqueue);
   vqueue.push({id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g:me.g, c:me.c, n:me.n, ac:a.c, file:a.file.normalize('NFC')});
   store.set('wsx_views', vqueue);
@@ -225,7 +225,7 @@ async function loadApps(){
 function render(){
   if(!me) return;
   $('who').textContent = me.teacher ? `선생님 ${me.name}` : `${me.g}학년 ${me.c}반 ${me.n}번 ${me.name}`;
-  $('count').textContent = me.teacher ? '' : `내 평가 ${apps.filter(a => voted[appId(a)]).length}/${apps.length}`;
+  $('count').textContent = `내 평가 ${apps.filter(a => voted[appId(a)]).length}/${apps.length}`;
   $('tabs').replaceChildren(...LETTERS.map((L, i) => {
     const b = document.createElement('button');
     b.textContent = L + '개발팀'; b.className = i === tab ? 'on' : '';
@@ -273,7 +273,6 @@ function openApp(a){
 function updateRateBtn(){
   if(!current || checking) return;
   const b = $('rateBtn'), s = voted[appId(current)];
-  if(me && me.teacher){ b.disabled = true; b.textContent = '선생님은 평가하지 않아요'; return; }
   const left = Math.ceil((NEED_MS - (used[appId(current)] || 0)) / 1000);
   if(s){ b.disabled = state === 'closed'; b.textContent = '✔ 평가함 ' + '★'.repeat(s) + (state === 'closed' ? '' : ' (수정)'); }
   else if(left > 0){ b.disabled = true; b.textContent = `★ 평가하기 (${left}초)`; }
@@ -340,14 +339,15 @@ $('g').onchange = () => {
   if(t){ $('c').value = ''; $('n').value = ''; }
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ENTRY_ERR = {not_found:'입력한 학년·반·번호·이름이 명단과 맞지 않아요. 다시 확인해 주세요.', no_roster:'아직 명단이 등록되지 않았어요. 선생님께 알려 주세요.'};
+const ENTRY_ERR = {not_found:'입력한 학년·반·번호·이름이 명단과 맞지 않아요. 다시 확인해 주세요.', no_roster:'아직 명단이 등록되지 않았어요. 선생님께 알려 주세요.', too_many_teachers:'선생님 번호가 모두 사용되었어요.'};
 $('entryForm').onsubmit = async e => {
   e.preventDefault();
   const teacher = $('g').value === 'T', name = $('nm').value.trim();
   const g = teacher ? 0 : 1, c = teacher ? 0 : +$('c').value, n = teacher ? 0 : Number($('n').value);
   if(!teacher && !c){ $('entryMsg').textContent = '반을 선택해 주세요.'; return; }
   if(!teacher && (!Number.isInteger(n) || n < 1 || n > 40)){ $('entryMsg').textContent = '번호를 바르게 입력해 주세요.'; return; }
-  if(name.length < 2){ $('entryMsg').textContent = '이름을 입력해 주세요.'; return; }
+  if(teacher && name.toLowerCase() !== 't'){ $('entryMsg').textContent = '선생님은 이름에 t 라고만 입력해 주세요.'; return; }
+  if(!teacher && name.length < 2){ $('entryMsg').textContent = '이름을 입력해 주세요.'; return; }
   $('enterBtn').disabled = true; $('entryMsg').textContent = '접속 중…';
   const done = msg => { $('entryMsg').textContent = msg; $('enterBtn').disabled = false; };
   const ok = await loadApps();
@@ -356,7 +356,7 @@ $('entryForm').onsubmit = async e => {
   if(SERVER){
     await sleep(Math.random() * 1500);          // 170명이 한꺼번에 몰리지 않게
     for(let attempt = 0; attempt < 8 && !r; attempt++){
-      try{ r = await api({action:'enter', g: teacher ? 'T' : g, c, n, name}, 15000); }
+      try{ r = await api({action:'enter', g: teacher ? 'T' : g, c, n, name, tid: teacher ? store.get('wsx_tid', 0) : 0}, 15000); }
       catch(err){
         if(ENTRY_ERR[err.message]) return done(ENTRY_ERR[err.message]);
         $('entryMsg').textContent = '접속하는 사람이 많아 다시 시도하는 중이에요…';
@@ -366,15 +366,13 @@ $('entryForm').onsubmit = async e => {
     if(!r) return done('서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
   }
   $('enterBtn').disabled = false; $('entryMsg').textContent = '';
-  me = teacher ? {g:'T', c:0, n:0, name, teacher:true} : {g, c, n, name};
-  teamClass = teacher ? [1,2,3,4,5,6] : teamsFor(me); tab = 0; state = r ? r.state : 'unknown'; notice = '';
-  voted = {};
-  if(!teacher){
-    voted = Object.assign({}, r ? r.votes : store.get(V_PREFIX + myId(), {}));
-    const who = myId();
-    for(const v of store.get(Q_KEY, queue)) if(`${v.g}-${v.c}-${v.n}` === who) voted[v.ac + '/' + v.file] = v.stars;   // 아직 못 보낸 평가
-    store.set(V_PREFIX + who, voted);
-  }
+  if(teacher && r && r.tid) store.set('wsx_tid', r.tid);
+  me = teacher ? {g:9, c:1, n:r ? r.tid : 1, name:'t' + (r ? r.tid : 1), teacher:true} : {g, c, n, name};
+  teamClass = teamsFor(me); tab = 0; state = r ? r.state : 'unknown'; notice = '';
+  voted = Object.assign({}, r ? r.votes : store.get(V_PREFIX + myId(), {}));
+  const who = myId();
+  for(const v of store.get(Q_KEY, queue)) if(`${v.g}-${v.c}-${v.n}` === who) voted[v.ac + '/' + v.file] = v.stars;   // 아직 못 보낸 평가
+  store.set(V_PREFIX + who, voted);
   for(const k in used) delete used[k];
   $('entry').hidden = true; $('gallery').hidden = false;
   render();

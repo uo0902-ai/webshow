@@ -440,7 +440,7 @@ function drawStudents(){
       try{ await api({action:'deleteStudent', g:x.g, c:x.c, n:x.n}); refresh(); }
       catch(e){ alert(e.message); del.disabled = false; }
     }});
-    return el('tr', {}, ...[x.g, x.c, x.n, x.who || '', x.count, (x.sum / x.count).toFixed(2)].map(v => el('td', {textContent:v})), el('td', {}, del));
+    return el('tr', {}, ...[x.g === 9 ? '선생님' : x.g, x.c, x.n, x.who || '', x.count, (x.sum / x.count).toFixed(2)].map(v => el('td', {textContent:v})), el('td', {}, del));
   }));
 }
 document.querySelectorAll('[data-refresh]').forEach(b => b.onclick = refresh);
@@ -451,7 +451,7 @@ function saveCsv(name, data){
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $('csvBtn').onclick = () => saveCsv('앱별_집계.csv', [['순위','반','앱 이름','평균','참여 인원','총점','실행 수(열린 횟수)'], ...ranked().map(x => [x.rank, x.c, x.name, x.count ? x.avg.toFixed(2) : '', x.count, x.sum, x.views || 0])]);
-$('rawBtn').onclick = () => saveCsv('평가_기록.csv', [['저장시각','학년','반','번호','이름','앱의 반','앱 이름','별점'], ...rows.map(r => [new Date(r.t).toLocaleString('ko-KR'), r.g, r.c, r.n, r.who || '', r.ac, (table.find(t => t.key === r.ac + '/' + r.file) || r).name, r.stars])]);
+$('rawBtn').onclick = () => saveCsv('평가_기록.csv', [['저장시각','학년','반','번호','이름','앱의 반','앱 이름','별점'], ...rows.map(r => [new Date(r.t).toLocaleString('ko-KR'), r.g === 9 ? '선생님' : r.g, r.c, r.n, r.who || '', r.ac, (table.find(t => t.key === r.ac + '/' + r.file) || r).name, r.stars])]);
 
 /* ---------- ⑥ 실시간 별점 로그 ---------- */
 // index.html의 teamsFor와 같은 계산입니다(학생마다 A~F개발팀이 어느 반인지). 한쪽을 고치면 다른 쪽도 고쳐야 합니다.
