@@ -74,7 +74,7 @@ header{position:sticky;top:0;background:#fff;box-shadow:0 2px 8px #0001;padding:
     <div id="tabs"></div>
   </header>
   <div id="grid"></div>
-  <p id="notice" style="margin:18px 12px;padding:12px;text-align:center;color:#666;font-size:14px;line-height:1.6;background:#f3f3f3;border-radius:8px">모든 기능이 완벽하게 구현되지 않았습니다.<br>구현이 다 되었다고 가상으로 생각하고 최종 별점을 주기 바랍니다.</p>
+  <p id="notice" style="margin:18px 12px;padding:12px;text-align:center;color:#444;font-size:44px;font-weight:700;line-height:1.4;background:#f3f3f3;border-radius:8px">모든 기능이 완벽하게 구현되지 않았습니다.<br>구현이 다 되었다고 가상으로 생각하고 최종 별점을 주기 바랍니다.</p>
 </section>
 
 <section id="viewer" hidden>
@@ -348,32 +348,34 @@ $('entryForm').onsubmit = async e => {
   if(!teacher && name.length < 2){ $('entryMsg').textContent = '이름을 입력해 주세요.'; return; }
   $('enterBtn').disabled = true; $('entryMsg').textContent = '접속 중…';
   const done = msg => { $('entryMsg').textContent = msg; $('enterBtn').disabled = false; };
-  const ok = await loadApps();
-  if(!ok) return done('앱 목록을 불러오지 못했어요. 다시 눌러 주세요.');
+  // 앱 목록 받기와 명단 확인을 동시에 합니다. 명단 확인(light)만 하고, 내 평가 목록은 입장한 뒤에 따로 받습니다.
+  const appsP = loadApps();
   let r = null;
   if(SERVER){
-    await sleep(Math.random() * 1500);          // 170명이 한꺼번에 몰리지 않게
+    if(!teacher) await sleep(Math.random() * 1000);          // 170명이 한꺼번에 몰리지 않게
     for(let attempt = 0; attempt < 8 && !r; attempt++){
-      try{ r = await api({action:'enter', g: teacher ? 'T' : g, c, n, name, tid: teacher ? store.get('wsx_tid', 0) : 0}, 15000); }
+      try{ r = await api({action:'enter', light:true, g: teacher ? 'T' : g, c, n, name, tid: teacher ? store.get('wsx_tid', 0) : 0}, 20000); }
       catch(err){
         if(ENTRY_ERR[err.message]) return done(ENTRY_ERR[err.message]);
         $('entryMsg').textContent = '접속하는 사람이 많아 다시 시도하는 중이에요…';
-        await sleep(1500 * (attempt + 1) + Math.random() * 2000);
+        await sleep(1000 * (attempt + 1) + Math.random() * 1500);
       }
     }
     if(!r) return done('서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
   }
+  if(!(await appsP)) return done('앱 목록을 불러오지 못했어요. 다시 눌러 주세요.');
   $('enterBtn').disabled = false; $('entryMsg').textContent = '';
   if(teacher && r && r.tid) store.set('wsx_tid', r.tid);
   me = teacher ? {g:9, c:1, n:r ? r.tid : 1, name:'t' + (r ? r.tid : 1), teacher:true} : {g, c, n, name};
   teamClass = teamsFor(me); tab = 0; state = r ? r.state : 'unknown'; notice = '';
-  voted = Object.assign({}, r ? r.votes : store.get(V_PREFIX + myId(), {}));
+  voted = Object.assign({}, store.get(V_PREFIX + myId(), {}));
   const who = myId();
   for(const v of store.get(Q_KEY, queue)) if(`${v.g}-${v.c}-${v.n}` === who) voted[v.ac + '/' + v.file] = v.stars;   // 아직 못 보낸 평가
   store.set(V_PREFIX + who, voted);
   for(const k in used) delete used[k];
   $('entry').hidden = true; $('gallery').hidden = false;
   render();
+  setTimeout(syncMine, Math.random() * 2000);   // 내 평가 목록은 입장한 뒤에 받음
 };
 $('logout').onclick = () => { me = null; $('gallery').hidden = true; $('entry').hidden = false; $('entryForm').reset(); $('c').disabled = $('n').disabled = false; };
 $('reload').onclick = async () => {
@@ -382,6 +384,7 @@ $('reload').onclick = async () => {
   if(!ok) $('sync').textContent = '목록을 불러오지 못했어요';
   setTimeout(() => b.disabled = false, 5000);
 };
+if(SERVER) setTimeout(() => { api({action:'status'}, 15000).catch(() => {}); }, Math.random() * 4000);   // 서버를 미리 깨워 둠(입력하는 동안)
 showSync();
 if(queue.length) schedule(1000 + Math.random() * 3000);
 if(vqueue.length) vSchedule(2000 + Math.random() * 4000);
