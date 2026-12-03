@@ -31,7 +31,7 @@
     return html.slice(0, i) + TAG + html.slice(i);
   }
   // 파일 이름 예: 이름_1201_1425_6xox6pkoie_code_artifact (2).html
-  var RULE = /^[^_]+_\d{4}_\d{4}_([a-z0-9]{6,})_(.+)$/i;
+  var RULE = /^.+?_\d{4}_\d{4}_([a-z0-9]{6,})_(.+)$/i;
   function bare(file) {                       // 확장자와 끝의 (2) 같은 번호를 뗍니다.
     return file.normalize('NFC').replace(/\.html?$/i, '').replace(/(\s*\(\d+\))+\s*$/, '').trim();
   }
