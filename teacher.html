@@ -527,7 +527,7 @@ $('loadBtn').onclick = async () => {
     clearInterval(timer);
     const cnt = await api({action:'testCount'}), saved = cnt.count, sumOk = cnt.sum === 510 * 5;
     const pass = !stat.enterFail && !stat.voteFail && saved === 510 && sumOk; sysLog(`가상 170명 시험 끝: ${pass ? '통과' : '확인 필요'} (저장 ${saved}/510, 다시 보냄 ${stat.retry}회)`, pass ? 'good' : 'bad');
-    show((pass ? '✔ 통과' : '✖ 확인 필요') + ` · 시트에 기록된 평가 ${saved}/510 점수 합 ${cnt.sum ?? '?'}/2550 (시트 줄 수 ${cnt.raw ?? '?'} · 서버 버전 ${cnt.ver || '옛 버전'})`);
+    show((pass ? '✔ 통과' : '✖ 확인 필요') + ` · 시트에 기록된 평가 ${saved}/510 점수 합 ${cnt.sum ?? '?'}/2550 (시트 줄 수 ${cnt.raw ?? '?'} · 서버 버전 ${cnt.ver || '옛 버전'})` + (cnt.bad && cnt.bad.length ? '\n점수가 5점이 아닌 곳(줄번호, 별점, 평가시각, 형식): ' + JSON.stringify(cnt.bad) : ''));
   }catch(e){ $('testMsg').textContent = e.message; }
   b.disabled = false;
 };
