@@ -165,8 +165,7 @@ async function flush(){
 function showSync(){
   const el = $('sync');
   if(!SERVER) el.textContent = '⚠ 저장 연결 전(연습 화면)';
-  else if(queue.length) el.textContent = `⏳ 저장 중 ${queue.length}개`;
-  else el.textContent = notice;
+  else el.textContent = notice;     // '저장 중'·'저장됨' 표시는 하지 않음(마감·실패 안내만 표시)
 }
 addEventListener('online', () => schedule(Math.random() * 2000));
 
@@ -325,7 +324,6 @@ $('ok').onclick = () => {
     queue = store.get(Q_KEY, queue).filter(v => !(v.g === me.g && v.c === me.c && v.n === me.n && v.ac === a.c && v.file === file));   // 아직 못 보낸 옛 점수는 버림
     queue.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g:me.g, c:me.c, n:me.n, ac:a.c, file, name:a.name, who:me.name, stars:picked, at:Date.now()});
     store.set(Q_KEY, queue);
-    notice = '✔ 저장됨';
     schedule(200 + Math.random() * 1500);
   }
   $('modal').hidden = true;
