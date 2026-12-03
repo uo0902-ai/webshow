@@ -240,6 +240,10 @@ function drawClasses(){
       const item = el('div', {className:'item'}, input);
       if(x.add) item.append(el('small', {textContent:x.live ? '바꾸기' : '새 파일'}));
       if(x.add) item.append(el('button', {textContent:'미리보기', onclick:() => preview(x.add)}));
+      if(!x.add && !gone){
+        item.append(el('button', {textContent:'보기', onclick:() => viewPublished(c, x.file)}));
+        item.append(el('button', {textContent:'이름수정', onclick:() => { input.focus(); input.select(); }}));
+      }
       item.append(el('button', {textContent: gone ? '삭제 취소' : x.add ? '빼기' : '삭제', onclick:() => {
         if(x.add){ adds.delete(key); renames.delete(key); } else if(gone) dels.delete(key); else { dels.add(key); renames.delete(key); }
         drawClasses();
@@ -276,6 +280,12 @@ async function preview(a){
   f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
   f.srcdoc = appTools.inject(await a.blob.text());
   $('pvBox').replaceChildren(f); $('pvName').textContent = nameOf(a.c, a.file); $('preview').hidden = false;
+}
+function viewPublished(c, file){
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
+  f.src = `apps/${c}/${encodeURIComponent(file)}`;
+  $('pvBox').replaceChildren(f); $('pvName').textContent = nameOf(c, file); $('preview').hidden = false;
 }
 $('pvClose').onclick = () => { $('pvBox').replaceChildren(); $('preview').hidden = true; };
 $('resetBtn').onclick = () => { adds.clear(); dels.clear(); renames.clear(); $('pubMsg').textContent = ''; drawClasses(); };
