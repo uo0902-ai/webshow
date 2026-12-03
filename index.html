@@ -154,7 +154,7 @@ async function flush(){
         if(me && sid === myId()) delete voted[key];
       }
       notice = state === 'closed' ? '평가가 마감되어 저장되지 않았어요' : state === 'ready' ? '아직 평가 시작 전이라 저장되지 않았어요' : '저장되지 않은 평가가 있어요';
-      render(); updateRateBtn();
+      render(); updateRateBtn(); syncMine();
     }
     fails = 0;
   }catch(e){ fails++; }
@@ -186,6 +186,30 @@ async function syncMine(attempt = 0){
   }catch(e){
     if(attempt < 4) setTimeout(() => { if(me && myId() === who) syncMine(attempt + 1); }, 3000 * (attempt + 1) + Math.random() * 3000);
   }
+}
+
+/* ---------- 앱이 열린 횟수 (누른 횟수가 아니라 화면이 열린 횟수) ---------- */
+let vqueue = store.get('wsx_views', []), vSending = false, vTimer = null, vFails = 0;
+function addView(a){
+  if(!SERVER || !me) return;
+  vqueue = store.get('wsx_views', vqueue);
+  vqueue.push({id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g:me.g, c:me.c, n:me.n, ac:a.c, file:a.file.normalize('NFC')});
+  store.set('wsx_views', vqueue);
+  vSchedule(20000 + Math.random() * 20000);   // 모아서 가끔 한 번만 보냄(서버 부담 줄이기)
+}
+function vSchedule(ms){ clearTimeout(vTimer); vTimer = setTimeout(vFlush, ms); }
+async function vFlush(){
+  if(!SERVER || vSending || !vqueue.length) return;
+  vSending = true;
+  const batch = vqueue.slice(0, 20);
+  try{
+    const r = await api({action:'view', views:batch});
+    const done = new Set([...(r.saved || []), ...(r.rejected || [])]);
+    vqueue = store.get('wsx_views', vqueue).filter(v => !done.has(v.id));
+    store.set('wsx_views', vqueue); vFails = 0;
+  }catch(e){ vFails++; }
+  vSending = false;
+  if(vqueue.length) vSchedule((vFails ? Math.min(60000, 5000 * 2 ** (vFails - 1)) : 2000) + Math.random() * 3000);
 }
 
 /* ---------- 앱 목록 ---------- */
@@ -229,6 +253,8 @@ function openApp(a){
   const f = document.createElement('iframe');
   f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock');
   f.setAttribute('allow', 'web-share; clipboard-write; vibrate; autoplay');
+  let counted = false;
+  f.addEventListener('load', () => { if(!counted){ counted = true; addView(a); } });   // 앱 화면이 실제로 열렸을 때 한 번만
   f.src = `apps/${a.c}/${encodeURIComponent(a.file)}?v=${a.v}`;
   $('frameBox').replaceChildren(f);
   $('appName').textContent = a.name;
@@ -248,7 +274,7 @@ function updateRateBtn(){
   if(!current || checking) return;
   const b = $('rateBtn'), s = voted[appId(current)];
   const left = Math.ceil((NEED_MS - (used[appId(current)] || 0)) / 1000);
-  if(s){ b.disabled = true; b.textContent = '✔ 평가함 ' + '★'.repeat(s); }
+  if(s){ b.disabled = state === 'closed'; b.textContent = '✔ 평가함 ' + '★'.repeat(s) + (state === 'closed' ? '' : ' (수정)'); }
   else if(left > 0){ b.disabled = true; b.textContent = `★ 평가하기 (${left}초)`; }
   else { b.disabled = false; b.textContent = '★ 평가하기'; }
 }
@@ -270,7 +296,7 @@ function drawStars(){
 for(let i = 1; i <= 5; i++){
   const b = document.createElement('button');
   b.type = 'button'; b.textContent = '★'; b.setAttribute('aria-label', i + '점');
-  b.onclick = () => { picked = i; drawStars(); $('modalMsg').textContent = `${i}점 · 저장하면 바꿀 수 없어요`; };
+  b.onclick = () => { picked = i; drawStars(); $('modalMsg').textContent = `${i}점 · 마감 전까지 다시 바꿀 수 있어요`; };
   $('stars').appendChild(b);
 }
 $('rateBtn').onclick = async () => {
@@ -282,20 +308,21 @@ $('rateBtn').onclick = async () => {
     if(current !== a) return;
     updateRateBtn();
   }
-  picked = 0; drawStars();
+  picked = voted[appId(a)] || 0; drawStars();
   $('modalTitle').textContent = a.name;
   const blocked = state === 'ready' ? '아직 평가 시작 전이에요. 선생님 안내 후 눌러 주세요.' : state === 'closed' ? '평가가 마감되었어요.' : '';
   $('stars').hidden = $('ok').hidden = !!blocked;
-  $('modalMsg').textContent = blocked || '별을 눌러 주세요';
+  $('modalMsg').textContent = blocked || (picked ? `지금 ${picked}점 · 별을 눌러 바꿀 수 있어요` : '별을 눌러 주세요');
   $('modal').hidden = false;
 };
 $('cancel').onclick = () => { $('modal').hidden = true; };
 $('ok').onclick = () => {
-  if(!picked || !current || voted[appId(current)]) return;
+  if(!picked || !current) return;
+  if(voted[appId(current)] === picked){ $('modal').hidden = true; return; }   // 같은 점수면 보낼 것이 없음
   const a = current, file = a.file.normalize('NFC');
   voted[appId(a)] = picked; store.set(V_PREFIX + myId(), voted);
   if(SERVER){
-    queue = store.get(Q_KEY, queue);
+    queue = store.get(Q_KEY, queue).filter(v => !(v.g === me.g && v.c === me.c && v.n === me.n && v.ac === a.c && v.file === file));   // 아직 못 보낸 옛 점수는 버림
     queue.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), g:me.g, c:me.c, n:me.n, ac:a.c, file, name:a.name, who:me.name, stars:picked, at:Date.now()});
     store.set(Q_KEY, queue);
     notice = '✔ 저장됨';
@@ -332,6 +359,7 @@ $('reload').onclick = async () => {
 };
 showSync();
 if(queue.length) schedule(1000 + Math.random() * 3000);
+if(vqueue.length) vSchedule(2000 + Math.random() * 4000);
 </script>
 </body>
 </html>
