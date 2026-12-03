@@ -346,7 +346,7 @@ $('entryForm').onsubmit = async e => {
   const g = teacher ? 0 : 1, c = teacher ? 0 : +$('c').value, n = teacher ? 0 : Number($('n').value);
   if(!teacher && !c){ $('entryMsg').textContent = '반을 선택해 주세요.'; return; }
   if(!teacher && (!Number.isInteger(n) || n < 1 || n > 40)){ $('entryMsg').textContent = '번호를 바르게 입력해 주세요.'; return; }
-  if(teacher && name.toLowerCase() !== 't'){ $('entryMsg').textContent = '선생님은 이름에 t 라고만 입력해 주세요.'; return; }
+  if(teacher && name.toLowerCase() !== 't'){ $('entryMsg').textContent = '관리자에게 문의하세요.'; return; }
   if(!teacher && name.length < 2){ $('entryMsg').textContent = '이름을 입력해 주세요.'; return; }
   $('enterBtn').disabled = true; $('entryMsg').textContent = '접속 중…';
   const done = msg => { $('entryMsg').textContent = msg; $('enterBtn').disabled = false; };
