@@ -449,8 +449,8 @@ $('loadBtn').onclick = async () => {
       }));
     }));
     clearInterval(timer);
-    const saved = (await api({action:'testCount'})).count;
-    show((!stat.enterFail && !stat.voteFail && saved === 510 ? '✔ 통과' : '✖ 확인 필요') + ` · 시트에 기록된 평가 ${saved}/510`);
+    const cnt = await api({action:'testCount'}), saved = cnt.count;
+    show((!stat.enterFail && !stat.voteFail && saved === 510 ? '✔ 통과' : '✖ 확인 필요') + ` · 시트에 기록된 평가 ${saved}/510 (시트 줄 수 ${cnt.raw ?? '?'} · 서버 버전 ${cnt.ver || '옛 버전'})`);
   }catch(e){ $('testMsg').textContent = e.message; }
   b.disabled = false;
 };
