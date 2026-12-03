@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>밸런스 게임 (절망편)</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans KR & Black Han Sans (제목용) -->
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .title-font {
+            font-family: 'Black Han Sans', sans-serif;
+            letter-spacing: 0.05em;
+        }
+        /* 설계도 색상 1(파란색) & 색상 2(분홍색) 커스텀 클래스 */
+        .choice-blue {
+            background-color: #3b82f6; /* 선명한 파란색 */
+            border-color: #2563eb;
+            color: white;
+        }
+        .choice-blue:hover:not(:disabled) {
+            background-color: #2563eb;
+            transform: translateY(-2px);
+        }
+        .choice-pink {
+            background-color: #ec4899; /* 선명한 분홍색 */
+            border-color: #db2777;
+            color: white;
+        }
+        .choice-pink:hover:not(:disabled) {
+            background-color: #db2777;
+            transform: translateY(-2px);
+        }
+        /* 결과 막대 애니메이션 */
+        .bar-transition {
+            transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        /* 카드 등장 애니메이션 */
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-card {
+            animation: fadeInScale 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 bg-slate-200">
+
+    <!-- 스마트폰 프레임 컨테이너 (화면 그리기 반영) -->
+    <div id="app-container" class="w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl border-8 border-slate-800 overflow-hidden flex flex-col relative" style="min-height: 720px; max-height: 850px;">
+        
+        <!-- 상단 스마트폰 스피커 노치 디자인 -->
+        <div class="w-full pt-3 pb-2 flex justify-center items-center bg-white z-10">
+            <div class="w-20 h-1.5 bg-slate-800 rounded-full"></div>
+        </div>
+
+        <!-- 로고 및 헤더 영역 (설계도 상단 우측 로고 반영) -->
+        <header class="px-6 py-2 flex justify-between items-center border-b border-slate-100">
+            <div class="flex items-center gap-2">
+                <!-- 설계도 손그림 로고 재현 (파랑/분홍 분할 아이콘) -->
+                <div class="w-8 h-8 rounded-lg overflow-hidden flex shadow-sm border border-slate-300">
+                    <div class="w-1/2 h-full bg-blue-500 flex items-center justify-center text-white font-bold text-xs">A</div>
+                    <div class="w-1/2 h-full bg-pink-500 flex items-center justify-center text-white font-bold text-xs">B</div>
+                </div>
+                <span class="font-bold text-slate-700 text-sm">절망편 에디션</span>
+            </div>
+            <div id="topic-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                전체 주제
+            </div>
+        </header>
+
+        <!-- ================= 화면 1: 처음 화면 (홈) ================= -->
+        <main id="screen-home" class="flex-1 flex flex-col justify-between p-6 text-center animate-card">
+            <div class="mt-10">
+                <span class="inline-block px-3 py-1 bg-slate-800 text-white text-xs font-bold rounded-full mb-3">
+                    극한의 선택지
+                </span>
+                <h1 class="title-font text-4xl sm:text-5xl text-slate-900 leading-tight">
+                    밸런스 게임
+                </h1>
+                <p class="title-font text-2xl text-pink-600 mt-1">
+                    절망편
+                </p>
+                <p class="text-slate-500 text-sm mt-4 leading-relaxed">
+                    두 개의 최악의 상황 중 하나를 고르세요.<br>
+                    피할 수 없다면 차라리 덜 절망적인 쪽을!
+                </p>
+            </div>
+
+            <!-- 중앙 버튼 영역 (화면 1 스케치 배치 반영: 주제 보기 -> 시작 하기 -> 게임 방법) -->
+            <div class="w-full space-y-3 my-auto">
+                <!-- 주제 보기 버튼 -->
+                <button onclick="openTopicModal()" class="w-full py-3.5 px-6 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl border-2 border-slate-300 transition active:scale-95 flex items-center justify-center gap-2 shadow-sm">
+                    <span>📂</span>
+                    <span id="current-topic-text">주제 보기 (현재: 전체)</span>
+                </button>
+
+                <!-- 시작 하기 버튼 (가장 크고 강조된 버튼) -->
+                <button onclick="startGame()" class="w-full py-5 px-6 bg-gradient-to-r from-blue-500 to-pink-500 hover:from-blue-600 hover:to-pink-600 text-white font-black text-xl rounded-2xl shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2">
+                    <span>🔥</span>
+                    <span>시작 하기</span>
+                </button>
+
+                <!-- 게임 방법 버튼 -->
+                <div class="pt-2">
+                    <button onclick="openHelpModal()" class="py-2 px-5 bg-white hover:bg-slate-50 text-slate-500 text-sm font-bold rounded-xl border border-slate-300 transition active:scale-95">
+                        ❓ 게임 방법
+                    </button>
+                </div>
+            </div>
+
+            <div class="text-xs text-slate-400 pb-2">
+                1학년 3반 23번 · 바이브코딩 프로젝트
+            </div>
+        </main>
+
+        <!-- ================= 화면 2: 게임 진행 화면 ================= -->
+        <main id="screen-game" class="hidden flex-1 flex flex-col justify-between p-5 animate-card">
+            <!-- 상단 진행도 & 홈 버튼 -->
+            <div class="flex items-center justify-between mb-2">
+                <button onclick="goHome()" class="text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-1.5 rounded-lg bg-slate-100">
+                    🏠 처음으로
+                </button>
+                <div class="text-sm font-black text-slate-700">
+                    STAGE <span id="question-number" class="text-pink-600">1</span> / <span id="total-questions">5</span>
+                </div>
+                <span id="question-category" class="text-xs font-bold px-2 py-1 rounded bg-blue-50 text-blue-600">
+                    음식
+                </span>
+            </div>
+
+            <!-- [부품 2] 질문 카드 -->
+            <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 text-center shadow-inner my-1">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">DESPAIR QUESTION</span>
+                <h2 id="question-title" class="text-lg font-extrabold text-slate-800 mt-1">
+                    평생 한 가지만 먹어야 한다면?
+                </h2>
+            </div>
+
+            <!-- [부품 1] 선택지 버튼 영역 (색상 1: 파랑, 색상 2: 분홍) -->
+            <div class="flex-1 flex flex-col justify-center gap-3 my-2">
+                <!-- 왼쪽/위쪽 선택지 1 (파란색) -->
+                <button id="btn-choice-a" onclick="selectOption('A')" class="choice-blue w-full flex-1 rounded-2xl p-5 border-b-4 shadow-md transition-all flex flex-col items-center justify-center text-center relative overflow-hidden">
+                    <span class="text-xs font-black uppercase tracking-widest opacity-80 mb-1">CHOICE A</span>
+                    <span id="text-choice-a" class="text-lg sm:text-xl font-bold leading-snug break-keep">
+                        민트초코맛 치약 비빔밥
+                    </span>
+                </button>
+
+                <!-- VS 뱃지 -->
+                <div class="flex items-center justify-center -my-2 z-10">
+                    <span class="bg-slate-900 text-white text-xs font-black px-3 py-1 rounded-full shadow border-2 border-white">
+                        VS
+                    </span>
+                </div>
+
+                <!-- 오른쪽/아래쪽 선택지 2 (분홍색) -->
+                <button id="btn-choice-b" onclick="selectOption('B')" class="choice-pink w-full flex-1 rounded-2xl p-5 border-b-4 shadow-md transition-all flex flex-col items-center justify-center text-center relative overflow-hidden">
+                    <span class="text-xs font-black uppercase tracking-widest opacity-80 mb-1">CHOICE B</span>
+                    <span id="text-choice-b" class="text-lg sm:text-xl font-bold leading-snug break-keep">
+                        카레맛 똥 vs 똥맛 카레 (랜덤)
+                    </span>
+                </button>
+            </div>
+
+            <!-- [부품 3] 결과 막대 (선택 시 등장 - 기능 2) -->
+            <div id="result-area" class="hidden bg-slate-100 rounded-2xl p-4 border border-slate-200 animate-card">
+                <div class="flex justify-between text-xs font-black mb-1.5">
+                    <span class="text-blue-600">A 선택: <span id="percent-a">50</span>%</span>
+                    <span class="text-slate-500">다른 사람들의 선택</span>
+                    <span class="text-pink-600">B 선택: <span id="percent-b">50</span>%</span>
+                </div>
+                <!-- 가로 결과 막대 그래프 -->
+                <div class="w-full h-5 bg-pink-500 rounded-full overflow-hidden flex shadow-inner">
+                    <div id="bar-a" class="h-full bg-blue-500 bar-transition" style="width: 50%;"></div>
+                </div>
+                <p id="result-comment" class="text-center text-xs font-bold text-slate-600 mt-2">
+                    당신과 같은 절망을 선택한 사람이 더 많네요!
+                </p>
+
+                <!-- 다음 선택창으로 넘어감 버튼 (기능 1) -->
+                <button onclick="nextQuestion()" class="mt-3 w-full py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl shadow transition active:scale-95">
+                    다음 선택창으로 넘어가기 ➔
+                </button>
+            </div>
+        </main>
+
+        <!-- ================= 화면 3: 최종 결과 화면 ================= -->
+        <main id="screen-end" class="hidden flex-1 flex flex-col justify-between p-6 text-center animate-card">
+            <div class="mt-6">
+                <div class="w-16 h-16 bg-slate-900 text-white rounded-2xl flex items-center justify-center text-3xl mx-auto shadow-lg mb-4">
+                    💀
+                </div>
+                <h2 class="title-font text-3xl text-slate-900">모든 절망 완료!</h2>
+                <p class="text-sm text-slate-500 mt-1">당신이 선택한 절망의 기록입니다.</p>
+            </div>
+
+            <!-- 선택 요약 리스트 -->
+            <div id="summary-list" class="my-4 flex-1 overflow-y-auto space-y-2 text-left pr-1 max-h-80">
+                <!-- 자바스크립트로 선택 내역 삽입 -->
+            </div>
+
+            <div class="space-y-2.5">
+                <button onclick="startGame()" class="w-full py-3.5 bg-gradient-to-r from-blue-500 to-pink-500 text-white font-bold rounded-2xl shadow-md hover:opacity-95 transition">
+                    🔄 다시 도전하기
+                </button>
+                <button onclick="goHome()" class="w-full py-3 bg-slate-100 text-slate-700 font-bold rounded-2xl hover:bg-slate-200 transition">
+                    🏠 처음 화면으로
+                </button>
+            </div>
+        </main>
+
+        <!-- 하단 스마트폰 홈 바 디자인 -->
+        <div class="w-full py-2.5 flex justify-center items-center bg-white">
+            <div class="w-28 h-1.5 bg-slate-800 rounded-full"></div>
+        </div>
+
+        <!-- ================= 모달 1: 주제 보기 (설계도 주제 예시 반영) ================= -->
+        <div id="modal-topic" class="hidden absolute inset-0 bg-black/60 backdrop-blur-xs z-30 flex items-center justify-center p-5">
+            <div class="bg-white w-full rounded-3xl p-6 shadow-2xl animate-card">
+                <h3 class="text-xl font-black text-slate-800 mb-1">📂 주제 선택</h3>
+                <p class="text-xs text-slate-500 mb-4">플레이할 절망의 주제를 골라주세요!</p>
+                
+                <div class="space-y-2">
+                    <button onclick="selectTopic('전체')" class="topic-btn w-full py-3 px-4 rounded-xl border-2 border-slate-200 font-bold text-left hover:border-blue-500 flex justify-between items-center">
+                        <span>🎲 전체 랜덤 (모든 주제)</span>
+                        <span class="text-xs text-slate-400">전체</span>
+                    </button>
+                    <button onclick="selectTopic('음식')" class="topic-btn w-full py-3 px-4 rounded-xl border-2 border-slate-200 font-bold text-left hover:border-blue-500 flex justify-between items-center">
+                        <span>🍽️ 음식 (민트초코, 카레 등)</span>
+                        <span class="text-xs text-blue-500">추천</span>
+                    </button>
+                    <button onclick="selectTopic('옷')" class="topic-btn w-full py-3 px-4 rounded-xl border-2 border-slate-200 font-bold text-left hover:border-pink-500 flex justify-between items-center">
+                        <span>👕 옷 / 패션 (패딩, 트렌치코트)</span>
+                        <span class="text-xs text-pink-500">극한</span>
+                    </button>
+                    <button onclick="selectTopic('일상')" class="topic-btn w-full py-3 px-4 rounded-xl border-2 border-slate-200 font-bold text-left hover:border-slate-500 flex justify-between items-center">
+                        <span>🏫 학교 · 일상 절망편</span>
+                        <span class="text-xs text-slate-500">공감</span>
+                    </button>
+                </div>
+
+                <button onclick="closeModals()" class="mt-5 w-full py-3 bg-slate-800 text-white font-bold rounded-xl">
+                    닫기
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= 모달 2: 게임 방법 ================= -->
+        <div id="modal-help" class="hidden absolute inset-0 bg-black/60 backdrop-blur-xs z-30 flex items-center justify-center p-5">
+            <div class="bg-white w-full rounded-3xl p-6 shadow-2xl animate-card">
+                <h3 class="text-xl font-black text-slate-800 mb-2">❓ 게임 방법</h3>
+                <ul class="text-sm text-slate-600 space-y-2.5 text-left bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <li>1️⃣ <b>주제 보기</b>에서 원하는 테마를 고르거나 바로 <b>시작 하기</b>를 누릅니다.</li>
+                    <li>2️⃣ 두 개의 극악무도한 선택지(<span class="text-blue-600 font-bold">파랑</span> vs <span class="text-pink-600 font-bold">분홍</span>) 중 하나를 고릅니다.</li>
+                    <li>3️⃣ 선택 즉시 <b>결과 막대</b>를 통해 다른 사람들의 선택 비율(%)을 확인합니다.</li>
+                    <li>4️⃣ 다음 버튼을 눌러 모든 절망 질문을 통과해 보세요!</li>
+                </ul>
+                <button onclick="closeModals()" class="mt-5 w-full py-3 bg-blue-600 text-white font-bold rounded-xl">
+                    알겠어요!
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // 설계도 예시를 바탕으로 주제별(음식, 옷, 일상) 10개씩 총 30개의 절망 질문 데이터 구성
+        const allQuestions = [
+            // ================= 1. 음식 주제 (10개) =================
+            {
+                category: "음식",
+                title: "평생 한 가지만 먹어야 한다면?",
+                choiceA: "민트초코맛 밥 + 치약국",
+                choiceB: "카레맛 똥 (냄새도 똑같음)",
+                ratioA: 64
+            },
+            {
+                category: "음식",
+                title: "가장 좋아하는 음식 먹기 대결!",
+                choiceA: "평생 탄산 빠진 미지근한 콜라만 마시기",
+                choiceB: "평생 눅눅하고 눅진한 탕수육만 먹기",
+                ratioA: 38
+            },
+            {
+                category: "음식",
+                title: "급식 시간, 오늘의 메인 반찬은?",
+                choiceA: "건포도가 80% 들어간 퍽퍽한 샐러드",
+                choiceB: "오이와 고수가 가득 들어간 비빔면",
+                ratioA: 52
+            },
+            {
+                category: "음식",
+                title: "평생 라면을 끓여 먹을 때 필수 조건!",
+                choiceA: "면이 죽처럼 다 불어터진 라면만 먹기",
+                choiceB: "스프를 딱 반만 넣고 맹물처럼 먹기",
+                ratioA: 41
+            },
+            {
+                category: "음식",
+                title: "치킨을 시켰는데 선택할 수 있는 옵션은?",
+                choiceA: "치킨무 국물 1컵 원샷 후 치킨 먹기",
+                choiceB: "평생 순살/다리 없이 퍽퍽한 닭가슴살만 먹기",
+                ratioA: 68
+            },
+            {
+                category: "음식",
+                title: "더운 여름날 갈증이 너무 날 때 마실 음료는?",
+                choiceA: "팔팔 끓는 뜨거운 숭늉",
+                choiceB: "얼음 동동 띄운 짭짤한 소금물",
+                ratioA: 73
+            },
+            {
+                category: "음식",
+                title: "평생 디저트 하나만 허락된다면?",
+                choiceA: "솔의눈 + 데자와 섞어 마시기",
+                choiceB: "하와이안 피자에서 파인애플만 골라 먹기",
+                ratioA: 34
+            },
+            {
+                category: "음식",
+                title: "떡볶이를 먹을 때 피할 수 없는 운명은?",
+                choiceA: "혀가 마비될 정도로 매운 엽떡 초고수맛만 먹기",
+                choiceB: "설탕을 한 컵 부어서 팥죽처럼 단 떡볶이만 먹기",
+                ratioA: 59
+            },
+            {
+                category: "음식",
+                title: "아이스크림 가게에서 평생 골라야 할 맛은?",
+                choiceA: "와사비 + 마늘맛 아이스크림",
+                choiceB: "홍어 + 청국장맛 아이스크림",
+                ratioA: 81
+            },
+            {
+                category: "음식",
+                title: "배가 너무 고플 때 눈앞에 놓인 두 음식!",
+                choiceA: "다 식어서 기름이 하얗게 굳은 삼겹살",
+                choiceB: "식초를 실수로 반 병 부어버린 냉면",
+                ratioA: 47
+            },
+
+            // ================= 2. 옷 / 패션 주제 (10개) =================
+            {
+                category: "옷",
+                title: "1년 내내 한 가지 옷만 입어야 한다면?",
+                choiceA: "한여름(38도)에 롱패딩 입고 다니기",
+                choiceB: "한겨울(영하 15도)에 얇은 트렌치코트 입기",
+                ratioA: 42
+            },
+            {
+                category: "옷",
+                title: "학교 갈 때 무조건 입어야 하는 복장은?",
+                choiceA: "형광 연두색 쫄쫄이 츄리닝 세트",
+                choiceB: "조선시대 양반 갓 + 도포 풀세트",
+                ratioA: 29
+            },
+            {
+                category: "옷",
+                title: "평생 신어야 하는 신발을 고른다면?",
+                choiceA: "걸을 때마다 삑삑 소리 나는 아기 신발",
+                choiceB: "바닥에 지압 돌기가 박혀 있는 건강 슬리퍼",
+                ratioA: 61
+            },
+            {
+                category: "옷",
+                title: "양말을 신을 때 평생 지켜야 하는 규칙!",
+                choiceA: "항상 발가락 부분이 축축하게 젖은 양말 신기",
+                choiceB: "엄지발가락 부분이 크게 뚫린 구멍 난 양말 신기",
+                ratioA: 19
+            },
+            {
+                category: "옷",
+                title: "체육대회 날 반티로 결정된 의상은?",
+                choiceA: "전교생 앞에서 텔레토비 인형탈 쓰고 달리기",
+                choiceB: "반짝이 뽕짝 가수 의상 입고 응원전 하기",
+                ratioA: 45
+            },
+            {
+                category: "옷",
+                title: "평생 헤어스타일을 하나로 고정해야 한다면?",
+                choiceA: "앞머리가 눈을 찌르는 바가지 머리 (자르기 금지)",
+                choiceB: "머리를 감아도 항상 떡져 보이는 5:5 가르마",
+                ratioA: 66
+            },
+            {
+                category: "옷",
+                title: "외출할 때 무조건 착용해야 하는 액세서리는?",
+                choiceA: "머리 위에 왕관처럼 얹는 거대한 리본 머리띠",
+                choiceB: "목에 거는 1kg짜리 황금색 힙합 체인 목걸이",
+                ratioA: 37
+            },
+            {
+                category: "옷",
+                title: "옷 사이즈를 평생 한 가지로만 입어야 한다면?",
+                choiceA: "숨쉬기도 힘든 2사이즈 작은 꽉 끼는 옷",
+                choiceB: "바지가 계속 흘러내리는 4사이즈 큰 헐렁한 옷",
+                ratioA: 31
+            },
+            {
+                category: "옷",
+                title: "비 오는 날 등교할 때 선택해야 할 패션은?",
+                choiceA: "우산 없이 비 다 맞고 젖은 생쥐 꼴로 등교하기",
+                choiceB: "머리부터 발끝까지 투명 김장 비닐봉지 뒤집어쓰고 등교하기",
+                ratioA: 54
+            },
+            {
+                category: "옷",
+                title: "평생 입고 자야 하는 잠옷은?",
+                choiceA: "까끌까끌한 삼베옷 (거친 마대자루 재질)",
+                choiceB: "정전기가 찌릿찌릿 계속 일어나는 털 스웨터",
+                ratioA: 49
+            },
+
+            // ================= 3. 일상 / 학교 주제 (10개) =================
+            {
+                category: "일상",
+                title: "데이터와 배터리 중 하나를 포기해야 한다면?",
+                choiceA: "평생 와이파이 없이 3G 속도로 살기",
+                choiceB: "배터리 최대 충전량이 항상 15%로 고정",
+                ratioA: 55
+            },
+            {
+                category: "일상",
+                title: "학교 생활 중 더 절망적인 상황은?",
+                choiceA: "전교생 앞에서 10분 동안 혼자 춤추기",
+                choiceB: "1년 동안 모든 수행평가 조별과제 혼자 하기",
+                ratioA: 23
+            },
+            {
+                category: "일상",
+                title: "등굣길에 지각 위기! 더 최악인 상황은?",
+                choiceA: "교문 바로 앞에서 넘어졌는데 교장 선생님이 일으켜 세워주심",
+                choiceB: "지각해서 교실 문 열었는데 수업 중이 아니라 전교 방송 조회 중",
+                ratioA: 44
+            },
+            {
+                category: "일상",
+                title: "스마트폰 사용 시 평생 적용되는 패널티는?",
+                choiceA: "모든 영상이 0.5배속 느린 화면으로만 재생됨",
+                choiceB: "모든 소리가 다람쥐 목소리(2배속 피치)로만 들림",
+                ratioA: 32
+            },
+            {
+                category: "일상",
+                title: "시험 기간에 닥친 최악의 시련은?",
+                choiceA: "시험 전날 밤새워서 공부했는데 다음 날 알람 못 듣고 지각",
+                choiceB: "열심히 다 풀었는데 OMR 카드 마킹 밀려 쓴 걸 종료 1초 전에 발견",
+                ratioA: 58
+            },
+            {
+                category: "일상",
+                title: "평생 잠을 잘 때 겪어야 하는 현상은?",
+                choiceA: "잘 때마다 10분 간격으로 모기 윙윙 소리가 귓가에 들림",
+                choiceB: "자고 일어나면 매일 아침 다리에 쥐가 한 번씩 남",
+                ratioA: 40
+            },
+            {
+                category: "일상",
+                title: "메신저(카톡) 사용 시 피할 수 없는 저주는?",
+                choiceA: "내가 보낸 모든 메시지가 자동으로 반말로 변환되어 전송됨",
+                choiceB: "내가 읽은 메시지는 무조건 3시간 뒤에야 답장 보낼 수 있음",
+                ratioA: 27
+            },
+            {
+                category: "일상",
+                title: "학교 급식실에서 일어난 대참사!",
+                choiceA: "식판 들고 가다가 짝사랑하는 친구 앞에서 넘어져 반찬 다 쏟기",
+                choiceB: "배식 줄 맨 끝에서 내 차례가 되자마자 맛있는 반찬이 딱 떨어짐",
+                ratioA: 18
+            },
+            {
+                category: "일상",
+                title: "평생 이동 수단을 하나로 정해야 한다면?",
+                choiceA: "어디를 가든 무조건 오리걸음으로 이동하기",
+                choiceB: "어디를 가든 무조건 뒤로 걷기(문워크)로 이동하기",
+                ratioA: 21
+            },
+            {
+                category: "일상",
+                title: "방학 숙제와 관련된 극한의 선택은?",
+                choiceA: "개학 전날 밤에 방학 숙제 10개 한꺼번에 몰아하기",
+                choiceB: "방학 내내 매일 아침 7시에 학교 등교해서 자습하기",
+                ratioA: 79
+            }
+        ];
+
+        // 앱 상태 변수
+        let currentTopic = '전체';
+        let filteredQuestions = [];
+        let currentIndex = 0;
+        let userHistory = [];
+        let isAnswered = false;
+
+        // 배열 무작위 섞기 (피셔-예이츠 셔플)
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // 화면 전환 유틸리티
+        function showScreen(screenId) {
+            ['screen-home', 'screen-game', 'screen-end'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        // 모달 제어
+        function openTopicModal() {
+            document.getElementById('modal-topic').classList.remove('hidden');
+        }
+        function openHelpModal() {
+            document.getElementById('modal-help').classList.remove('hidden');
+        }
+        function closeModals() {
+            document.getElementById('modal-topic').classList.add('hidden');
+            document.getElementById('modal-help').classList.add('hidden');
+        }
+
+        // 주제 선택
+        function selectTopic(topic) {
+            currentTopic = topic;
+            document.getElementById('current-topic-text').textContent = `주제 보기 (현재: ${topic})`;
+            document.getElementById('topic-badge').textContent = `${topic} 주제`;
+            closeModals();
+        }
+
+        // 처음 화면으로 돌아가기
+        function goHome() {
+            showScreen('screen-home');
+        }
+
+        // 게임 시작하기
+        function startGame() {
+            if (currentTopic === '전체') {
+                // 전체 선택 시 30개 중 무작위 10문제를 뽑아 진행
+                filteredQuestions = shuffleArray(allQuestions).slice(0, 10);
+            } else {
+                // 특정 주제 선택 시 해당 주제의 10문제를 모두 진행
+                filteredQuestions = allQuestions.filter(q => q.category === currentTopic);
+            }
+
+            currentIndex = 0;
+            userHistory = [];
+            document.getElementById('total-questions').textContent = filteredQuestions.length;
+            showScreen('screen-game');
+            renderQuestion();
+        }
+
+        // 현재 질문 카드 및 선택지 렌더링
+        function renderQuestion() {
+            isAnswered = false;
+            const q = filteredQuestions[currentIndex];
+
+            document.getElementById('question-number').textContent = currentIndex + 1;
+            document.getElementById('question-category').textContent = q.category;
+            document.getElementById('question-title').textContent = q.title;
+            document.getElementById('text-choice-a').textContent = q.choiceA;
+            document.getElementById('text-choice-b').textContent = q.choiceB;
+
+            // 버튼 스타일 초기화
+            const btnA = document.getElementById('btn-choice-a');
+            const btnB = document.getElementById('btn-choice-b');
+            btnA.disabled = false;
+            btnB.disabled = false;
+            btnA.classList.remove('opacity-40', 'ring-4', 'ring-slate-900');
+            btnB.classList.remove('opacity-40', 'ring-4', 'ring-slate-900');
+
+            // 결과 막대 숨기기
+            document.getElementById('result-area').classList.add('hidden');
+            document.getElementById('bar-a').style.width = '50%';
+        }
+
+        // [기능 1 & 2] 선택지 클릭 시 비율 계산 및 결과 막대 표시
+        function selectOption(choice) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const q = filteredQuestions[currentIndex];
+            const btnA = document.getElementById('btn-choice-a');
+            const btnB = document.getElementById('btn-choice-b');
+
+            // 선택한 버튼 강조 및 비선택 버튼 흐리게 처리
+            btnA.disabled = true;
+            btnB.disabled = true;
+
+            if (choice === 'A') {
+                btnA.classList.add('ring-4', 'ring-slate-900');
+                btnB.classList.add('opacity-40');
+            } else {
+                btnB.classList.add('ring-4', 'ring-slate-900');
+                btnA.classList.add('opacity-40');
+            }
+
+            // 비율 계산 (약간의 랜덤성을 더해 현실감 부여)
+            const ratioA = q.ratioA;
+            const ratioB = 100 - ratioA;
+
+            // 기록 저장
+            userHistory.push({
+                title: q.title,
+                chosenText: choice === 'A' ? q.choiceA : q.choiceB,
+                choice: choice,
+                percent: choice === 'A' ? ratioA : ratioB
+            });
+
+            // 결과 막대 업데이트 및 표시
+            const resultArea = document.getElementById('result-area');
+            resultArea.classList.remove('hidden');
+
+            document.getElementById('percent-a').textContent = ratioA;
+            document.getElementById('percent-b').textContent = ratioB;
+
+            // 애니메이션을 위해 짧은 지연 후 너비 변경
+            setTimeout(() => {
+                document.getElementById('bar-a').style.width = `${ratioA}%`;
+            }, 50);
+
+            const myPercent = choice === 'A' ? ratioA : ratioB;
+            const commentEl = document.getElementById('result-comment');
+            if (myPercent >= 50) {
+                commentEl.textContent = `다수파! 전체의 ${myPercent}%가 당신과 같은 선택을 했습니다.`;
+            } else {
+                commentEl.textContent = `소수파! 단 ${myPercent}%만이 이 절망을 견뎌냈습니다.`;
+            }
+        }
+
+        // 다음 선택창으로 넘어가기
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < filteredQuestions.length) {
+                renderQuestion();
+            } else {
+                showSummary();
+            }
+        }
+
+        // 최종 요약 화면 표시
+        function showSummary() {
+            showScreen('screen-end');
+            const listEl = document.getElementById('summary-list');
+            listEl.innerHTML = '';
+
+            userHistory.forEach((item, idx) => {
+                const badgeColor = item.choice === 'A' ? 'bg-blue-500' : 'bg-pink-500';
+                const card = document.createElement('div');
+                card.className = 'p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs';
+                card.innerHTML = `
+                    <div class="text-slate-400 font-bold mb-1">Q${idx + 1}. ${item.title}</div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-slate-800">👉 ${item.chosenText}</span>
+                        <span class="${badgeColor} text-white px-2 py-0.5 rounded-full font-bold shrink-0">${item.percent}%</span>
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+    </script>
+</body>
+</html>
