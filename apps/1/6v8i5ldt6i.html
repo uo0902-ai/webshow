@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ST - 스마트 공부 타이머</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Pretendard & Inter -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <style>
+        body {
+            font-family: 'Pretendard', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background-color: #f3f7f6;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 타이머 숫자 고정폭 설정 (흔들림 방지) */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* 부드러운 전환 애니메이션 */
+        .screen-transition {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* 민트색 테마 커스텀 유틸리티 */
+        .bg-mint-primary { background-color: #2dd4bf; }
+        .bg-mint-primary:hover { background-color: #14b8a6; }
+        .bg-mint-soft { background-color: #f0fdfa; }
+        .text-mint-dark { color: #0f766e; }
+        .border-mint { border-color: #99f6e4; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- 앱 메인 컨테이너 (모바일 앱 느낌의 깔끔한 카드 형태) -->
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-teal-100 overflow-hidden flex flex-col min-h-[720px] relative">
+        
+        <!-- 상단 헤더 (로고 & 화면 전환 버튼) -->
+        <header class="px-6 pt-5 pb-4 flex items-start justify-between border-b border-slate-100 bg-white z-10">
+            <!-- 왼쪽 상단: <적절 공부 시간> 버튼 및 그 밑에 <게임하기> 버튼 배치 -->
+            <div class="flex flex-col gap-2">
+                <button id="btn-to-recommend" onclick="switchScreen('recommend')" 
+                    class="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-mint-soft text-mint-dark border border-mint text-xs font-bold shadow-sm hover:bg-teal-100 transition active:scale-95">
+                    <svg class="w-4 h-4 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                    </svg>
+                    <span>적절 공부 시간</span>
+                </button>
+
+                <!-- <게임하기> 버튼 -->
+                <button id="btn-to-games" onclick="switchScreen('games')" 
+                    class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-sm hover:bg-teal-50 hover:text-teal-700 hover:border-teal-200 transition active:scale-95">
+                    <svg class="w-4 h-4 text-teal-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span>게임하기</span>
+                </button>
+            </div>
+
+            <!-- 오른쪽 상단: ST 로고 -->
+            <div onclick="switchScreen('timer')" class="cursor-pointer flex items-center gap-1.5 select-none group mt-1" title="홈으로 이동">
+                <div class="w-10 h-10 rounded-xl bg-teal-500 text-white flex items-center justify-center font-black text-lg shadow-sm group-hover:bg-teal-600 transition">
+                    ST
+                </div>
+            </div>
+        </header>
+
+        <!-- 커스텀 알림 토스트 (alert 대신 사용) -->
+        <div id="toast-msg" class="hidden absolute top-24 left-1/2 transform -translate-x-1/2 z-50 bg-slate-800/95 backdrop-blur-sm text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg transition-all duration-300 whitespace-nowrap">
+            메시지 내용
+        </div>
+
+        <!-- ================= 화면 1: 처음 화면 (공부 타이머) ================= -->
+        <main id="screen-timer" class="flex-1 flex flex-col justify-between p-6 screen-transition">
+            
+            <!-- 상단 인사말 및 과목 태그 입력 -->
+            <div class="text-center space-y-3 mt-2">
+                <span class="inline-block px-3 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-medium">
+                    오늘도 차분하게 집중해 볼까요?
+                </span>
+                <div class="flex items-center justify-center gap-2">
+                    <input type="text" id="subject-input" placeholder="공부할 과목 입력 (예: 정보, 수학)" 
+                        class="text-center text-sm font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 w-64 focus:outline-none focus:border-teal-400 focus:bg-white transition">
+                </div>
+            </div>
+
+            <!-- 중앙 타이머 디스플레이 -->
+            <div class="my-auto flex flex-col items-center justify-center py-6">
+                <!-- 원형 프로그레스 느낌의 은은한 링 -->
+                <div id="timer-ring" class="w-64 h-64 rounded-full border-8 border-teal-50 bg-white shadow-inner flex flex-col items-center justify-center relative transition-colors duration-500">
+                    <span id="timer-status-badge" class="text-xs font-semibold text-teal-600 bg-teal-50 px-2.5 py-0.5 rounded-full mb-2">
+                        대기 중
+                    </span>
+                    <!-- 시:분:초 표시 -->
+                    <div id="timer-display" class="text-5xl font-extrabold text-slate-800 tabular-nums tracking-tight">
+                        00:00
+                    </div>
+                    <!-- 0.00 분 표시 -->
+                    <div id="timer-sub-display" class="text-sm font-medium text-slate-400 tabular-nums mt-1">
+                        0.00 분
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 컨트롤 버튼 (<시작> 버튼 중심) -->
+            <div class="space-y-4">
+                <div class="flex items-center justify-center gap-3">
+                    <!-- <시작> / <일시정지> 메인 버튼 -->
+                    <button id="btn-start-pause" onclick="toggleTimer()" 
+                        class="flex-1 py-4 rounded-2xl bg-teal-400 hover:bg-teal-500 text-white font-bold text-lg shadow-md shadow-teal-200/50 transition active:scale-95 flex items-center justify-center gap-2">
+                        <svg id="icon-play" class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>
+                        </svg>
+                        <span id="text-start-pause">시작</span>
+                    </button>
+
+                    <!-- 기록 저장 버튼 (공부 중이거나 시간이 쌓였을 때 활성화) -->
+                    <button id="btn-save-record" onclick="saveCurrentStudy()" disabled
+                        class="px-5 py-4 rounded-2xl bg-slate-100 text-slate-400 font-bold text-sm transition disabled:opacity-50 enabled:bg-slate-800 enabled:text-white enabled:hover:bg-slate-700 active:scale-95">
+                        기록 저장
+                    </button>
+                </div>
+
+                <!-- 오늘 누적 공부 요약 미니 카드 -->
+                <div class="bg-slate-50 rounded-2xl p-4 flex items-center justify-between border border-slate-100">
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">오늘 누적 공부 시간</p>
+                        <p id="today-total-display" class="text-base font-bold text-slate-800 mt-0.5">0분 (0회 기록)</p>
+                    </div>
+                    <button onclick="switchScreen('recommend')" class="text-xs font-semibold text-teal-600 hover:underline flex items-center gap-1 p-1">
+                        분석 보기 <span>&rarr;</span>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- ================= 화면 2: 적절 공부 시간 생성 및 기록 분석 ================= -->
+        <main id="screen-recommend" class="hidden flex-1 flex flex-col justify-between p-6 screen-transition overflow-y-auto">
+            
+            <div class="space-y-5">
+                <!-- 상단 뒤로가기 및 타이틀 -->
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-800">적절 공부 시간 분석</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">지금까지 공부한 시간의 평균을 계산해 추천해요</p>
+                    </div>
+                    <button onclick="switchScreen('timer')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">
+                        &larr; 타이머로
+                    </button>
+                </div>
+
+                <!-- 핵심 기능 카드: 적절 공부 시간 생성 결과 -->
+                <div class="bg-gradient-to-br from-teal-400 to-teal-500 rounded-3xl p-6 text-white shadow-lg shadow-teal-200/60 relative overflow-hidden">
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-full bg-white/20 text-xs font-semibold backdrop-blur-sm">
+                                AI 맞춤 학습 가이드
+                            </span>
+                            <button onclick="recalculateRecommendation(true)" class="text-xs bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg transition active:scale-95">
+                                새로고침
+                            </button>
+                        </div>
+                        
+                        <p class="text-sm text-teal-50 mt-4 font-medium">학생에게 추천하는 1회 적절 공부 시간</p>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <span id="recommended-minutes" class="text-4xl font-black tracking-tight">45분</span>
+                            <span id="recommended-diff" class="text-xs text-teal-100 font-medium">(평균 기반 추천)</span>
+                        </div>
+
+                        <p id="recommendation-advice" class="text-xs text-white/95 mt-3 leading-relaxed bg-black/10 p-3 rounded-xl">
+                            평균 공부 시간을 바탕으로 집중력이 가장 잘 유지되는 황금 시간을 계산했습니다. 이 시간 동안 집중하고 10분 휴식해 보세요!
+                        </p>
+                    </div>
+                    <!-- 배경 장식 원 -->
+                    <div class="w-32 h-32 rounded-full bg-white/10 absolute -bottom-10 -right-10"></div>
+                </div>
+
+                <!-- 통계 요약 2단 그리드 -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-mint-soft border border-mint rounded-2xl p-4">
+                        <p class="text-xs text-teal-700 font-medium">전체 평균 공부 시간</p>
+                        <p id="avg-study-time" class="text-xl font-extrabold text-teal-900 mt-1">0분</p>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-100 rounded-2xl p-4">
+                        <p class="text-xs text-slate-500 font-medium">총 누적 학습 횟수</p>
+                        <p id="total-study-count" class="text-xl font-extrabold text-slate-800 mt-1">0회</p>
+                    </div>
+                </div>
+
+                <!-- 최근 공부 기록 리스트 -->
+                <div>
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h3 class="text-sm font-bold text-slate-700">최근 공부 기록</h3>
+                        <button onclick="resetSampleData()" class="text-[11px] text-slate-400 hover:text-teal-600 underline">
+                            샘플 데이터 복원
+                        </button>
+                    </div>
+                    <div id="history-list" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                        <!-- 자바스크립트로 기록 아이템 렌더링 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 액션 버튼: 추천 시간으로 바로 타이머 시작하기 -->
+            <div class="pt-4 mt-2 border-t border-slate-100">
+                <button onclick="applyRecommendedAndGo()" 
+                    class="w-full py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm shadow-md transition active:scale-95">
+                    추천 시간 목표로 타이머 시작하기
+                </button>
+            </div>
+        </main>
+
+        <!-- ================= 화면 3: 쉬는 시간 10가지 미니게임 ================= -->
+        <main id="screen-games" class="hidden flex-1 flex flex-col justify-between p-6 screen-transition overflow-y-auto">
+            <div class="space-y-4">
+                <!-- 상단 타이틀 및 뒤로가기 -->
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-800">쉬는 시간 미니게임</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">머리를 식힐 수 있는 10가지 가벼운 게임!</p>
+                    </div>
+                    <button onclick="switchScreen('timer')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">
+                        &larr; 타이머로
+                    </button>
+                </div>
+
+                <!-- 10가지 게임 선택 메뉴 (그리드) -->
+                <div id="game-menu-grid" class="grid grid-cols-2 gap-2.5 pt-1">
+                    <!-- 자바스크립트로 10개 게임 버튼 렌더링 -->
+                </div>
+
+                <!-- 개별 게임 플레이 영역 (게임 선택 시 표시) -->
+                <div id="game-play-area" class="hidden bg-mint-soft/60 border border-mint rounded-3xl p-5 flex flex-col items-center justify-between min-h-[340px] relative">
+                    <div class="w-full flex items-center justify-between border-b border-teal-100 pb-3 mb-3">
+                        <span id="active-game-title" class="text-sm font-extrabold text-teal-900">게임 이름</span>
+                        <button onclick="backToGameMenu()" class="text-xs font-bold text-teal-700 bg-white px-2.5 py-1 rounded-lg border border-teal-200 hover:bg-teal-50 transition">
+                            목록으로
+                        </button>
+                    </div>
+
+                    <!-- 동적으로 게임 UI가 들어가는 컨테이너 -->
+                    <div id="game-stage" class="w-full flex-1 flex flex-col items-center justify-center text-center">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 안내 문구 -->
+            <div class="pt-3 mt-2 text-center">
+                <p class="text-[11px] text-slate-400">휴식이 끝나면 다시 타이머로 돌아가 집중해 보세요!</p>
+            </div>
+        </main>
+
+    </div>
+
+    <script>
+        // ================= 전역 상태 및 로컬 스토리지 관리 =================
+        const STORAGE_KEY = 'st_smart_timer_records_v1';
+        let isRunning = false;
+        let timerInterval = null;
+        let elapsedSeconds = 0;       // 누적된 초
+        let lastTickTimestamp = 0;    // 백그라운드 시간 보정용 타임스탬프
+        let targetMinutes = null;     // 추천 목표 시간(분)
+        let studyRecords = [];        // 공부 기록 배열
+        let toastTimeout = null;      // 토스트 타이머
+
+        // 오늘 날짜 문자열 반환 (YYYY-MM-DD)
+        function getTodayDateString() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // 기본 샘플 데이터 생성
+        function getDefaultRecords() {
+            return [
+                { id: 101, subject: '정보 프로그래밍', minutes: 45, date: '어제', dateKey: '2000-01-01' },
+                { id: 102, subject: '수학 문제풀이', minutes: 50, date: '2일 전', dateKey: '2000-01-01' },
+                { id: 103, subject: '영어 단어 암기', minutes: 30, date: '3일 전', dateKey: '2000-01-01' },
+                { id: 104, subject: '과학 개념 정리', minutes: 40, date: '4일 전', dateKey: '2000-01-01' }
+            ];
+        }
+
+        // 로컬 스토리지에서 기록 불러오기
+        function loadRecords() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    studyRecords = Array.isArray(parsed) ? parsed : getDefaultRecords();
+                } else {
+                    studyRecords = getDefaultRecords();
+                    saveRecordsToStorage();
+                }
+            } catch (error) {
+                console.error('기록 불러오기 실패:', error);
+                studyRecords = getDefaultRecords();
+            }
+        }
+
+        // 로컬 스토리지에 기록 저장하기
+        function saveRecordsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(studyRecords));
+            } catch (error) {
+                console.error('기록 저장 실패:', error);
+            }
+        }
+
+        // 커스텀 알림 토스트 표시 (alert 대체)
+        function showToast(message) {
+            const toast = document.getElementById('toast-msg');
+            if (!toast) return;
+
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2500);
+        }
+
+        // ================= 화면 전환 로직 (<화면 1> <-> <화면 2> <-> <화면 3>) =================
+        function switchScreen(screenName) {
+            const screenTimer = document.getElementById('screen-timer');
+            const screenRecommend = document.getElementById('screen-recommend');
+            const screenGames = document.getElementById('screen-games');
+            const btnRecommend = document.getElementById('btn-to-recommend');
+            const btnGames = document.getElementById('btn-to-games');
+
+            // 모든 화면 숨기기 및 버튼 강조 초기화
+            screenTimer.classList.add('hidden');
+            screenRecommend.classList.add('hidden');
+            screenGames.classList.add('hidden');
+            btnRecommend.classList.remove('ring-2', 'ring-teal-400');
+            btnGames.classList.remove('ring-2', 'ring-teal-400', 'bg-teal-50', 'text-teal-700');
+
+            // 진행 중이던 미니게임 타이머가 있다면 정리
+            clearGameIntervals();
+
+            if (screenName === 'recommend') {
+                screenRecommend.classList.remove('hidden');
+                btnRecommend.classList.add('ring-2', 'ring-teal-400');
+                recalculateRecommendation(false);
+                renderHistoryList();
+            } else if (screenName === 'games') {
+                screenGames.classList.remove('hidden');
+                btnGames.classList.add('ring-2', 'ring-teal-400', 'bg-teal-50', 'text-teal-700');
+                backToGameMenu();
+            } else {
+                screenTimer.classList.remove('hidden');
+                updateTodaySummary();
+            }
+        }
+
+        // ================= 타이머 핵심 기능 (<시작> 버튼 로직) =================
+        function toggleTimer() {
+            const btn = document.getElementById('btn-start-pause');
+            const btnText = document.getElementById('text-start-pause');
+            const iconPlay = document.getElementById('icon-play');
+            const statusBadge = document.getElementById('timer-status-badge');
+            const timerRing = document.getElementById('timer-ring');
+            const saveBtn = document.getElementById('btn-save-record');
+
+            if (!isRunning) {
+                // 타이머 시작 (정확한 시간 계산을 위해 기준 시각 저장)
+                isRunning = true;
+                lastTickTimestamp = Date.now() - (elapsedSeconds * 1000);
+
+                btnText.textContent = '일시정지';
+                btn.classList.remove('bg-teal-400', 'hover:bg-teal-500');
+                btn.classList.add('bg-amber-400', 'hover:bg-amber-500');
+                
+                // 일시정지 아이콘으로 변경
+                iconPlay.innerHTML = '<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>';
+                
+                statusBadge.textContent = targetMinutes ? `목표 ${targetMinutes}분 집중 중` : '열심히 공부 중';
+                statusBadge.classList.replace('bg-teal-50', 'bg-teal-500');
+                statusBadge.classList.replace('text-teal-600', 'text-white');
+                timerRing.classList.replace('border-teal-50', 'border-teal-300');
+
+                saveBtn.disabled = false;
+
+                timerInterval = setInterval(() => {
+                    const currentElapsed = Math.floor((Date.now() - lastTickTimestamp) / 1000);
+                    if (currentElapsed !== elapsedSeconds) {
+                        elapsedSeconds = currentElapsed;
+                        updateTimerDisplay();
+                    }
+                }, 250);
+
+                showToast('타이머가 시작되었습니다. 화이팅!');
+            } else {
+                // 타이머 일시정지
+                pauseTimer();
+                showToast('타이머가 일시정지되었습니다.');
+            }
+        }
+
+        function pauseTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            
+            const btn = document.getElementById('btn-start-pause');
+            const btnText = document.getElementById('text-start-pause');
+            const iconPlay = document.getElementById('icon-play');
+            const statusBadge = document.getElementById('timer-status-badge');
+            const timerRing = document.getElementById('timer-ring');
+
+            btnText.textContent = '계속 시작';
+            btn.classList.remove('bg-amber-400', 'hover:bg-amber-500');
+            btn.classList.add('bg-teal-400', 'hover:bg-teal-500');
+            iconPlay.innerHTML = '<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>';
+            
+            statusBadge.textContent = '일시정지됨';
+            statusBadge.classList.replace('bg-teal-500', 'bg-teal-50');
+            statusBadge.classList.replace('text-white', 'text-teal-600');
+            timerRing.classList.replace('border-teal-300', 'border-teal-50');
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(elapsedSeconds / 60);
+            const secs = elapsedSeconds % 60;
+            const formattedTime = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            
+            // 소수점 분 표시
+            const decimalMins = (elapsedSeconds / 60).toFixed(2);
+
+            document.getElementById('timer-display').textContent = formattedTime;
+            document.getElementById('timer-sub-display').textContent = `${decimalMins} 분`;
+
+            // 목표 시간 도달 시 알림
+            if (targetMinutes && elapsedSeconds === targetMinutes * 60) {
+                showToast(`🎉 축하합니다! 목표했던 ${targetMinutes}분 공부를 달성했어요!`);
+            }
+        }
+
+        // 공부 기록 저장하기
+        function saveCurrentStudy() {
+            if (elapsedSeconds === 0) return;
+
+            pauseTimer();
+            // 최소 1분 이상으로 기록 (1초 이상이면 반올림 또는 최소 1분 처리)
+            const recordedMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
+            const subjectInput = document.getElementById('subject-input').value.trim();
+            const subjectName = subjectInput || '자율 공부';
+
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            const newRecord = {
+                id: Date.now(),
+                subject: subjectName,
+                minutes: recordedMinutes,
+                date: `오늘 ${timeStr}`,
+                dateKey: getTodayDateString()
+            };
+
+            studyRecords.unshift(newRecord);
+            saveRecordsToStorage();
+
+            // 타이머 리셋
+            elapsedSeconds = 0;
+            targetMinutes = null;
+            updateTimerDisplay();
+            document.getElementById('text-start-pause').textContent = '시작';
+            document.getElementById('timer-status-badge').textContent = '대기 중';
+            document.getElementById('btn-save-record').disabled = true;
+            document.getElementById('subject-input').value = '';
+
+            updateTodaySummary();
+            showToast(`'${subjectName}' ${recordedMinutes}분 기록이 저장되었습니다!`);
+        }
+
+        // 오늘 날짜의 기록만 필터링하여 누적 시간 표시
+        function updateTodaySummary() {
+            const todayKey = getTodayDateString();
+            const todayRecords = studyRecords.filter(r => r.dateKey === todayKey);
+            const totalMins = todayRecords.reduce((acc, cur) => acc + cur.minutes, 0);
+            document.getElementById('today-total-display').textContent = `${totalMins}분 (${todayRecords.length}회 기록)`;
+        }
+
+        // ================= 핵심 기능 1: 적절 공부 시간 계산 로직 =================
+        function recalculateRecommendation(showAlert) {
+            const count = studyRecords.length;
+            const totalMins = studyRecords.reduce((acc, cur) => acc + cur.minutes, 0);
+            
+            // 평균 계산
+            const avgMins = count > 0 ? Math.round(totalMins / count) : 30;
+            
+            // 적절 공부 시간 알고리즘: 평균 시간에 5분 정도 성장 목표를 더하고, 집중력 최적 구간(25~50분)으로 보정
+            let recommended = avgMins + 5;
+            if (recommended < 25) recommended = 25;
+            if (recommended > 60) recommended = 50;
+
+            // UI 업데이트
+            document.getElementById('avg-study-time').textContent = `${avgMins}분`;
+            document.getElementById('total-study-count').textContent = `${count}회`;
+            document.getElementById('recommended-minutes').textContent = `${recommended}분`;
+
+            const diff = recommended - avgMins;
+            const diffText = diff >= 0 ? `(평균보다 +${diff}분 도전)` : `(집중력 최적 시간 보정)`;
+            document.getElementById('recommended-diff').textContent = diffText;
+
+            // 맞춤형 조언 문구 생성
+            let advice = '';
+            if (avgMins < 30) {
+                advice = `지금까지의 평균 공부 시간은 ${avgMins}분입니다. 조금씩 집중 시간을 늘려 ${recommended}분 동안 한 과목에 몰입해 보세요!`;
+            } else if (avgMins <= 50) {
+                advice = `평균 ${avgMins}분씩 아주 꾸준히 공부하고 있어요! 이 페이스를 유지하며 ${recommended}분 집중 후 10분 휴식하는 루틴을 추천합니다.`;
+            } else {
+                advice = `평균 ${avgMins}분으로 대단한 집중력을 보여주셨네요! 뇌의 피로를 줄이기 위해 ${recommended}분 단위로 끊어서 공부하면 효율이 더 높아집니다.`;
+            }
+            document.getElementById('recommendation-advice').textContent = advice;
+
+            window.currentRecommended = recommended;
+
+            if (showAlert) {
+                showToast('최신 공부 기록을 반영해 적절 공부 시간을 재계산했습니다.');
+            }
+        }
+
+        function renderHistoryList() {
+            const listEl = document.getElementById('history-list');
+            listEl.innerHTML = '';
+
+            if (studyRecords.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">아직 저장된 공부 기록이 없습니다.</p>`;
+                return;
+            }
+
+            studyRecords.forEach(record => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between bg-slate-50 px-4 py-3 rounded-xl border border-slate-100';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-2 h-2 rounded-full bg-teal-400"></div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-700">${record.subject}</p>
+                            <p class="text-[11px] text-slate-400">${record.date}</p>
+                        </div>
+                    </div>
+                    <span class="text-xs font-extrabold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-lg">
+                        ${record.minutes}분
+                    </span>
+                `;
+                listEl.appendChild(item);
+            });
+        }
+
+        function applyRecommendedAndGo() {
+            targetMinutes = window.currentRecommended || 45;
+            switchScreen('timer');
+            document.getElementById('timer-status-badge').textContent = `목표 ${targetMinutes}분 설정됨`;
+            showToast(`적절 공부 시간(${targetMinutes}분)이 목표로 설정되었습니다!`);
+        }
+
+        function resetSampleData() {
+            studyRecords = getDefaultRecords();
+            saveRecordsToStorage();
+            recalculateRecommendation(false);
+            renderHistoryList();
+            updateTodaySummary();
+            showToast('기본 예시 공부 기록이 복원되었습니다.');
+        }
+
+        // ================= 10가지 미니게임 시스템 =================
+        const miniGames = [
+            { id: 1, title: '1. 숫자 맞히기', desc: '1~50 업다운 게임', icon: '🔢' },
+            { id: 2, title: '2. 반응속도 테스트', desc: '초록불에 빠르게 클릭', icon: '⚡' },
+            { id: 3, title: '3. 가위바위보', desc: 'AI와 1판 승부', icon: '✌️' },
+            { id: 4, title: '4. 암산 스피드', desc: '두뇌 회전 덧셈 게임', icon: '🧮' },
+            { id: 5, title: '5. 두더지 잡기', desc: '10초 동안 최대한 클릭', icon: '🐹' },
+            { id: 6, title: '6. 5.00초 멈추기', desc: '정확한 시간 감각 테스트', icon: '⏱️' },
+            { id: 7, title: '7. 기억력 테스트', desc: '순간 숫자 외우기', icon: '🧠' },
+            { id: 8, title: '8. 동전 던지기', desc: '앞면일까 뒷면일까?', icon: '🪙' },
+            { id: 9, title: '9. 주사위 대결', desc: '높은 눈이 나오면 승리', icon: '🎲' },
+            { id: 10, title: '10. 색깔 글자 찾기', desc: '글자 색깔 맞히기', icon: '🎨' }
+        ];
+
+        let activeGameIntervals = [];
+        function clearGameIntervals() {
+            activeGameIntervals.forEach(id => clearInterval(id));
+            activeGameIntervals.forEach(id => clearTimeout(id));
+            activeGameIntervals = [];
+        }
+
+        function renderGameMenu() {
+            const grid = document.getElementById('game-menu-grid');
+            grid.innerHTML = '';
+            miniGames.forEach(game => {
+                const btn = document.createElement('button');
+                btn.onclick = () => startMiniGame(game.id);
+                btn.className = 'flex items-center gap-2.5 p-3 rounded-2xl bg-white border border-slate-200 hover:border-teal-400 hover:bg-mint-soft/50 text-left shadow-sm transition active:scale-95';
+                btn.innerHTML = `
+                    <span class="text-xl flex-shrink-0">${game.icon}</span>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-extrabold text-slate-800 truncate">${game.title}</p>
+                        <p class="text-[10px] text-slate-400 truncate mt-0.5">${game.desc}</p>
+                    </div>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        function backToGameMenu() {
+            clearGameIntervals();
+            document.getElementById('game-menu-grid').classList.remove('hidden');
+            document.getElementById('game-play-area').classList.add('hidden');
+            renderGameMenu();
+        }
+
+        function startMiniGame(id) {
+            clearGameIntervals();
+            const game = miniGames.find(g => g.id === id);
+            document.getElementById('game-menu-grid').classList.add('hidden');
+            document.getElementById('game-play-area').classList.remove('hidden');
+            document.getElementById('active-game-title').textContent = `${game.icon} ${game.title}`;
+
+            const stage = document.getElementById('game-stage');
+            stage.innerHTML = '';
+
+            // 1. 숫자 맞히기 (업다운)
+            if (id === 1) {
+                const target = Math.floor(Math.random() * 50) + 1;
+                let tries = 0;
+                stage.innerHTML = `
+                    <p class="text-xs text-slate-600 mb-3">1부터 50 사이의 숫자를 맞혀보세요!</p>
+                    <div class="flex gap-2 mb-3">
+                        <input type="number" id="g1-input" min="1" max="50" placeholder="숫자" class="w-24 text-center py-2 rounded-xl border border-teal-300 font-bold text-slate-800 focus:outline-none">
+                        <button id="g1-btn" class="px-4 py-2 rounded-xl bg-teal-500 text-white text-xs font-bold hover:bg-teal-600">확인</button>
+                    </div>
+                    <p id="g1-msg" class="text-sm font-extrabold text-teal-800">도전 횟수: 0회</p>
+                `;
+                const inputEl = document.getElementById('g1-input');
+                const checkNum = () => {
+                    const val = parseInt(inputEl.value);
+                    if (!val || val < 1 || val > 50) return;
+                    tries++;
+                    const msg = document.getElementById('g1-msg');
+                    if (val === target) {
+                        msg.innerHTML = `🎉 정답입니다! (${tries}번 만에 성공)<br><button onclick="startMiniGame(1)" class="mt-2 px-3 py-1 bg-slate-800 text-white rounded-lg text-xs">다시 하기</button>`;
+                    } else if (val < target) {
+                        msg.textContent = `⬆️ UP! 더 큰 숫자입니다. (${tries}회)`;
+                    } else {
+                        msg.textContent = `⬇️ DOWN! 더 작은 숫자입니다. (${tries}회)`;
+                    }
+                    inputEl.value = '';
+                    inputEl.focus();
+                };
+                document.getElementById('g1-btn').onclick = checkNum;
+                inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkNum(); });
+                inputEl.focus();
+            }
+            // 2. 반응속도 테스트
+            else if (id === 2) {
+                let state = 'wait';
+                let startTime = 0;
+                stage.innerHTML = `
+                    <div id="g2-box" class="w-full h-44 rounded-2xl bg-amber-400 text-white flex flex-col items-center justify-center cursor-pointer select-none shadow-md transition">
+                        <p class="text-base font-extrabold">초록색이 되면 클릭하세요!</p>
+                        <p class="text-xs opacity-90 mt-1">기다리는 중...</p>
+                    </div>
+                `;
+                const box = document.getElementById('g2-box');
+                const delay = Math.floor(Math.random() * 2500) + 1500;
+                const tid = setTimeout(() => {
+                    state = 'now';
+                    startTime = Date.now();
+                    box.className = 'w-full h-44 rounded-2xl bg-teal-500 text-white flex flex-col items-center justify-center cursor-pointer select-none shadow-md';
+                    box.innerHTML = `<p class="text-xl font-black">지금 클릭하세요!</p>`;
+                }, delay);
+                activeGameIntervals.push(tid);
+
+                box.onclick = () => {
+                    if (state === 'wait') {
+                        clearGameIntervals();
+                        box.className = 'w-full h-44 rounded-2xl bg-rose-400 text-white flex flex-col items-center justify-center cursor-pointer';
+                        box.innerHTML = `<p class="text-sm font-bold">너무 빨리 눌렀어요!</p><button onclick="startMiniGame(2)" class="mt-2 px-3 py-1 bg-white text-slate-800 rounded-lg text-xs font-bold">다시 시도</button>`;
+                    } else if (state === 'now') {
+                        const diff = Date.now() - startTime;
+                        state = 'done';
+                        box.className = 'w-full h-44 rounded-2xl bg-slate-800 text-white flex flex-col items-center justify-center';
+                        box.innerHTML = `<p class="text-2xl font-black text-teal-300">${diff} ms</p><p class="text-xs mt-1">훌륭한 반사신경이에요!</p><button onclick="startMiniGame(2)" class="mt-3 px-3 py-1 bg-teal-500 text-white rounded-lg text-xs font-bold">다시 하기</button>`;
+                    }
+                };
+            }
+            // 3. 가위바위보
+            else if (id === 3) {
+                const choices = ['✌️ 가위', '✊ 바위', '🖐️ 보'];
+                stage.innerHTML = `
+                    <p id="g3-res" class="text-sm font-bold text-slate-700 mb-4">무엇을 낼까요?</p>
+                    <div class="flex gap-2">
+                        <button onclick="playRPS(0)" class="px-3.5 py-3 rounded-2xl bg-white border border-teal-200 font-bold text-sm hover:bg-teal-50">✌️ 가위</button>
+                        <button onclick="playRPS(1)" class="px-3.5 py-3 rounded-2xl bg-white border border-teal-200 font-bold text-sm hover:bg-teal-50">✊ 바위</button>
+                        <button onclick="playRPS(2)" class="px-3.5 py-3 rounded-2xl bg-white border border-teal-200 font-bold text-sm hover:bg-teal-50">🖐️ 보</button>
+                    </div>
+                `;
+                window.playRPS = (user) => {
+                    const ai = Math.floor(Math.random() * 3);
+                    let outcome = '비겼습니다! 🤝';
+                    if ((user === 0 && ai === 2) || (user === 1 && ai === 0) || (user === 2 && ai === 1)) outcome = '이겼습니다! 🎉';
+                    else if (user !== ai) outcome = '졌습니다! 😅';
+                    document.getElementById('g3-res').innerHTML = `나: ${choices[user]} vs AI: ${choices[ai]}<br><span class="text-teal-700 text-base font-black mt-1 inline-block">${outcome}</span>`;
+                };
+            }
+            // 4. 암산 스피드
+            else if (id === 4) {
+                let score = 0;
+                function nextMath() {
+                    const a = Math.floor(Math.random() * 15) + 5;
+                    const b = Math.floor(Math.random() * 15) + 3;
+                    const ans = a + b;
+                    stage.innerHTML = `
+                        <p class="text-xs text-teal-700 font-bold mb-1">현재 연속 정답: ${score}문제</p>
+                        <p class="text-2xl font-black text-slate-800 my-3">${a} + ${b} = ?</p>
+                        <div class="flex gap-2">
+                            <input type="number" id="g4-in" class="w-24 text-center py-2 rounded-xl border border-teal-300 font-bold focus:outline-none">
+                            <button id="g4-ok" class="px-4 py-2 rounded-xl bg-teal-500 text-white text-xs font-bold">제출</button>
+                        </div>
+                    `;
+                    const inEl = document.getElementById('g4-in');
+                    const checkMath = () => {
+                        if (parseInt(inEl.value) === ans) {
+                            score++;
+                            nextMath();
+                        } else {
+                            stage.innerHTML = `<p class="text-sm font-bold text-rose-600 mb-2">아쉬워요! 정답은 ${ans}입니다.</p><p class="text-xs text-slate-600 mb-3">최종 기록: ${score}문제</p><button onclick="startMiniGame(4)" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold">다시 도전</button>`;
+                        }
+                    };
+                    document.getElementById('g4-ok').onclick = checkMath;
+                    inEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkMath(); });
+                    inEl.focus();
+                }
+                nextMath();
+            }
+            // 5. 두더지 잡기 (10초)
+            else if (id === 5) {
+                let score = 0;
+                let timeLeft = 10;
+                let molePos = Math.floor(Math.random() * 9);
+                stage.innerHTML = `
+                    <div class="flex justify-between w-full px-4 mb-2 text-xs font-bold">
+                        <span class="text-teal-700">점수: <b id="g5-score">0</b></span>
+                        <span class="text-rose-500">남은 시간: <b id="g5-time">10</b>초</span>
+                    </div>
+                    <div id="g5-grid" class="grid grid-cols-3 gap-2 w-52 h-52"></div>
+                `;
+                const grid = document.getElementById('g5-grid');
+                function drawMoles() {
+                    grid.innerHTML = '';
+                    for (let i = 0; i < 9; i++) {
+                        const cell = document.createElement('button');
+                        cell.className = 'rounded-xl bg-white border border-teal-200 flex items-center justify-center text-2xl shadow-sm active:scale-90 transition';
+                        cell.textContent = i === molePos ? '🐹' : '';
+                        cell.onclick = () => {
+                            if (i === molePos && timeLeft > 0) {
+                                score++;
+                                document.getElementById('g5-score').textContent = score;
+                                molePos = Math.floor(Math.random() * 9);
+                                drawMoles();
+                            }
+                        };
+                        grid.appendChild(cell);
+                    }
+                }
+                drawMoles();
+                const iv = setInterval(() => {
+                    timeLeft--;
+                    const tEl = document.getElementById('g5-time');
+                    if (tEl) tEl.textContent = timeLeft;
+                    if (timeLeft <= 0) {
+                        clearInterval(iv);
+                        stage.innerHTML = `<p class="text-lg font-black text-teal-800 mb-1">게임 종료!</p><p class="text-sm text-slate-600 mb-3">잡은 두더지: <b>${score}마리</b></p><button onclick="startMiniGame(5)" class="px-4 py-2 bg-teal-500 text-white rounded-xl text-xs font-bold">다시 하기</button>`;
+                    }
+                }, 1000);
+                activeGameIntervals.push(iv);
+            }
+            // 6. 5.00초 멈추기
+            else if (id === 6) {
+                let start = Date.now();
+                let running = true;
+                stage.innerHTML = `
+                    <p class="text-xs text-slate-600 mb-2">정확히 <b>5.00초</b>에 멈춰보세요!</p>
+                    <p id="g6-disp" class="text-3xl font-black text-slate-800 tabular-nums my-3">0.00초</p>
+                    <button id="g6-btn" class="px-6 py-3 rounded-2xl bg-teal-500 text-white font-bold text-sm shadow">멈추기!</button>
+                `;
+                const iv = setInterval(() => {
+                    if (!running) return;
+                    const sec = ((Date.now() - start) / 1000).toFixed(2);
+                    const el = document.getElementById('g6-disp');
+                    if (el) el.textContent = `${sec}초`;
+                }, 30);
+                activeGameIntervals.push(iv);
+                document.getElementById('g6-btn').onclick = () => {
+                    running = false;
+                    clearInterval(iv);
+                    const finalSec = ((Date.now() - start) / 1000).toFixed(2);
+                    const diff = Math.abs(5.00 - parseFloat(finalSec)).toFixed(2);
+                    stage.innerHTML = `<p class="text-2xl font-black text-teal-700 mb-1">${finalSec}초</p><p class="text-xs text-slate-600 mb-3">목표(5.00초)와의 오차: <b>${diff}초</b></p><button onclick="startMiniGame(6)" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold">다시 도전</button>`;
+                };
+            }
+            // 7. 기억력 테스트
+            else if (id === 7) {
+                const code = String(Math.floor(1000 + Math.random() * 9000));
+                stage.innerHTML = `
+                    <p class="text-xs text-slate-500 mb-2">2초 동안 아래 4자리 숫자를 기억하세요!</p>
+                    <p class="text-3xl font-black tracking-widest text-teal-700 my-4">${code}</p>
+                `;
+                const tid = setTimeout(() => {
+                    stage.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3">방금 본 숫자는 무엇이었나요?</p>
+                        <div class="flex gap-2">
+                            <input type="number" id="g7-in" placeholder="4자리" class="w-28 text-center py-2 rounded-xl border border-teal-300 font-bold focus:outline-none">
+                            <button id="g7-ok" class="px-4 py-2 rounded-xl bg-teal-500 text-white text-xs font-bold">확인</button>
+                        </div>
+                    `;
+                    const inEl = document.getElementById('g7-in');
+                    const checkCode = () => {
+                        const ans = inEl.value;
+                        const ok = ans === code;
+                        stage.innerHTML = `<p class="text-base font-black ${ok ? 'text-teal-700' : 'text-rose-500'} mb-2">${ok ? '🎉 완벽한 기억력입니다!' : `아쉬워요! 정답은 ${code}`}</p><button onclick="startMiniGame(7)" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold">새 숫자 도전</button>`;
+                    };
+                    document.getElementById('g7-ok').onclick = checkCode;
+                    inEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkCode(); });
+                    inEl.focus();
+                }, 2000);
+                activeGameIntervals.push(tid);
+            }
+            // 8. 동전 던지기
+            else if (id === 8) {
+                stage.innerHTML = `
+                    <div id="g8-coin" class="w-20 h-20 rounded-full bg-amber-300 border-4 border-amber-400 flex items-center justify-center text-lg font-black text-amber-900 shadow mb-4">?</div>
+                    <div class="flex gap-2">
+                        <button onclick="flipCoin('앞면')" class="px-4 py-2 rounded-xl bg-teal-500 text-white text-xs font-bold">앞면 선택</button>
+                        <button onclick="flipCoin('뒷면')" class="px-4 py-2 rounded-xl bg-slate-700 text-white text-xs font-bold">뒷면 선택</button>
+                    </div>
+                    <p id="g8-msg" class="text-xs font-bold text-slate-600 mt-3"></p>
+                `;
+                window.flipCoin = (pick) => {
+                    const res = Math.random() < 0.5 ? '앞면' : '뒷면';
+                    document.getElementById('g8-coin').textContent = res;
+                    document.getElementById('g8-msg').textContent = pick === res ? `🎉 ${res}! 예측 성공!` : `😅 ${res}이 나왔네요!`;
+                };
+            }
+            // 9. 주사위 대결
+            else if (id === 9) {
+                stage.innerHTML = `
+                    <p class="text-xs text-slate-600 mb-3">AI보다 높은 주사위 눈이 나오면 승리!</p>
+                    <button id="g9-roll" class="px-5 py-2.5 rounded-xl bg-teal-500 text-white text-xs font-bold shadow">🎲 주사위 굴리기</button>
+                    <div id="g9-res" class="mt-4 text-sm font-bold text-slate-700"></div>
+                `;
+                document.getElementById('g9-roll').onclick = () => {
+                    const u = Math.floor(Math.random() * 6) + 1;
+                    const a = Math.floor(Math.random() * 6) + 1;
+                    const msg = u > a ? '승리했습니다! 🎉' : (u < a ? '패배했습니다 😅' : '무승부! 🤝');
+                    document.getElementById('g9-res').innerHTML = `나: <b>${u}</b> vs AI: <b>${a}</b><br><span class="text-teal-700 text-base font-black mt-1 inline-block">${msg}</span>`;
+                };
+            }
+            // 10. 색깔 글자 찾기 (스트룹 테스트)
+            else if (id === 10) {
+                const colors = [
+                    { name: '빨강', code: '#ef4444' },
+                    { name: '파랑', code: '#3b82f6' },
+                    { name: '초록', code: '#10b981' }
+                ];
+                const textObj = colors[Math.floor(Math.random() * 3)];
+                const colorObj = colors[Math.floor(Math.random() * 3)];
+                stage.innerHTML = `
+                    <p class="text-xs text-slate-500 mb-2">글자의 뜻이 아닌 <b>'글자 색깔'</b>을 고르세요!</p>
+                    <p class="text-3xl font-black my-4" style="color:${colorObj.code}">${textObj.name}</p>
+                    <div class="flex gap-2">
+                        ${colors.map(c => `<button onclick="checkStroop('${c.name}', '${colorObj.name}')" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold hover:bg-teal-50">${c.name}</button>`).join('')}
+                    </div>
+                `;
+                window.checkStroop = (picked, actual) => {
+                    const ok = picked === actual;
+                    stage.innerHTML = `<p class="text-base font-black ${ok ? 'text-teal-700' : 'text-rose-500'} mb-3">${ok ? '🎉 정확합니다!' : `틀렸어요! 글자 색은 '${actual}'입니다.`}</p><button onclick="startMiniGame(10)" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold">다음 문제</button>`;
+                };
+            }
+        }
+
+        // 페이지 로드 시 초기화
+        window.onload = function() {
+            loadRecords();
+            updateTodaySummary();
+            recalculateRecommendation(false);
+        };
+    </script>
+</body>
+</html>

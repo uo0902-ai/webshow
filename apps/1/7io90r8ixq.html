@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>야구게임</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 웹 폰트 로드 (Inter & Jua) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-game {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 배트 스윙 애니메이션 */
+        @keyframes swingBat {
+            0% { transform: rotate(55deg); }
+            45% { transform: rotate(-75deg); }
+            100% { transform: rotate(-45deg); }
+        }
+        .animate-swing {
+            animation: swingBat 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 타격 시 공이 외야로 날아가는 애니메이션 */
+        @keyframes flyBall {
+            0% { transform: scale(1.2) translate(0, 0); opacity: 1; }
+            60% { transform: scale(0.5) translate(var(--fly-x, 0px), -220px); opacity: 1; }
+            100% { transform: scale(0.2) translate(var(--fly-x, 0px), -340px); opacity: 0; }
+        }
+        .animate-fly {
+            animation: flyBall 0.8s ease-out forwards;
+        }
+        /* 화면 흔들림 (홈런 효과) */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-4px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen w-full flex flex-col items-center justify-center p-2 sm:p-4 bg-slate-200 text-slate-800">
+
+    <!-- 앱 메인 컨테이너 (모바일 앱 비율: max-w-md, 최대 높이 760px) -->
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border-2 border-slate-300 flex flex-col" style="height: min(94vh, 760px);">
+        
+        <!-- 1. 상단 헤더: 앱 로고, 타이틀, 연속 홈런 배지, 도움말 버튼 -->
+        <header class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3">
+                <!-- 야구공 & 배트 SVG 로고 -->
+                <div class="w-10 h-10 bg-white rounded-2xl flex items-center justify-center shadow-inner shrink-0">
+                    <svg viewBox="0 0 64 64" class="w-8 h-8">
+                        <path d="M44 10 L54 20 L26 48 C24 50 20 50 18 48 L16 46 C14 44 14 40 16 38 Z" fill="#d97706" stroke="#78350f" stroke-width="2.5"/>
+                        <circle cx="14" cy="50" r="3" fill="#78350f"/>
+                        <circle cx="24" cy="24" r="11" fill="#ffffff" stroke="#1e293b" stroke-width="2.5"/>
+                        <path d="M18 16 Q22 24 18 32" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="2,2"/>
+                        <path d="M30 16 Q26 24 30 32" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="2,2"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <h1 class="font-game text-xl tracking-wide text-white">야구게임</h1>
+                        <span class="text-[10px] font-bold bg-emerald-500 text-white px-2 py-0.5 rounded-full">스포츠</span>
+                        <!-- 연속 홈런 콤보 배지 -->
+                        <span id="comboBadge" class="hidden text-[10px] font-bold bg-amber-400 text-slate-900 px-2 py-0.5 rounded-full shadow-sm">🔥 0연속 홈런</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300">공을 치고 날아간 거리를 확인하는 게임</p>
+                </div>
+            </div>
+            <button id="helpBtn" class="p-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 transition text-xs font-bold shrink-0">
+                방법
+            </button>
+        </header>
+
+        <!-- 2. 전광판 영역: 비거리 미터기, 최고 기록, 게이지 바 -->
+        <section class="bg-slate-900 px-4 py-2.5 text-white border-b-2 border-slate-700 shrink-0">
+            <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                    비거리 미터기
+                </span>
+                <span class="text-xs font-semibold text-amber-400">최고 기록: <span id="bestRecord">0</span>m</span>
+            </div>
+            
+            <!-- 디지털 미터기 디스플레이 -->
+            <div class="bg-slate-950 rounded-2xl p-2.5 border border-slate-800 flex items-center justify-between">
+                <div>
+                    <div id="statusBadge" class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 mb-0.5">
+                        투구 대기 중
+                    </div>
+                    <div id="resultMessage" class="text-xs text-slate-400">아래 버튼을 눌러 공을 던지세요!</div>
+                </div>
+                <div class="text-right">
+                    <span id="distanceMeter" class="font-game text-3xl text-emerald-400 tracking-wider">0</span>
+                    <span class="font-game text-lg text-emerald-500 ml-0.5">m</span>
+                </div>
+            </div>
+
+            <!-- 비거리 게이지 바 (0m ~ 150m) -->
+            <div class="mt-2">
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden p-0.5">
+                    <div id="distanceBar" class="h-full bg-gradient-to-r from-emerald-500 via-yellow-400 to-red-500 rounded-full transition-all duration-700" style="width: 0%;"></div>
+                </div>
+                <div class="flex justify-between text-[9px] text-slate-500 mt-0.5 font-semibold">
+                    <span>0m</span>
+                    <span>50m (내야)</span>
+                    <span>100m (홈런!)</span>
+                    <span>150m</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 야구장 게임 필드 -->
+        <main id="gameField" class="relative flex-1 w-full bg-emerald-600 overflow-hidden flex flex-col justify-between cursor-pointer min-h-[240px]">
+            
+            <!-- 외야 관중석 & 홈런 펜스 -->
+            <div class="w-full h-14 bg-gradient-to-b from-sky-400 to-sky-200 relative flex flex-col justify-end border-b-4 border-amber-400 shrink-0">
+                <div class="w-full h-6 bg-slate-700/80 flex items-center justify-around px-4">
+                    <span class="text-[9px] font-bold text-amber-300 tracking-widest">HOME RUN FENCE 100M</span>
+                </div>
+                <div class="absolute bottom-0.5 left-3 bg-emerald-800 text-white text-[9px] font-bold px-1.5 rounded">95m</div>
+                <div class="absolute bottom-0.5 left-1/2 -translate-x-1/2 bg-red-600 text-white text-[9px] font-bold px-1.5 rounded">100m</div>
+                <div class="absolute bottom-0.5 right-3 bg-emerald-800 text-white text-[9px] font-bold px-1.5 rounded">95m</div>
+            </div>
+
+            <!-- 그라운드 영역 -->
+            <div id="groundArea" class="relative flex-1 w-full bg-emerald-600 flex items-center justify-center">
+                <!-- 내야 흙 배경 -->
+                <div class="absolute inset-x-4 bottom-2 top-3 bg-amber-700/35 rounded-t-full border-t-2 border-amber-600/50 pointer-events-none"></div>
+
+                <!-- 투수 마운드 -->
+                <div class="absolute top-3 w-20 h-7 bg-amber-700 rounded-full border-2 border-amber-900 flex items-center justify-center shadow-inner z-10">
+                    <div class="w-6 h-1.5 bg-white rounded"></div>
+                    <span class="absolute -top-3.5 text-[10px] font-bold text-white bg-slate-800/80 px-1.5 rounded">투수</span>
+                </div>
+
+                <!-- 투구 궤적 가이드라인 -->
+                <div class="absolute top-8 bottom-14 w-1 border-l-2 border-dashed border-white/30 pointer-events-none z-10"></div>
+
+                <!-- 타석 (스트라이크 존 & 홈 플레이트) -->
+                <div class="absolute bottom-3 flex flex-col items-center z-10">
+                    <div id="strikeZone" class="w-20 h-20 border-2 border-dashed border-white/90 rounded-2xl mb-1 flex items-center justify-center transition-colors bg-white/10">
+                        <span class="text-[11px] text-white font-extrabold tracking-wider drop-shadow">HIT ZONE</span>
+                    </div>
+                    <div class="w-12 h-6 bg-white shadow-md" style="clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%);"></div>
+                </div>
+
+                <!-- 야구공 오브젝트 -->
+                <div id="baseball" class="absolute w-9 h-9 bg-white rounded-full shadow-[0_6px_12px_rgba(0,0,0,0.75)] border-2 border-slate-900 flex items-center justify-center z-30" style="top: 12px; left: calc(50% - 18px);">
+                    <svg viewBox="0 0 40 40" class="w-full h-full">
+                        <circle cx="20" cy="20" r="18" fill="#ffffff"/>
+                        <path d="M11,6 Q22,20 11,34" fill="none" stroke="#dc2626" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="3,2.5"/>
+                        <path d="M29,6 Q18,20 29,34" fill="none" stroke="#dc2626" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="3,2.5"/>
+                    </svg>
+                </div>
+
+                <!-- 야구 배트 오브젝트 -->
+                <div id="batContainer" class="absolute bottom-7 left-[calc(50%+18px)] origin-bottom-left z-20 pointer-events-none transition-transform" style="transform: rotate(55deg);">
+                    <svg viewBox="0 0 24 100" class="w-6 h-24 drop-shadow-lg">
+                        <rect x="9" y="82" width="6" height="16" rx="2" fill="#451a03"/>
+                        <rect x="7" y="95" width="10" height="4" rx="2" fill="#78350f"/>
+                        <path d="M9 82 L6 15 C6 6 18 6 18 15 L15 82 Z" fill="#f59e0b" stroke="#92400e" stroke-width="2"/>
+                        <path d="M10 75 L9 18" stroke="#fef3c7" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+                    </svg>
+                </div>
+
+                <!-- 타격 판정 팝업 텍스트 -->
+                <div id="hitEffectText" class="hidden absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 font-game text-4xl text-yellow-300 drop-shadow-[0_4px_4px_rgba(0,0,0,0.85)] z-30 pointer-events-none whitespace-nowrap">
+                    HOMERUN!!
+                </div>
+            </div>
+        </main>
+
+        <!-- 4. 하단 컨트롤 패널 -->
+        <footer class="bg-slate-50 p-3 border-t border-slate-200 flex flex-col gap-2 shrink-0">
+            <button id="actionBtn" class="w-full py-3.5 rounded-2xl font-game text-xl tracking-wider text-white bg-slate-800 hover:bg-slate-700 active:scale-[0.98] transition-all shadow-lg flex items-center justify-center gap-2">
+                <span id="actionBtnIcon">⚾</span>
+                <span id="actionBtnText">투구 시작 (공 던지기)</span>
+            </button>
+
+            <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+                <span>최근 타구 기록:</span>
+                <div id="historyList" class="flex gap-1.5 overflow-x-auto">
+                    <span class="text-slate-400">아직 기록이 없습니다</span>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 게임 방법 안내 모달 -->
+    <div id="helpModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+            <h2 class="font-game text-2xl text-slate-800 mb-3 flex items-center gap-2">
+                <span>⚾</span> 야구게임 방법
+            </h2>
+            <ul class="space-y-2.5 text-sm text-slate-600 mb-6">
+                <li class="flex items-start gap-2">
+                    <span class="font-bold text-slate-800">1.</span>
+                    <span><b>[투구 시작]</b> 버튼을 누르면 투수가 홈플레이트를 향해 <b>공</b>을 던집니다.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="font-bold text-slate-800">2.</span>
+                    <span>공이 흰색 점선 <b>HIT ZONE</b> 중앙에 들어왔을 때 <b>[공 치기!]</b> 버튼(또는 화면/스페이스바)을 눌러 <b>배트</b>를 휘두르세요.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="font-bold text-slate-800">3.</span>
+                    <span>타이밍이 정확할수록 멀리 날아갑니다! <b>100m 이상 홈런</b>을 연속으로 치면 투수의 구속이 점진적으로 빨라집니다.</span>
+                </li>
+            </ul>
+            <button id="closeHelpBtn" class="w-full py-3 rounded-2xl bg-slate-800 text-white font-bold hover:bg-slate-700 transition">
+                알겠어요!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 게임 상태 변수
+        let gameState = 'READY'; // 'READY' | 'PITCHING' | 'RESULT'
+        let ballY = 12;
+        let ballSpeed = 0;
+        let animationFrameId = null;
+        let homerunStreak = 0;
+        let recentHistory = [];
+
+        // localStorage에서 최고 기록 영구 로드 (예외 처리 포함)
+        let bestDistance = 0;
+        try {
+            bestDistance = parseInt(localStorage.getItem('baseball_best_record'), 10) || 0;
+        } catch (e) {
+            bestDistance = 0;
+        }
+
+        // DOM 요소 참조
+        const actionBtn = document.getElementById('actionBtn');
+        const actionBtnText = document.getElementById('actionBtnText');
+        const actionBtnIcon = document.getElementById('actionBtnIcon');
+        const baseball = document.getElementById('baseball');
+        const batContainer = document.getElementById('batContainer');
+        const strikeZone = document.getElementById('strikeZone');
+        const distanceMeter = document.getElementById('distanceMeter');
+        const distanceBar = document.getElementById('distanceBar');
+        const bestRecord = document.getElementById('bestRecord');
+        const comboBadge = document.getElementById('comboBadge');
+        const statusBadge = document.getElementById('statusBadge');
+        const resultMessage = document.getElementById('resultMessage');
+        const hitEffectText = document.getElementById('hitEffectText');
+        const historyList = document.getElementById('historyList');
+        const gameField = document.getElementById('gameField');
+        const groundArea = document.getElementById('groundArea');
+
+        // 초기 최고 기록 표시
+        bestRecord.textContent = bestDistance;
+
+        // 도움말 모달 제어
+        const helpBtn = document.getElementById('helpBtn');
+        const helpModal = document.getElementById('helpModal');
+        const closeHelpBtn = document.getElementById('closeHelpBtn');
+
+        helpBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            helpModal.classList.remove('hidden');
+        });
+        closeHelpBtn.addEventListener('click', () => {
+            helpModal.classList.add('hidden');
+        });
+
+        /**
+         * 정밀 타격 판정 함수 (getStrikeZoneTargetY)
+         * 화면 크기에 관계없이 HIT ZONE 요소의 실제 화면 위치(getBoundingClientRect)를 계산하여
+         * 공이 시각적으로 존 중앙에 왔을 때의 top 좌표를 반환합니다.
+         */
+        function getStrikeZoneTargetY() {
+            const groundRect = groundArea.getBoundingClientRect();
+            const zoneRect = strikeZone.getBoundingClientRect();
+            const ballHeight = baseball.offsetHeight || 36;
+            
+            const zoneCenterY = (zoneRect.top - groundRect.top) + (zoneRect.height / 2);
+            return zoneCenterY - (ballHeight / 2);
+        }
+
+        // 메인 버튼 및 화면 입력 처리
+        function handleMainAction() {
+            if (!helpModal.classList.contains('hidden')) return;
+
+            if (gameState === 'READY' || gameState === 'RESULT') {
+                startPitch();
+            } else if (gameState === 'PITCHING') {
+                swingBat();
+            }
+        }
+
+        actionBtn.addEventListener('click', handleMainAction);
+        gameField.addEventListener('click', () => {
+            if (gameState === 'PITCHING') {
+                swingBat();
+            }
+        });
+
+        // PC 스페이스바 입력 지원
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                handleMainAction();
+            }
+        });
+
+        // 1. 투구 시작
+        function startPitch() {
+            gameState = 'PITCHING';
+            
+            // 시각 요소 초기화
+            hitEffectText.classList.add('hidden');
+            batContainer.classList.remove('animate-swing');
+            batContainer.style.transform = 'rotate(55deg)';
+            strikeZone.classList.remove('border-yellow-300', 'bg-yellow-300/35');
+            strikeZone.classList.add('border-white/90', 'bg-white/10');
+            
+            // 버튼 상태 업데이트 (스윙 모드)
+            actionBtn.className = "w-full py-3.5 rounded-2xl font-game text-xl tracking-wider text-white bg-red-600 hover:bg-red-500 active:scale-[0.98] transition-all shadow-lg flex items-center justify-center gap-2";
+            actionBtnIcon.textContent = "🏏";
+            actionBtnText.textContent = "공 치기! (스윙)";
+
+            // 전광판 상태 업데이트
+            statusBadge.textContent = homerunStreak > 0 ? `투구 중! (구속 Lv.${homerunStreak + 1})` : "투구 중!";
+            statusBadge.className = "inline-block text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 mb-0.5";
+            resultMessage.textContent = "공이 HIT ZONE 중앙에 올 때 누르세요!";
+            animateNumber(distanceMeter, parseInt(distanceMeter.textContent, 10) || 0, 0, 200);
+            distanceBar.style.width = '0%';
+
+            // 야구공 위치 초기화
+            baseball.classList.remove('hidden', 'animate-fly');
+            baseball.style.opacity = '1';
+            baseball.style.transform = 'scale(0.85)';
+            baseball.style.left = 'calc(50% - 18px)';
+            
+            const groundHeight = groundArea.clientHeight || 200;
+            ballY = 12;
+            baseball.style.top = `${ballY}px`;
+
+            // 연속 홈런 횟수에 따라 구속 점진적 상승 (최대 1.65배 보너스)
+            const baseSpeed = Math.max(2.4, groundHeight * 0.015);
+            const streakBonus = Math.min(0.65, homerunStreak * 0.13);
+            ballSpeed = baseSpeed * (1 + streakBonus + Math.random() * 0.22);
+
+            pitchLoop();
+        }
+
+        // 투구 이동 프레임 루프
+        function pitchLoop() {
+            if (gameState !== 'PITCHING') return;
+
+            const groundHeight = groundArea.clientHeight || 200;
+            const targetY = getStrikeZoneTargetY();
+            const maxY = groundHeight - 8;
+
+            ballY += ballSpeed;
+            
+            // 원근감 스케일링
+            const progress = Math.min(1.2, Math.max(0, (ballY - 12) / Math.max(1, targetY - 12)));
+            const scale = 0.85 + (progress * 0.55);
+            
+            baseball.style.top = `${ballY}px`;
+            baseball.style.transform = `scale(${scale})`;
+
+            // HIT ZONE 하이라이트 효과
+            if (Math.abs(ballY - targetY) < 28) {
+                strikeZone.classList.add('border-yellow-300', 'bg-yellow-300/35');
+                strikeZone.classList.remove('border-white/90', 'bg-white/10');
+            } else {
+                strikeZone.classList.remove('border-yellow-300', 'bg-yellow-300/35');
+                strikeZone.classList.add('border-white/90', 'bg-white/10');
+            }
+
+            // 포수 미트 통과 (스트라이크)
+            if (ballY > maxY) {
+                handleMiss('스트라이크! (타이밍을 놓쳤어요)');
+                return;
+            }
+
+            animationFrameId = requestAnimationFrame(pitchLoop);
+        }
+
+        // 2. 배트 스윙 및 정밀 타격 판정
+        function swingBat() {
+            if (gameState !== 'PITCHING') return;
+            
+            cancelAnimationFrame(animationFrameId);
+            gameState = 'RESULT';
+
+            // 배트 스윙 애니메이션 트리거
+            batContainer.classList.remove('animate-swing');
+            void batContainer.offsetWidth;
+            batContainer.classList.add('animate-swing');
+
+            const targetY = getStrikeZoneTargetY();
+            const diff = ballY - targetY;
+            const absDiff = Math.abs(diff);
+            const hitThreshold = 42;
+
+            if (absDiff <= hitThreshold) {
+                const accuracy = 1 - (absDiff / hitThreshold);
+                const randomBonus = Math.floor(Math.random() * 12);
+                let distance = Math.round(25 + (accuracy * 108) + randomBonus);
+
+                // 정중앙(±9px 이내) 타격 시 최소 115m 이상 홈런 보장
+                if (absDiff < 9) {
+                    distance = Math.max(distance, 115 + Math.floor(Math.random() * 25));
+                }
+
+                // 타구 좌우 방향 계산 (--fly-x)
+                const flyX = Math.round(diff * 2.5);
+                baseball.style.setProperty('--fly-x', `${flyX}px`);
+                baseball.classList.add('animate-fly');
+
+                showHitResult(distance, diff);
+            } else {
+                const reason = diff < 0 ? '헛스윙! (너무 빨랐어요)' : '헛스윙! (너무 늦었어요)';
+                handleMiss(reason);
+            }
+        }
+
+        // 타격 성공 결과 처리 및 콤보/최고기록 갱신
+        function showHitResult(distance, diff) {
+            let label = '';
+            let badgeClass = '';
+            let effectColor = 'text-yellow-300';
+
+            if (distance >= 100) {
+                homerunStreak++;
+                label = '홈런!! (HOMERUN)';
+                badgeClass = 'bg-red-500 text-white';
+                effectColor = 'text-yellow-300';
+                
+                // 홈런 시 화면 흔들림(shake) 효과
+                gameField.classList.add('animate-shake');
+                setTimeout(() => gameField.classList.remove('animate-shake'), 400);
+            } else if (distance >= 65) {
+                homerunStreak = 0;
+                label = '장타! (2루타/3루타)';
+                badgeClass = 'bg-emerald-500 text-white';
+                effectColor = 'text-emerald-300';
+            } else {
+                homerunStreak = 0;
+                label = '안타! (HIT)';
+                badgeClass = 'bg-sky-500 text-white';
+                effectColor = 'text-white';
+            }
+
+            updateComboBadge();
+
+            // 타구 결과 팝업 텍스트
+            hitEffectText.textContent = distance >= 100 ? `🔥 ${distance}m 홈런!` : `💥 ${distance}m 안타!`;
+            hitEffectText.className = `absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 font-game text-4xl ${effectColor} drop-shadow-[0_4px_4px_rgba(0,0,0,0.85)] z-30 pointer-events-none whitespace-nowrap transition-transform scale-110`;
+            hitEffectText.classList.remove('hidden');
+
+            // 전광판 업데이트
+            statusBadge.textContent = label;
+            statusBadge.className = `inline-block text-[11px] font-bold px-2 py-0.5 rounded-md ${badgeClass} mb-0.5`;
+            
+            const timingText = Math.abs(diff) < 10 ? '완벽한 타이밍!' : (diff < 0 ? '당겨친 타구' : '밀어친 타구');
+            resultMessage.textContent = `${timingText} - 총 ${distance}m 날아갔습니다!`;
+
+            animateNumber(distanceMeter, 0, distance, 600);
+            const barPercent = Math.min(100, Math.round((distance / 150) * 100));
+            distanceBar.style.width = `${barPercent}%`;
+
+            // 최고 기록 갱신 및 localStorage 저장
+            if (distance > bestDistance) {
+                bestDistance = distance;
+                bestRecord.textContent = bestDistance;
+                try {
+                    localStorage.setItem('baseball_best_record', bestDistance);
+                } catch (e) {}
+            }
+
+            addHistory(`${distance}m`, distance >= 100);
+            resetButtonToReady();
+        }
+
+        // 헛스윙 및 스트라이크 실패 처리
+        function handleMiss(reasonText) {
+            gameState = 'RESULT';
+            homerunStreak = 0;
+            updateComboBadge();
+            
+            hitEffectText.textContent = 'STRIKE!';
+            hitEffectText.className = 'absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 font-game text-4xl text-slate-200 drop-shadow-[0_4px_4px_rgba(0,0,0,0.85)] z-30 pointer-events-none';
+            hitEffectText.classList.remove('hidden');
+
+            statusBadge.textContent = '타격 실패 (0m)';
+            statusBadge.className = 'inline-block text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-700 text-slate-300 mb-0.5';
+            resultMessage.textContent = reasonText;
+
+            distanceMeter.textContent = '0';
+            distanceBar.style.width = '0%';
+
+            addHistory('0m', false);
+            resetButtonToReady();
+        }
+
+        // 연속 홈런 배지 표시 업데이트
+        function updateComboBadge() {
+            if (homerunStreak >= 2) {
+                comboBadge.textContent = `🔥 ${homerunStreak}연속 홈런`;
+                comboBadge.classList.remove('hidden');
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+        }
+
+        // 하단 버튼 대기 상태 복귀
+        function resetButtonToReady() {
+            actionBtn.className = "w-full py-3.5 rounded-2xl font-game text-xl tracking-wider text-white bg-slate-800 hover:bg-slate-700 active:scale-[0.98] transition-all shadow-lg flex items-center justify-center gap-2";
+            actionBtnIcon.textContent = "🔄";
+            actionBtnText.textContent = "다시 투구하기";
+        }
+
+        // 비거리 카운트업 애니메이션
+        function animateNumber(element, start, end, duration) {
+            const startTime = performance.now();
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                const currentVal = Math.round(start + (end - start) * easeOut);
+                element.textContent = currentVal;
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                }
+            }
+            requestAnimationFrame(update);
+        }
+
+        // 최근 타격 기록 5개 로그 업데이트
+        function addHistory(text, isHomerun) {
+            recentHistory.unshift({ text, isHomerun });
+            if (recentHistory.length > 5) recentHistory.pop();
+
+            historyList.innerHTML = recentHistory.map(item => {
+                const style = item.isHomerun 
+                    ? 'bg-red-100 text-red-700 border-red-200 font-bold' 
+                    : (item.text === '0m' ? 'bg-slate-200 text-slate-500' : 'bg-emerald-100 text-emerald-700 border-emerald-200 font-semibold');
+                return `<span class="px-2 py-0.5 rounded-md border text-[11px] ${style}">${item.text}</span>`;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
