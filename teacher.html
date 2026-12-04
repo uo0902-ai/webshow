@@ -86,6 +86,15 @@ td.l{text-align:left;word-break:break-all}
       <button data-state="closed">평가 마감</button>
     </div>
     <div class="msg" id="ctlMsg"></div>
+    <h3 style="margin-top:28px">학생 페이지 하단 안내 문구</h3>
+    <textarea id="noticeText" rows="3" maxlength="300" style="width:100%;font-size:16px;padding:10px;border:2px solid #cdd4e6;border-radius:8px"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="noticeSave" class="primary">저장 · 바로 반영</button>
+      <button id="noticeReset">처음 문구로 되돌리기</button>
+      <button id="noticeHide">문구 숨기기</button>
+    </div>
+    <div class="msg" id="noticeMsg"></div>
+    <p class="dim">줄바꿈은 그대로 보입니다. 학생 화면에는 최대 1분 안에 바뀌고, 이미 열린 화면은 1분마다 확인합니다.</p>
   </section>
 
   <section data-panel="result" class="panel" hidden>
@@ -177,10 +186,19 @@ $('loginForm').onsubmit = async e => {
   e.preventDefault(); pw = $('pw').value;
   if(!SERVER){ enter('ready'); $('ctlMsg').textContent = $('resMsg').textContent = 'config.js에 SERVER_URL을 넣어야 평가 기능을 쓸 수 있습니다.'; return; }
   $('loginMsg').textContent = '확인 중…';
-  try{ enter((await api({action:'login'})).state); sysLog('✔ 교사 로그인 · 서버 연결됨', 'good'); }
+  try{ const lg = await api({action:'login'}); enter(lg.state, lg.notice); sysLog('✔ 교사 로그인 · 서버 연결됨', 'good'); }
   catch(err){ $('loginMsg').textContent = err.message; }
 };
-function enter(s){ setStateView(s); $('login').hidden = true; $('main').hidden = false; loadPublished(); }
+const DEFAULT_NOTICE = '모든 기능이 완벽하게 구현되지 않았습니다.\n구현이 다 되었다고 가상으로 생각하고 최종 별점을 주기 바랍니다.';
+function enter(s, notice){ if($('noticeText')) $('noticeText').value = notice == null ? DEFAULT_NOTICE : notice; setStateView(s); $('login').hidden = true; $('main').hidden = false; loadPublished(); }
+async function saveNotice(body, okText){
+  $('noticeMsg').textContent = '저장하는 중…';
+  try{ const r = await api({action:'setNotice', ...body}); $('noticeText').value = r.notice == null ? DEFAULT_NOTICE : r.notice; $('noticeMsg').textContent = okText; sysLog('학생 페이지 하단 문구를 바꿨습니다', 'good'); }
+  catch(e){ $('noticeMsg').textContent = '✖ ' + e.message; }
+}
+$('noticeSave').onclick = () => saveNotice({text: $('noticeText').value.trim()}, '✔ 저장했습니다. 학생 화면에 곧 반영됩니다.');
+$('noticeReset').onclick = () => saveNotice({reset:true}, '✔ 처음 문구로 되돌렸습니다.');
+$('noticeHide').onclick = () => saveNotice({text:''}, '✔ 문구를 숨겼습니다.');
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.tab);

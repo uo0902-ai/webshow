@@ -74,7 +74,8 @@ header{position:sticky;top:0;background:#fff;box-shadow:0 2px 8px #0001;padding:
     <div id="tabs"></div>
   </header>
   <div id="grid"></div>
-  <p id="notice" style="margin:18px 12px;padding:12px;text-align:center;color:#444;font-size:25px;font-weight:700;line-height:1.4;background:#f3f3f3;border-radius:8px">모든 기능이 완벽하게 구현되지 않았습니다.<br>구현이 다 되었다고 가상으로 생각하고 최종 별점을 주기 바랍니다.</p>
+  <p id="notice" style="white-space:pre-line;margin:18px 12px;padding:12px;text-align:center;color:#444;font-size:25px;font-weight:700;line-height:1.4;background:#f3f3f3;border-radius:8px">모든 기능이 완벽하게 구현되지 않았습니다.
+구현이 다 되었다고 가상으로 생각하고 최종 별점을 주기 바랍니다.</p>
 </section>
 
 <section id="viewer" hidden>
@@ -130,10 +131,16 @@ async function api(body, timeout = 20000){
     const res = await fetch(SERVER, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body), signal:ctl.signal});
     const data = await res.json();
     if(!data.ok) throw new Error(data.error || 'error');
+    if('notice' in data) applyNotice(data.notice);
     return data;
   } finally { clearTimeout(t); }
 }
 
+// 학생 화면 하단 안내 문구: 교사 페이지에서 고친 문구가 서버에서 오면 바로 바꿉니다(없으면 기본 문구, 빈 글이면 숨김).
+function applyNotice(t){
+  const el = $('notice'); if(!el || t == null) return;
+  el.textContent = t; el.hidden = !String(t).trim();
+}
 let sending = false, sendTimer = null, fails = 0, notice = '';
 function schedule(ms){ clearTimeout(sendTimer); sendTimer = setTimeout(flush, ms); }
 async function flush(){
@@ -384,7 +391,8 @@ $('reload').onclick = async () => {
   if(!ok) $('sync').textContent = '목록을 불러오지 못했어요';
   setTimeout(() => b.disabled = false, 5000);
 };
-if(SERVER) setTimeout(() => { api({action:'status'}, 15000).catch(() => {}); }, Math.random() * 4000);   // 서버를 미리 깨워 둠(입력하는 동안)
+if(SERVER){ setTimeout(() => { api({action:'status'}, 15000).catch(() => {}); }, Math.random() * 4000);
+  setInterval(() => { if(!$('gallery').hidden) api({action:'status'}, 15000).catch(() => {}); }, 60000 + Math.random() * 15000); }   // 문구가 바뀌었는지 1분마다 확인   // 서버를 미리 깨워 둠(입력하는 동안)
 showSync();
 if(queue.length) schedule(1000 + Math.random() * 3000);
 if(vqueue.length) vSchedule(2000 + Math.random() * 4000);
