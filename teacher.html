@@ -127,8 +127,8 @@ td.l{text-align:left;word-break:break-all}
   </section>
 
   <section data-panel="test" class="panel" hidden>
-    <h2>수업 전 시험 — 가상 학생 170명</h2>
-    <p>170명이 5초 안에 입장하고, 5분 동안 평가 510건을 보냅니다. 저장이 안 되면 학생 화면처럼 계속 다시 보냅니다(약 5~8분 걸림). 기록은 시트의 "시험" 탭에만 남습니다. 수업 중에는 누르지 마세요.</p><br>
+    <h2>수업 전 시험 — 가상 학생 180명</h2>
+    <p>180명이 5초 안에 입장하고(명단이 있으면 실제 입장 확인도 함께), 5분 동안 평가 540건을 보냅니다. 저장이 안 되면 학생 화면처럼 계속 다시 보냅니다(약 5~8분 걸림). 기록은 시트의 "시험" 탭에만 남습니다. 수업 중에는 누르지 마세요.</p><br>
     <div class="row"><button class="primary" id="loadBtn">시험 시작</button><button id="clearBtn">시험 기록 지우기</button></div>
     <div class="msg" id="testMsg"></div>
   </section>
@@ -512,12 +512,12 @@ $('rateClear').onclick = () => $('rateLog').replaceChildren();
 
 /* ---------- ⑤ 부하 시험 ---------- */
 $('loadBtn').onclick = async () => {
-  if(!confirm('가상 170명 시험을 시작할까요? 약 5~8분 걸립니다. 끝날 때까지 이 창을 닫지 마세요.')) return;
-  sysLog('가상 170명 시험을 시작했습니다');
+  if(!confirm('가상 학생 180명 시험을 시작할까요? 약 5~8분 걸립니다. 끝날 때까지 이 창을 닫지 마세요.')) return;
+  sysLog('가상 학생 180명 시험을 시작했습니다');
   const b = $('loadBtn'); b.disabled = true;
-  const stat = {enterOk:0, enterFail:0, voteOk:0, voteFail:0, retry:0, slow:0};
+  const stat = {enterOk:0, enterFail:0, voteOk:0, voteFail:0, retry:0, slow:0, realOk:0, realFail:0, realNone:false, realSlow:0};
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const show = head => $('testMsg').textContent = `${head}\n입장 성공 ${stat.enterOk}/170 (실패 ${stat.enterFail})\n평가 저장 ${stat.voteOk}/510 (실패 ${stat.voteFail})\n다시 보낸 횟수 ${stat.retry}\n가장 오래 걸린 요청 ${(stat.slow / 1000).toFixed(1)}초`;
+  const show = head => $('testMsg').textContent = `${head}\n입장 성공 ${stat.enterOk}/180 (실패 ${stat.enterFail})\n실제 입장 확인(명단) ${stat.realOk}/${stat.realOk + stat.realFail}${stat.realNone ? ' · 명단이 비어 있어 건너뜀' : ''} · 가장 오래 ${(stat.realSlow / 1000).toFixed(1)}초\n평가 저장 ${stat.voteOk}/540 (실패 ${stat.voteFail})\n다시 보낸 횟수 ${stat.retry}\n가장 오래 걸린 요청 ${(stat.slow / 1000).toFixed(1)}초`;
   async function tries(body){
     for(let i = 0; i < 30; i++){
       const t = Date.now();
@@ -528,12 +528,19 @@ $('loadBtn').onclick = async () => {
   }
   try{
     await api({action:'testClear'});
+    const roster = (await api({action:'rosterList'})).list;   // 명단(학생)이 있으면 그 이름으로 실제 입장 확인을 함께 시험
+    stat.realNone = !roster.length;
     const run = Date.now().toString(36);
     const timer = setInterval(() => show('시험 중…'), 1000);
-    await Promise.all(Array.from({length:170}, async (_, i) => {
+    await Promise.all(Array.from({length:180}, async (_, i) => {
       const s = {g:1, c:i % 6 + 1, n:Math.floor(i / 6) + 1};
       await wait(Math.random() * 5000);
       (await tries({action:'testEnter', ...s})) ? stat.enterOk++ : stat.enterFail++;
+      if(roster.length){   // 실제 학생 입장과 같은 요청(명단 확인만)을 보냄. 시트에는 아무것도 기록하지 않음
+        const e = roster[i % roster.length], t = Date.now();
+        try{ await api({action:'enter', light:true, g:e[0], c:e[1], n:e[2], name:e[3]}, 20000); stat.realOk++; }catch(err){ stat.realFail++; }
+        stat.realSlow = Math.max(stat.realSlow, Date.now() - t);
+      }
       await Promise.all([0,1,2].map(async k => {
         await wait(Math.random() * (window.__loadSpan || 300000));
         const at = Date.now(), v = {id:`${run}-${i}-${k}`, ...s, ac:k + 1, file:'시험.html', name:'시험', stars:5, at:at + 1000};
@@ -543,9 +550,9 @@ $('loadBtn').onclick = async () => {
       }));
     }));
     clearInterval(timer);
-    const cnt = await api({action:'testCount'}), saved = cnt.count, sumOk = cnt.sum === 510 * 5;
-    const pass = !stat.enterFail && !stat.voteFail && saved === 510 && sumOk; sysLog(`가상 170명 시험 끝: ${pass ? '통과' : '확인 필요'} (저장 ${saved}/510, 다시 보냄 ${stat.retry}회)`, pass ? 'good' : 'bad');
-    show((pass ? '✔ 통과' : '✖ 확인 필요') + ` · 시트에 기록된 평가 ${saved}/510 점수 합 ${cnt.sum ?? '?'}/2550 (시트 줄 수 ${cnt.raw ?? '?'} · 서버 버전 ${cnt.ver || '옛 버전'})` + (cnt.bad && cnt.bad.length ? '\n점수가 5점이 아닌 곳(줄번호, 별점, 평가시각, 형식): ' + JSON.stringify(cnt.bad) : ''));
+    const cnt = await api({action:'testCount'}), saved = cnt.count, sumOk = cnt.sum === 540 * 5;
+    const pass = !stat.enterFail && !stat.voteFail && saved === 540 && sumOk && !stat.realFail; sysLog(`가상 학생 180명 시험 끝: ${pass ? '통과' : '확인 필요'} (저장 ${saved}/540, 다시 보냄 ${stat.retry}회)`, pass ? 'good' : 'bad');
+    show((pass ? '✔ 통과' : '✖ 확인 필요') + ` · 시트에 기록된 평가 ${saved}/540 점수 합 ${cnt.sum ?? '?'}/2700 (시트 줄 수 ${cnt.raw ?? '?'} · 서버 버전 ${cnt.ver || '옛 버전'})` + (cnt.bad && cnt.bad.length ? '\n점수가 5점이 아닌 곳(줄번호, 별점, 평가시각, 형식): ' + JSON.stringify(cnt.bad) : ''));
   }catch(e){ $('testMsg').textContent = e.message; }
   b.disabled = false;
 };
