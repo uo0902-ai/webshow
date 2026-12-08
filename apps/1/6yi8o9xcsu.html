@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>뭐 먹지? - 차분한 메뉴 추천 앱</title>
+  <!-- 깔끔하고 차분한 한글 웹폰트 (Noto Sans KR) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 부드러운 배경음악 생성을 위한 Tone.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              bg: '#FAF8F5',       /* 차분한 미색 화이트 배경 */
+              surface: '#FFFFFF',  /* 깔끔한 순백색 카드 */
+              subtle: '#F3EFEA',   /* 연한 베이지/갈색 틴트 */
+              border: '#E5DDD3',   /* 부드러운 갈색 테두리 */
+              muted: '#8D7B6E',    /* 차분한 보조 텍스트 갈색 */
+              main: '#5D4037',     /* 메인 갈색 */
+              dark: '#3E2723',     /* 깊은 에스프레소 갈색 */
+              hover: '#4E342E',    /* 버튼 호버 갈색 */
+              accent: '#B85D3B',   /* 멈추기 버튼용 따뜻한 테라코타 포인트 */
+              accentHover: '#9E4B2C'
+            }
+          },
+          boxShadow: {
+            'calm': '0 10px 30px -10px rgba(93, 64, 55, 0.12)',
+            'soft': '0 4px 12px rgba(93, 64, 55, 0.06)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 커스텀 라디오 버튼 스타일 */
+    .meal-radio:checked + .meal-label {
+      background-color: #5D4037;
+      color: #FFFFFF;
+      border-color: #5D4037;
+      box-shadow: 0 4px 10px rgba(93, 64, 55, 0.2);
+    }
+
+    .meal-radio:focus-visible + .meal-label {
+      outline: 2px solid #8D7B6E;
+      outline-offset: 2px;
+    }
+
+    /* 결과카드 확정 애니메이션 */
+    @keyframes cardPop {
+      0% {
+        transform: scale(0.96);
+      }
+      50% {
+        transform: scale(1.02);
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    .animate-pop {
+      animation: cardPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 룰렛 회전 중 미세한 진동/펄스 효과 */
+    @keyframes spinningPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(0.985); }
+    }
+
+    .is-spinning {
+      animation: spinningPulse 0.16s infinite ease-in-out;
+      border-color: #B85D3B;
+    }
+
+    /* 음표 이퀄라이저 애니메이션 */
+    @keyframes eqBar {
+      0%, 100% { height: 4px; }
+      50% { height: 14px; }
+    }
+    .eq-playing .bar-1 { animation: eqBar 0.8s infinite ease-in-out; }
+    .eq-playing .bar-2 { animation: eqBar 0.6s infinite ease-in-out 0.2s; }
+    .eq-playing .bar-3 { animation: eqBar 0.9s infinite ease-in-out 0.4s; }
+  </style>
+</head>
+<body class="bg-brand-bg text-brand-dark font-sans min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 selection:bg-brand-main selection:text-white">
+
+  <!-- 메인 앱 컨테이너 -->
+  <main class="w-full max-w-md bg-brand-surface border border-brand-border rounded-3xl shadow-calm p-6 sm:p-8 transition-all relative">
+
+    <!-- 우측 상단 배경음악(BGM) 토글 버튼 -->
+    <div class="flex justify-end mb-2">
+      <button
+        id="bgm-toggle-btn"
+        type="button"
+        aria-pressed="false"
+        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-brand-subtle text-brand-main border border-brand-border hover:bg-brand-border/50 transition-all cursor-pointer select-none"
+        title="부드러운 배경음악 켜기/끄기"
+      >
+        <div id="eq-bars" class="flex items-end gap-0.5 h-3.5 w-3 justify-center">
+          <span class="bar-1 w-0.5 h-1.5 bg-brand-main rounded-full transition-all"></span>
+          <span class="bar-2 w-0.5 h-2.5 bg-brand-main rounded-full transition-all"></span>
+          <span class="bar-3 w-0.5 h-1 bg-brand-main rounded-full transition-all"></span>
+        </div>
+        <span id="bgm-label">배경음악 켜기</span>
+      </button>
+    </div>
+
+    <!-- 상단 헤더: 로고 & 앱 이름 -->
+    <header class="flex flex-col items-center text-center mb-6">
+      <div class="w-14 h-14 rounded-2xl bg-brand-subtle border border-brand-border flex items-center justify-center mb-3 shadow-soft" aria-hidden="true">
+        <svg class="w-8 h-8 text-brand-main" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 10V19C14 21.2091 15.7909 23 18 23C20.2091 23 22 21.2091 22 19V10" />
+          <path d="M18 10V38" />
+          <ellipse cx="30" cy="16" rx="4.5" ry="6.5" />
+          <path d="M30 22.5V38" />
+        </svg>
+      </div>
+
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-brand-dark">뭐 먹지?</h1>
+      <p class="text-sm text-brand-muted mt-1 leading-relaxed">
+        빠르게 돌아가는 메뉴판에서 원하는 순간 멈춰보세요
+      </p>
+    </header>
+
+    <!-- 식사 시간 선택 라디오버튼 -->
+    <section aria-labelledby="meal-select-heading" class="mb-5">
+      <div class="flex items-center justify-between mb-2">
+        <h2 id="meal-select-heading" class="text-xs font-semibold uppercase tracking-wider text-brand-muted">
+          언제 드시나요?
+        </h2>
+        <span class="text-xs text-brand-muted" id="menu-count-hint">총 14가지 메뉴 대기 중</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="식사 시간 선택">
+        <div>
+          <input type="radio" id="meal-breakfast" name="mealTime" value="아침" class="meal-radio sr-only" />
+          <label for="meal-breakfast" class="meal-label flex items-center justify-center py-2.5 px-2 rounded-2xl border border-brand-border bg-brand-bg text-brand-main font-semibold text-sm cursor-pointer transition-all hover:bg-brand-subtle select-none">
+            아침
+          </label>
+        </div>
+
+        <div>
+          <input type="radio" id="meal-lunch" name="mealTime" value="점심" class="meal-radio sr-only" checked />
+          <label for="meal-lunch" class="meal-label flex items-center justify-center py-2.5 px-2 rounded-2xl border border-brand-border bg-brand-bg text-brand-main font-semibold text-sm cursor-pointer transition-all hover:bg-brand-subtle select-none">
+            점심
+          </label>
+        </div>
+
+        <div>
+          <input type="radio" id="meal-dinner" name="mealTime" value="저녁" class="meal-radio sr-only" />
+          <label for="meal-dinner" class="meal-label flex items-center justify-center py-2.5 px-2 rounded-2xl border border-brand-border bg-brand-bg text-brand-main font-semibold text-sm cursor-pointer transition-all hover:bg-brand-subtle select-none">
+            저녁
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 결과카드: 메뉴가 빠르게 돌아가고 멈추면 확정되는 영역 -->
+    <section aria-live="polite" aria-label="추천 메뉴 결과카드" class="mb-6">
+      <div id="result-card" class="bg-brand-bg border-2 border-brand-border rounded-2xl p-6 flex flex-col items-center text-center shadow-soft transition-colors">
+        <!-- 상단 상태 및 카테고리 배지 -->
+        <div class="flex items-center gap-1.5 mb-4">
+          <span id="card-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-brand-subtle text-brand-main border border-brand-border">
+            점심 메뉴 고르는 중...
+          </span>
+          <span id="card-category" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-white text-brand-muted border border-brand-border">
+            한식
+          </span>
+        </div>
+
+        <!-- 메뉴 일러스트 영역 -->
+        <div id="card-visual" class="w-40 h-40 sm:w-44 sm:h-44 rounded-2xl bg-brand-surface border border-brand-border flex items-center justify-center p-4 mb-4 shadow-soft overflow-hidden">
+          <!-- 자바스크립트로 메뉴 일러스트 삽입 -->
+        </div>
+
+        <!-- 나온 메뉴 이름 -->
+        <h3 id="card-title" class="text-xl sm:text-2xl font-bold text-brand-dark mb-1.5">
+          김치찌개
+        </h3>
+
+        <!-- 메뉴 한 줄 설명 -->
+        <p id="card-desc" class="text-sm text-brand-muted leading-relaxed max-w-xs min-h-[2.5rem] flex items-center justify-center">
+          잘 익은 김치로 끓여낸 한국인의 소울푸드
+        </p>
+      </div>
+    </section>
+
+    <!-- 액션 버튼: 돌아가는 중일 때는 '멈추기', 멈췄을 때는 '다시 돌리기' -->
+    <section>
+      <button
+        id="action-btn"
+        type="button"
+        class="w-full py-3.5 px-5 rounded-2xl bg-brand-accent hover:bg-brand-accentHover active:scale-[0.99] text-white font-semibold text-base shadow-soft transition-all flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <span id="action-icon" class="flex items-center justify-center">
+          <!-- 멈춤 아이콘 (사각형) -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="6" width="12" height="12" rx="2" />
+          </svg>
+        </span>
+        <span id="action-text">멈추기</span>
+      </button>
+    </section>
+
+    <!-- 하단 안내 문구 -->
+    <footer class="mt-5 pt-4 border-t border-brand-border/70 text-center">
+      <p id="footer-hint" class="text-xs text-brand-muted">
+        메뉴가 빠르게 돌아가고 있어요! <strong class="font-medium text-brand-accent">멈추기</strong>를 눌러 결정하세요
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    /**
+     * 1. 다채로운 음식 일러스트 (기존 19종 + 신규 추가 9종 = 총 28종 고유 일러스트)
+     */
+    const MENU_ILLUSTRATIONS = {
+      toast: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><rect x="20" y="34" width="56" height="58" rx="12" fill="#E6CCB2" stroke="#5D4037" stroke-width="3"/><path d="M16 36C16 26 24 20 34 20H62C72 20 80 26 80 36C80 41 76 44 74 46V84C74 88 70 92 66 92H30C26 92 22 88 22 84V46C20 44 16 41 16 36Z" fill="#FAF0E6" stroke="#5D4037" stroke-width="3"/><rect x="36" y="46" width="24" height="20" rx="4" fill="#F4D35E" stroke="#5D4037" stroke-width="2.5"/><rect x="78" y="44" width="24" height="48" rx="5" fill="#FFFFFF" stroke="#5D4037" stroke-width="3"/><path d="M78 58H102" stroke="#8D7B6E" stroke-width="2.5"/></svg>`,
+      eggRoll: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><ellipse cx="60" cy="72" rx="44" ry="24" fill="#F3EFEA" stroke="#5D4037" stroke-width="3"/><rect x="30" y="48" width="26" height="32" rx="8" fill="#F6D55C" stroke="#5D4037" stroke-width="3"/><rect x="62" y="48" width="26" height="32" rx="8" fill="#F6D55C" stroke="#5D4037" stroke-width="3"/><circle cx="43" cy="64" r="5" stroke="#D97706" stroke-width="2"/><circle cx="75" cy="64" r="5" stroke="#D97706" stroke-width="2"/><circle cx="40" cy="57" r="2" fill="#558B2F"/><circle cx="78" cy="70" r="2" fill="#D84315"/></svg>`,
+      cereal: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M24 56H96C96 80 80 94 60 94C40 94 24 80 24 56Z" fill="#EFEBE9" stroke="#5D4037" stroke-width="3"/><ellipse cx="60" cy="56" rx="36" ry="10" fill="#FFFFFF" stroke="#5D4037" stroke-width="3"/><circle cx="46" cy="54" r="5" fill="#D4A373" stroke="#5D4037" stroke-width="2"/><circle cx="62" cy="56" r="5" fill="#E07A5F" stroke="#5D4037" stroke-width="2"/><circle cx="74" cy="53" r="5" fill="#D4A373" stroke="#5D4037" stroke-width="2"/><path d="M74 48L94 28" stroke="#5D4037" stroke-width="3" stroke-linecap="round"/></svg>`,
+      porridge: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M24 58H96C94 82 78 94 60 94C42 94 26 82 24 58Z" fill="#8D6E63" stroke="#5D4037" stroke-width="3"/><ellipse cx="60" cy="58" rx="36" ry="10" fill="#FAF8F5" stroke="#5D4037" stroke-width="3"/><circle cx="54" cy="58" r="3" fill="#558B2F"/><circle cx="66" cy="59" r="3" fill="#E65100"/><path d="M46 38C46 33 50 31 50 26" stroke="#8D7B6E" stroke-width="2.5" stroke-linecap="round"/><path d="M60 36C60 31 64 29 64 24" stroke="#8D7B6E" stroke-width="2.5" stroke-linecap="round"/><path d="M74 38C74 33 78 31 78 26" stroke="#8D7B6E" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+      gimbap: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><circle cx="44" cy="66" r="22" fill="#3E2723" stroke="#3E2723" stroke-width="3"/><circle cx="44" cy="66" r="16" fill="#FFFFFF"/><circle cx="40" cy="63" r="4" fill="#F4D35E"/><circle cx="49" cy="64" r="3.5" fill="#558B2F"/><circle cx="44" cy="72" r="4" fill="#E07A5F"/><circle cx="76" cy="56" r="22" fill="#3E2723" stroke="#3E2723" stroke-width="3"/><circle cx="76" cy="56" r="16" fill="#FFFFFF"/><circle cx="72" cy="53" r="4" fill="#F4D35E"/><circle cx="81" cy="54" r="3.5" fill="#558B2F"/><circle cx="76" cy="62" r="4" fill="#E07A5F"/></svg>`,
+      pancake: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><ellipse cx="60" cy="84" rx="44" ry="12" fill="#F3EFEA" stroke="#5D4037" stroke-width="3"/><ellipse cx="60" cy="74" rx="34" ry="10" fill="#D4A373" stroke="#5D4037" stroke-width="3"/><ellipse cx="60" cy="62" rx="34" ry="10" fill="#DDA15E" stroke="#5D4037" stroke-width="3"/><ellipse cx="60" cy="50" rx="34" ry="10" fill="#E6B87D" stroke="#5D4037" stroke-width="3"/><rect x="52" y="42" width="16" height="10" rx="3" fill="#F4D35E" stroke="#5D4037" stroke-width="2.5"/></svg>`,
+      sandwich: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M22 76L60 32L98 76H22Z" fill="#FAF0E6" stroke="#5D4037" stroke-width="3" stroke-linejoin="round"/><path d="M22 76H98V86C98 88.2 96.2 90 94 90H26C23.8 90 22 88.2 22 86V76Z" fill="#D4A373" stroke="#5D4037" stroke-width="3"/><path d="M26 76H94" stroke="#6B8E23" stroke-width="4" stroke-linecap="round"/><path d="M30 81H90" stroke="#E07A5F" stroke-width="3" stroke-linecap="round"/></svg>`,
+      salad: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M22 60H98C95 84 78 94 60 94C42 94 25 84 22 60Z" fill="#FFFFFF" stroke="#5D4037" stroke-width="3"/><circle cx="44" cy="54" r="14" fill="#81B29A" stroke="#5D4037" stroke-width="2.5"/><circle cx="74" cy="54" r="14" fill="#A3B18A" stroke="#5D4037" stroke-width="2.5"/><circle cx="60" cy="48" r="12" fill="#588157" stroke="#5D4037" stroke-width="2.5"/><circle cx="52" cy="54" r="5" fill="#E07A5F" stroke="#5D4037" stroke-width="2"/><circle cx="70" cy="50" r="4" fill="#F4D35E" stroke="#5D4037" stroke-width="2"/></svg>`,
+      croissant: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M26 74C22 58 38 42 60 42C82 42 98 58 94 74C88 78 80 72 76 66C68 72 52 72 44 66C40 72 32 78 26 74Z" fill="#DDA15E" stroke="#5D4037" stroke-width="3" stroke-linejoin="round"/><path d="M46 44L44 66M74 44L76 66M60 42V70" stroke="#5D4037" stroke-width="2.5"/></svg>`,
+      stew: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M24 56H96V74C96 86 84 94 60 94C36 94 24 86 24 74V56Z" fill="#4E342E" stroke="#3E2723" stroke-width="3"/><ellipse cx="60" cy="56" rx="36" ry="9" fill="#D9534F" stroke="#3E2723" stroke-width="3"/><rect x="44" y="51" width="12" height="8" rx="2" fill="#FFF8E7" stroke="#5D4037" stroke-width="2"/><rect x="64" y="53" width="12" height="8" rx="2" fill="#FFF8E7" stroke="#5D4037" stroke-width="2"/><path d="M48 36C48 31 52 29 52 24" stroke="#8D7B6E" stroke-width="2.5" stroke-linecap="round"/><path d="M68 36C68 31 72 29 72 24" stroke="#8D7B6E" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+      donkatsu: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><ellipse cx="60" cy="68" rx="46" ry="26" fill="#FFFFFF" stroke="#5D4037" stroke-width="3"/><rect x="30" y="52" width="44" height="28" rx="12" fill="#C68B59" stroke="#5D4037" stroke-width="3"/><path d="M42 52V80M52 52V80M62 52V80" stroke="#5D4037" stroke-width="2.5"/><circle cx="84" cy="64" r="10" fill="#E9EDC9" stroke="#5D4037" stroke-width="2.5"/></svg>`,
+      bibimbap: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M22 58H98C96 82 80 94 60 94C40 94 24 82 22 58Z" fill="#5D4037" stroke="#3E2723" stroke-width="3"/><ellipse cx="60" cy="58" rx="38" ry="12" fill="#FAF8F5" stroke="#3E2723" stroke-width="3"/><circle cx="60" cy="58" r="10" fill="#FFFFFF" stroke="#5D4037" stroke-width="2"/><circle cx="60" cy="58" r="5" fill="#F4A261"/><path d="M36 56C40 52 44 52 46 56" stroke="#558B2F" stroke-width="3" stroke-linecap="round"/><path d="M74 56C78 52 82 52 84 56" stroke="#E07A5F" stroke-width="3" stroke-linecap="round"/></svg>`,
+      noodles: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M24 62H96C94 84 78 94 60 94C42 94 26 84 24 62Z" fill="#EFEBE9" stroke="#5D4037" stroke-width="3"/><path d="M34 62C42 46 78 46 86 62" fill="#F4D35E" stroke="#5D4037" stroke-width="3"/><path d="M42 28L76 46M42 36L78 52" stroke="#5D4037" stroke-width="3" stroke-linecap="round"/><path d="M48 46V62M56 44V62M64 44V62M72 46V62" stroke="#5D4037" stroke-width="2"/></svg>`,
+      tteokbokki: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><ellipse cx="60" cy="72" rx="44" ry="22" fill="#FFFFFF" stroke="#5D4037" stroke-width="3"/><ellipse cx="60" cy="68" rx="34" ry="14" fill="#E05A47" stroke="#5D4037" stroke-width="2.5"/><rect x="40" y="60" width="22" height="8" rx="4" transform="rotate(-15 40 60)" fill="#FFF8E7" stroke="#5D4037" stroke-width="2"/><rect x="58" y="64" width="22" height="8" rx="4" transform="rotate(12 58 64)" fill="#FFF8E7" stroke="#5D4037" stroke-width="2"/></svg>`,
+      hamburger: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M28 56C28 38 42 30 60 30C78 30 92 38 92 56H28Z" fill="#DDA15E" stroke="#5D4037" stroke-width="3"/><path d="M26 63H94" stroke="#6B8E23" stroke-width="5" stroke-linecap="round"/><rect x="26" y="68" width="68" height="10" rx="5" fill="#5D4037"/><path d="M28 80H92V86C92 90 88 94 84 94H36C32 94 28 90 28 86V80Z" fill="#DDA15E" stroke="#5D4037" stroke-width="3"/></svg>`,
+      curry: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><ellipse cx="60" cy="68" rx="46" ry="24" fill="#FFFFFF" stroke="#5D4037" stroke-width="3"/><path d="M24 68C24 56 42 52 62 54V82C42 84 24 80 24 68Z" fill="#C68B2C" stroke="#5D4037" stroke-width="2.5"/><path d="M60 54C78 52 94 56 94 68C94 80 78 84 60 82V54Z" fill="#FAF8F5" stroke="#5D4037" stroke-width="2.5"/><circle cx="40" cy="66" r="4" fill="#E07A5F"/><circle cx="48" cy="72" r="4" fill="#F4D35E"/></svg>`,
+      taco: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M22 76C22 48 42 36 60 36C78 36 98 48 98 76H22Z" fill="#F4D35E" stroke="#5D4037" stroke-width="3" stroke-linejoin="round"/><path d="M30 68C36 56 84 56 90 68" stroke="#6B8E23" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="62" r="4" fill="#E05A47"/><circle cx="72" cy="62" r="4" fill="#E05A47"/><circle cx="60" cy="58" r="3" fill="#FFF8E7"/></svg>`,
+      ramen: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M22 58H98C95 84 78 94 60 94C42 94 25 84 22 58Z" fill="#B85D3B" stroke="#3E2723" stroke-width="3"/><ellipse cx="60" cy="58" rx="38" ry="10" fill="#F4A261" stroke="#3E2723" stroke-width="2.5"/><ellipse cx="46" cy="56" rx="8" ry="6" fill="#FFFFFF" stroke="#5D4037" stroke-width="2"/><circle cx="46" cy="56" r="3" fill="#F4D35E"/><rect x="66" y="46" width="14" height="12" rx="2" fill="#3E2723"/></svg>`,
+      dumpling: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><ellipse cx="60" cy="78" rx="44" ry="14" fill="#F3EFEA" stroke="#5D4037" stroke-width="3"/><path d="M34 72C34 54 86 54 86 72C86 78 34 78 34 72Z" fill="#FFF8E7" stroke="#5D4037" stroke-width="3"/><path d="M44 58C48 63 52 63 56 58M64 58C68 63 72 63 76 58" stroke="#5D4037" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+      meat: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><circle cx="60" cy="66" r="36" fill="#4E342E" stroke="#3E2723" stroke-width="3"/><rect x="38" y="48" width="44" height="14" rx="5" fill="#D48C70" stroke="#3E2723" stroke-width="2.5"/><rect x="38" y="68" width="44" height="14" rx="5" fill="#D48C70" stroke="#3E2723" stroke-width="2.5"/><path d="M46 48V82M60 48V82M74 48V82" stroke="#3E2723" stroke-width="2"/></svg>`,
+      chicken: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M44 42C56 30 78 34 84 48C90 62 80 78 64 78C56 78 50 74 46 70L34 82C31 85 26 85 24 82C22 80 22 75 25 72L37 60C35 54 38 48 44 42Z" fill="#C68B59" stroke="#5D4037" stroke-width="3" stroke-linejoin="round"/><circle cx="25" cy="83" r="4" fill="#FAF8F5" stroke="#5D4037" stroke-width="2.5"/></svg>`,
+      pasta: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><ellipse cx="60" cy="76" rx="44" ry="18" fill="#FFFFFF" stroke="#5D4037" stroke-width="3"/><path d="M32 72C36 52 84 52 88 72" fill="#F4D35E" stroke="#5D4037" stroke-width="3"/><circle cx="60" cy="58" r="8" fill="#D9534F" stroke="#5D4037" stroke-width="2.5"/><path d="M56 48C58 44 64 44 66 48" stroke="#558B2F" stroke-width="3" stroke-linecap="round"/></svg>`,
+      sushi: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><rect x="20" y="74" width="80" height="12" rx="4" fill="#D4A373" stroke="#5D4037" stroke-width="3"/><rect x="28" y="56" width="28" height="18" rx="6" fill="#FFFFFF" stroke="#5D4037" stroke-width="2.5"/><path d="M26 58C26 50 58 50 58 58" fill="#E07A5F" stroke="#5D4037" stroke-width="2.5"/><rect x="64" y="56" width="28" height="18" rx="6" fill="#FFFFFF" stroke="#5D4037" stroke-width="2.5"/><path d="M62 58C62 50 94 50 94 58" fill="#F4D35E" stroke="#5D4037" stroke-width="2.5"/><rect x="74" y="51" width="8" height="23" fill="#3E2723"/></svg>`,
+      pizza: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M60 28L94 86C72 94 48 94 26 86L60 28Z" fill="#F4D35E" stroke="#5D4037" stroke-width="3" stroke-linejoin="round"/><path d="M26 86C48 94 72 94 94 86" stroke="#C68B59" stroke-width="7" stroke-linecap="round"/><circle cx="58" cy="58" r="5" fill="#D9534F" stroke="#5D4037" stroke-width="2"/><circle cx="48" cy="74" r="5" fill="#D9534F" stroke="#5D4037" stroke-width="2"/><circle cx="70" cy="72" r="5" fill="#D9534F" stroke="#5D4037" stroke-width="2"/></svg>`,
+      steak: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><ellipse cx="60" cy="68" rx="46" ry="24" fill="#FFFFFF" stroke="#5D4037" stroke-width="3"/><path d="M32 64C32 52 52 48 72 52C86 54 90 66 82 74C72 82 32 78 32 64Z" fill="#7F4F24" stroke="#3E2723" stroke-width="3"/><path d="M46 56L54 70M58 55L66 71M70 57L76 69" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+      shabu: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M22 58H98V74C98 86 84 94 60 94C36 94 22 86 22 74V58Z" fill="#8D7B6E" stroke="#3E2723" stroke-width="3"/><ellipse cx="60" cy="58" rx="38" ry="10" fill="#E9EDC9" stroke="#3E2723" stroke-width="2.5"/><circle cx="48" cy="56" r="7" fill="#6B8E23"/><circle cx="70" cy="58" r="7" fill="#D48C70"/><path d="M56 36C56 31 60 29 60 24" stroke="#8D7B6E" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+      skewer: `<svg viewBox="0 0 120 120" class="w-full h-full" fill="none"><path d="M26 94L94 26" stroke="#8D7B6E" stroke-width="3.5" stroke-linecap="round"/><rect x="40" y="64" width="16" height="14" rx="4" transform="rotate(-45 40 64)" fill="#C68B59" stroke="#3E2723" stroke-width="2.5"/><rect x="56" y="48" width="14" height="12" rx="3" transform="rotate(-45 56 48)" fill="#6B8E23" stroke="#3E2723" stroke-width="2.5"/><rect x="70" y="34" width="16" height="14" rx="4" transform="rotate(-45 70 34)" fill="#C68B59" stroke="#3E2723" stroke-width="2.5"/></svg>`
+    };
+
+    /**
+     * 1. 더욱 다채로워진 시간대별 음식 데이터 (아침 12종 / 점심 15종 / 저녁 15종 = 총 42가지 메뉴)
+     * 한식, 양식, 일식, 중식, 멕시칸, 브런치 등 폭넓은 카테고리 포함
+     */
+    const MENU_DATA = {
+      '아침': [
+        { name: '버터 토스트와 우유', category: '브런치', desc: '바삭하게 구운 식빵과 고소한 우유 한 잔', illustration: MENU_ILLUSTRATIONS.toast },
+        { name: '포슬포슬 계란말이 백반', category: '한식', desc: '부드러운 계란말이와 따뜻한 집밥 한 상', illustration: MENU_ILLUSTRATIONS.eggRoll },
+        { name: '그래놀라 시리얼 & 과일', category: '간편식', desc: '가볍고 상쾌하게 하루를 여는 아침 식사', illustration: MENU_ILLUSTRATIONS.cereal },
+        { name: '따뜻한 전복 야채죽', category: '한식', desc: '속이 편안하고 따뜻해지는 부드러운 한 그릇', illustration: MENU_ILLUSTRATIONS.porridge },
+        { name: '고소한 참치 김밥', category: '분식', desc: '한입에 쏙 들어가는 든든한 아침 메뉴', illustration: MENU_ILLUSTRATIONS.gimbap },
+        { name: '메이플 팬케이크', category: '브런치', desc: '달콤한 시럽을 곁들인 폭신폭신한 팬케이크', illustration: MENU_ILLUSTRATIONS.pancake },
+        { name: '클럽 햄치즈 샌드위치', category: '양식', desc: '신선한 채소와 치즈가 어우러진 간편식', illustration: MENU_ILLUSTRATIONS.sandwich },
+        { name: '리코타 치즈 샐러드', category: '샐러드', desc: '상큼한 드레싱과 신선한 채소의 건강한 조합', illustration: MENU_ILLUSTRATIONS.salad },
+        { name: '갓 구운 크루아상과 커피', category: '베이커리', desc: '결이 살아있는 바삭한 빵과 향긋한 모닝커피', illustration: MENU_ILLUSTRATIONS.croissant },
+        { name: '진한 소고기 미역국', category: '한식', desc: '깊고 진한 국물로 속을 채우는 아침 정식', illustration: MENU_ILLUSTRATIONS.porridge },
+        { name: '에그 베네딕트', category: '브런치', desc: '촉촉한 수란과 부드러운 소스가 어우러진 브런치', illustration: MENU_ILLUSTRATIONS.toast },
+        { name: '따끈한 찐만두와 두유', category: '간편식', desc: '속이 꽉 찬 만두로 든든하게 시작하는 아침', illustration: MENU_ILLUSTRATIONS.dumpling }
+      ],
+      '점심': [
+        { name: '얼큰한 돼지고기 김치찌개', category: '한식', desc: '잘 익은 김치로 끓여낸 한국인의 소울푸드', illustration: MENU_ILLUSTRATIONS.stew },
+        { name: '경양식 왕돈까스', category: '양식', desc: '겉은 바삭하고 속은 촉촉한 인기 점심 메뉴', illustration: MENU_ILLUSTRATIONS.donkatsu },
+        { name: '전주 산채 비빔밥', category: '한식', desc: '알록달록 신선한 나물과 고추장의 조화', illustration: MENU_ILLUSTRATIONS.bibimbap },
+        { name: '유니 짜장면과 군만두', category: '중식', desc: '달콤짭짤한 춘장 소스에 쫄깃한 면발', illustration: MENU_ILLUSTRATIONS.noodles },
+        { name: '국물 떡볶이와 찰순대', category: '분식', desc: '매콤달콤한 떡볶이에 찰진 순대 곁들이기', illustration: MENU_ILLUSTRATIONS.tteokbokki },
+        { name: '불맛 제육볶음 정식', category: '한식', desc: '매콤한 양념에 볶아 밥 한 공기 뚝딱 비우는 맛', illustration: MENU_ILLUSTRATIONS.stew },
+        { name: '시원한 바지락 칼국수', category: '한식', desc: '시원한 국물과 쫄깃한 면발이 일품인 한 그릇', illustration: MENU_ILLUSTRATIONS.noodles },
+        { name: '수제 치즈버거 세트', category: '패스트푸드', desc: '두툼한 패티와 바삭한 감자튀김의 든든한 조합', illustration: MENU_ILLUSTRATIONS.hamburger },
+        { name: '일본식 카레라이스', category: '일식', desc: '부드럽고 향긋한 카레 소스를 듬뿍 얹은 밥', illustration: MENU_ILLUSTRATIONS.curry },
+        { name: '돈코츠 라멘', category: '일식', desc: '진하게 우려낸 육수와 차슈가 올라간 일본 라멘', illustration: MENU_ILLUSTRATIONS.ramen },
+        { name: '멕시칸 비프 타코 & 부리또', category: '멕시칸', desc: '향신료와 신선한 살사 소스가 어우러진 이색 메뉴', illustration: MENU_ILLUSTRATIONS.taco },
+        { name: '닭가슴살 아보카도 포케', category: '샐러드', desc: '가볍지만 포만감 넘치는 건강한 한 그릇 식사', illustration: MENU_ILLUSTRATIONS.salad },
+        { name: '평양 물냉면', category: '한식', desc: '살얼음 동동 띄운 시원하고 깔끔한 육수', illustration: MENU_ILLUSTRATIONS.noodles },
+        { name: '새우 볶음밥과 짬뽕국물', category: '중식', desc: '고슬고슬하게 볶아낸 밥과 얼큰한 국물의 조화', illustration: MENU_ILLUSTRATIONS.curry },
+        { name: '바질 페스토 파스타', category: '양식', desc: '향긋한 바질 향이 입안 가득 퍼지는 깔끔한 파스타', illustration: MENU_ILLUSTRATIONS.pasta }
+      ],
+      '저녁': [
+        { name: '노릇노릇 삼겹살 구이', category: '한식', desc: '구워 쌈 채소와 함께 즐기는 하루의 만찬', illustration: MENU_ILLUSTRATIONS.meat },
+        { name: '바삭한 후라이드 & 양념치킨', category: '치킨', desc: '하루의 피로를 기분 좋게 날려주는 바삭함', illustration: MENU_ILLUSTRATIONS.chicken },
+        { name: '차돌박이 된장찌개 정식', category: '한식', desc: '구수하고 깊은 맛이 일품인 편안한 저녁 밥상', illustration: MENU_ILLUSTRATIONS.stew },
+        { name: '해산물 토마토 파스타', category: '양식', desc: '상큼한 토마토 소스가 어우러진 깔끔한 면 요리', illustration: MENU_ILLUSTRATIONS.pasta },
+        { name: '오늘의 모둠 초밥', category: '일식', desc: '정갈하고 담백하게 즐기는 한 입의 즐거움', illustration: MENU_ILLUSTRATIONS.sushi },
+        { name: '햄 가득 의정부 부대찌개', category: '한식', desc: '햄과 소시지, 라면 사리가 어우러진 푸짐한 전골', illustration: MENU_ILLUSTRATIONS.stew },
+        { name: '채끝 등심 스테이크', category: '양식', desc: '특별한 저녁을 완성하는 육즙 가득한 스테이크', illustration: MENU_ILLUSTRATIONS.steak },
+        { name: '따뜻한 소고기 샤브샤브', category: '전골', desc: '신선한 채소와 얇은 소고기를 살짝 데쳐 먹는 요리', illustration: MENU_ILLUSTRATIONS.shabu },
+        { name: '얼큰한 마라탕 & 꿔바로우', category: '중식', desc: '원하는 재료를 골라 담는 알싸하고 중독적인 맛', illustration: MENU_ILLUSTRATIONS.ramen },
+        { name: '화덕 콤비네이션 피자', category: '양식', desc: '고소한 치즈와 다양한 토핑이 가득한 한 조각', illustration: MENU_ILLUSTRATIONS.pizza },
+        { name: '숯불 닭꼬치와 야키토리', category: '일식', desc: '은은한 불향이 배어있는 담백한 꼬치 요리', illustration: MENU_ILLUSTRATIONS.skewer },
+        { name: '뚝배기 갈비탕', category: '한식', desc: '오랜 시간 푹 고아낸 진하고 맑은 보양식', illustration: MENU_ILLUSTRATIONS.porridge },
+        { name: '달콤짭짤 불고기 덮밥', category: '한식', desc: '간장 양념 소고기를 듬뿍 얹은 든든한 덮밥', illustration: MENU_ILLUSTRATIONS.bibimbap },
+        { name: '매콤한 쭈꾸미 볶음', category: '한식', desc: '쫄깃한 쭈꾸미와 아삭한 콩나물의 환상 궁합', illustration: MENU_ILLUSTRATIONS.tteokbokki },
+        { name: '연어 포케 & 샐러드 볼', category: '샐러드', desc: '저녁에도 부담 없이 즐기는 신선한 연어 요리', illustration: MENU_ILLUSTRATIONS.salad }
+      ]
+    };
+
+    // DOM 요소 참조
+    const radioButtons = document.querySelectorAll('input[name="mealTime"]');
+    const resultCard = document.getElementById('result-card');
+    const cardBadge = document.getElementById('card-badge');
+    const cardCategory = document.getElementById('card-category');
+    const cardVisual = document.getElementById('card-visual');
+    const cardTitle = document.getElementById('card-title');
+    const cardDesc = document.getElementById('card-desc');
+    const menuCountHint = document.getElementById('menu-count-hint');
+    const actionBtn = document.getElementById('action-btn');
+    const actionIcon = document.getElementById('action-icon');
+    const actionText = document.getElementById('action-text');
+    const footerHint = document.getElementById('footer-hint');
+
+    // 룰렛 상태 변수
+    let spinInterval = null;
+    let isSpinning = false;
+    let currentIndex = 0;
+
+    function getSelectedMealTime() {
+      const checked = document.querySelector('input[name="mealTime"]:checked');
+      return checked ? checked.value : '점심';
+    }
+
+    /**
+     * 화면의 결과카드 UI 업데이트
+     */
+    function renderMenuCard(menu, mealTime, spinning) {
+      cardVisual.innerHTML = menu.illustration;
+      cardTitle.textContent = menu.name;
+      cardCategory.textContent = menu.category;
+
+      if (spinning) {
+        cardBadge.textContent = `${mealTime} 메뉴 돌아가는 중...`;
+        cardDesc.textContent = '마음에 드는 타이밍에 멈추기를 눌러주세요!';
+      } else {
+        cardBadge.textContent = `오늘의 ${mealTime} 메뉴 확정!`;
+        cardDesc.textContent = menu.desc;
+      }
+    }
+
+    /**
+     * 2. 음식이 빠르게 돌아가는 기능 시작
+     */
+    function startRoulette() {
+      if (isSpinning) return;
+      isSpinning = true;
+
+      const mealTime = getSelectedMealTime();
+      const list = MENU_DATA[mealTime] || MENU_DATA['점심'];
+      menuCountHint.textContent = `총 ${list.length}가지 메뉴 회전 중`;
+
+      // 카드 스타일을 회전 상태로 변경
+      resultCard.classList.remove('animate-pop');
+      resultCard.classList.add('is-spinning');
+
+      // 버튼을 '멈추기' 상태로 변경
+      actionBtn.classList.remove('bg-brand-main', 'hover:bg-brand-hover');
+      actionBtn.classList.add('bg-brand-accent', 'hover:bg-brand-accentHover');
+      actionText.textContent = '멈추기';
+      actionIcon.innerHTML = `
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="6" width="12" height="12" rx="2" />
+        </svg>
+      `;
+      footerHint.innerHTML = `메뉴가 빠르게 돌아가고 있어요! <strong class="font-medium text-brand-accent">멈추기</strong>를 눌러 결정하세요`;
+
+      // 75ms 간격으로 메뉴를 빠르게 순환 (단순 순서가 아닌 무작위 점프로 예측 재미 증가)
+      spinInterval = setInterval(() => {
+        let nextIndex = Math.floor(Math.random() * list.length);
+        if (list.length > 1 && nextIndex === currentIndex) {
+          nextIndex = (nextIndex + 1) % list.length;
+        }
+        currentIndex = nextIndex;
+        renderMenuCard(list[currentIndex], mealTime, true);
+        playTickSound();
+      }, 75);
+    }
+
+    /**
+     * 2. '멈추기' 클릭 시 메뉴가 멈추며 확정되는 기능
+     */
+    function stopRoulette() {
+      if (!isSpinning) return;
+      isSpinning = false;
+      clearInterval(spinInterval);
+      spinInterval = null;
+
+      const mealTime = getSelectedMealTime();
+      const list = MENU_DATA[mealTime] || MENU_DATA['점심'];
+      const chosenMenu = list[currentIndex];
+
+      menuCountHint.textContent = `총 ${list.length}가지 메뉴 중 선택됨`;
+
+      // 카드 확정 애니메이션 적용
+      resultCard.classList.remove('is-spinning', 'animate-pop');
+      void resultCard.offsetWidth;
+      resultCard.classList.add('animate-pop');
+
+      renderMenuCard(chosenMenu, mealTime, false);
+      playSelectChime();
+
+      // 버튼을 '다시 돌리기' 상태로 변경
+      actionBtn.classList.remove('bg-brand-accent', 'hover:bg-brand-accentHover');
+      actionBtn.classList.add('bg-brand-main', 'hover:bg-brand-hover');
+      actionText.textContent = '다시 돌리기';
+      actionIcon.innerHTML = `
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+      `;
+      footerHint.innerHTML = `다른 메뉴가 궁금하다면 <strong class="font-medium text-brand-main">다시 돌리기</strong>를 눌러보세요`;
+    }
+
+    // 액션 버튼 클릭 (돌아가는 중이면 멈추고, 멈춰있으면 다시 돌림)
+    actionBtn.addEventListener('click', () => {
+      if (isSpinning) {
+        stopRoulette();
+      } else {
+        startRoulette();
+      }
+    });
+
+    // 식사 시간(아침/점심/저녁) 변경 시 자동으로 새로운 시간대 메뉴 회전 시작
+    radioButtons.forEach((radio) => {
+      radio.addEventListener('change', (e) => {
+        if (e.target.checked) {
+          if (isSpinning) {
+            clearInterval(spinInterval);
+            isSpinning = false;
+          }
+          startRoulette();
+        }
+      });
+    });
+
+    /**
+     * 3. 부드러운 배경음악 (Tone.js 기반 로파이/오르골 스타일 힐링 멜로디)
+     */
+    const bgmToggleBtn = document.getElementById('bgm-toggle-btn');
+    const bgmLabel = document.getElementById('bgm-label');
+    const eqBars = document.getElementById('eq-bars');
+
+    let isBgmPlaying = false;
+    let bgmInitialized = false;
+    let bgmSynth = null;
+    let tickSynth = null;
+    let bgmLoop = null;
+
+    // 따뜻하고 차분한 아르페지오 코드 진행 (Fmaj7 - Em7 - Dm7 - Cmaj7)
+    const CALM_NOTES = [
+      'F4', 'A4', 'C5', 'E5',
+      'E4', 'G4', 'B4', 'D5',
+      'D4', 'F4', 'A4', 'C5',
+      'C4', 'E4', 'G4', 'B4'
+    ];
+    let noteStep = 0;
+
+    async function initAudioEngine() {
+      if (bgmInitialized) return;
+      await Tone.start();
+
+      // 리버브로 공간감 있고 포근한 음색 연출
+      const reverb = new Tone.Reverb({
+        decay: 3.5,
+        wet: 0.45
+      }).toDestination();
+
+      // 부드러운 사인파 + 트라이앵글 혼합 신디사이저
+      bgmSynth = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: 'sine' },
+        envelope: {
+          attack: 0.15,
+          decay: 0.6,
+          sustain: 0.3,
+          release: 1.8
+        },
+        volume: -16 // 은은하고 방해되지 않는 볼륨
+      }).connect(reverb);
+
+      // 룰렛 돌아갈 때 & 멈출 때 나는 아주 부드러운 목탁/실로폰 효과음
+      tickSynth = new Tone.MembraneSynth({
+        pitchDecay: 0.01,
+        octaves: 2,
+        oscillator: { type: 'sine' },
+        envelope: { attack: 0.002, decay: 0.06, sustain: 0, release: 0.05 },
+        volume: -22
+      }).toDestination();
+
+      bgmLoop = new Tone.Loop((time) => {
+        const note = CALM_NOTES[noteStep % CALM_NOTES.length];
+        bgmSynth.triggerAttackRelease(note, '2n', time);
+        noteStep++;
+      }, '4n');
+
+      Tone.Transport.bpm.value = 76; // 편안한 심장박동 속도의 템포
+      bgmInitialized = true;
+    }
+
+    // 배경음악이 켜져 있을 때만 가벼운 틱 사운드 재생
+    function playTickSound() {
+      if (isBgmPlaying && tickSynth) {
+        tickSynth.triggerAttackRelease('G4', '32n');
+      }
+    }
+
+    // 멈추기 확정 시 따뜻한 화음 재생
+    function playSelectChime() {
+      if (isBgmPlaying && bgmSynth) {
+        bgmSynth.triggerAttackRelease(['C5', 'E5', 'G5'], '4n');
+      }
+    }
+
+    async function toggleBgm() {
+      if (!isBgmPlaying) {
+        await initAudioEngine();
+        Tone.Transport.start();
+        bgmLoop.start(0);
+        isBgmPlaying = true;
+
+        bgmToggleBtn.setAttribute('aria-pressed', 'true');
+        bgmToggleBtn.classList.add('bg-brand-main', 'text-white', 'border-brand-main');
+        bgmToggleBtn.classList.remove('bg-brand-subtle', 'text-brand-main');
+        eqBars.classList.add('eq-playing');
+        eqBars.querySelectorAll('span').forEach(s => s.classList.replace('bg-brand-main', 'bg-white'));
+        bgmLabel.textContent = '배경음악 켜짐';
+      } else {
+        bgmLoop.stop();
+        Tone.Transport.pause();
+        isBgmPlaying = false;
+
+        bgmToggleBtn.setAttribute('aria-pressed', 'false');
+        bgmToggleBtn.classList.remove('bg-brand-main', 'text-white', 'border-brand-main');
+        bgmToggleBtn.classList.add('bg-brand-subtle', 'text-brand-main');
+        eqBars.classList.remove('eq-playing');
+        eqBars.querySelectorAll('span').forEach(s => s.classList.replace('bg-white', 'bg-brand-main'));
+        bgmLabel.textContent = '배경음악 켜기';
+      }
+    }
+
+    bgmToggleBtn.addEventListener('click', toggleBgm);
+
+    // 페이지 로드 시 즉시 메뉴가 돌아가며 시작
+    window.addEventListener('DOMContentLoaded', () => {
+      startRoulette();
+    });
+  </script>
+</body>
+</html>

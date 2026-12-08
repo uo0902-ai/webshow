@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>가위 바위 보 - 머니 업그레이드 게임</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 게임 같은 분위기를 위한 커스텀 스타일 및 애니메이션 */
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow: hidden;
+        }
+
+        .game-title-font {
+            font-family: 'Black Han Sans', sans-serif;
+        }
+
+        /* 진동 기능(연관부품: 진동)을 시각적으로도 체감할 수 있는 화면 흔들림 애니메이션 */
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            15% { transform: translate(-8px, -5px) rotate(-1.5deg); }
+            30% { transform: translate(8px, 4px) rotate(1.5deg); }
+            45% { transform: translate(-6px, 6px) rotate(-1deg); }
+            60% { transform: translate(6px, -4px) rotate(1deg); }
+            75% { transform: translate(-4px, 2px) rotate(-0.5deg); }
+        }
+
+        .shake-effect {
+            animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        /* 손 흔들기(가위바위보 대기/진행) 애니메이션 */
+        @keyframes handBounceTop {
+            0%, 100% { transform: translateY(0) rotate(180deg); }
+            50% { transform: translateY(18px) rotate(180deg); }
+        }
+
+        @keyframes handBounceBottom {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-18px); }
+        }
+
+        .animate-hand-top {
+            animation: handBounceTop 0.4s infinite ease-in-out;
+        }
+
+        .animate-hand-bottom {
+            animation: handBounceBottom 0.4s infinite ease-in-out;
+        }
+
+        /* VS 버튼 펄스 효과 */
+        @keyframes vsPulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
+            50% { transform: translate(-50%, -50%) scale(1.08); box-shadow: 0 0 25px 6px rgba(255, 255, 255, 0.5); }
+        }
+
+        .vs-btn-pulse {
+            animation: vsPulse 1.8s infinite;
+        }
+
+        /* 돈 획득 떠오르는 텍스트 애니메이션 */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-60px) scale(1.3); }
+        }
+
+        .money-float {
+            animation: floatUp 1s ease-out forwards;
+        }
+
+        /* 버튼 입체감 (게임 버튼 스타일) */
+        .arcade-btn {
+            transition: all 0.1s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+        }
+        .arcade-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 flex items-center justify-center min-h-screen w-screen">
+
+    <!-- 모바일 앱 프레임 (설계도의 스마트폰 화면 비율 및 디자인 재현) -->
+    <div id="app-container" class="relative w-full max-w-md h-[100dvh] sm:h-[820px] sm:rounded-[2.5rem] sm:border-[8px] sm:border-slate-800 overflow-hidden shadow-2xl flex flex-col">
+
+        <!-- =========================================================
+             [부품 1: 점수판] 상단 상태바 (보유 돈, 연승, 연습 모드 전환)
+             ========================================================= -->
+        <header id="scoreboard" class="absolute top-0 left-0 right-0 z-30 px-4 pt-3 pb-2 flex items-center justify-between bg-black/35 backdrop-blur-md border-b border-white/15 text-white">
+            <!-- 보유 금액 및 획득 배율 표시 -->
+            <div class="flex items-center gap-2">
+                <div class="bg-yellow-400 text-slate-900 font-black px-2.5 py-1 rounded-xl text-sm shadow flex items-center gap-1">
+                    <span>💰</span>
+                    <span id="money-display">0</span>원
+                </div>
+                <div class="bg-white/20 px-2 py-1 rounded-lg text-xs font-bold text-yellow-200">
+                    승리 시 +<span id="reward-display">100</span>원
+                </div>
+            </div>
+
+            <!-- 점수판 (승/패 기록) & 연습 시스템 토글 버튼 -->
+            <div class="flex items-center gap-2">
+                <div class="text-xs font-bold bg-black/40 px-2.5 py-1 rounded-lg border border-white/10">
+                    <span class="text-blue-300" id="win-count">0승</span> / <span class="text-red-300" id="lose-count">0패</span>
+                </div>
+                <!-- [기능 1: 연습 시스템] 모드 전환 버튼 -->
+                <button id="practice-toggle-btn" onclick="togglePracticeMode()" class="px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow cursor-pointer">
+                    연습 OFF
+                </button>
+            </div>
+        </header>
+
+        <!-- 연습 모드 알림 배너 (연습 모드 ON일 때만 표시) -->
+        <div id="practice-banner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-30 bg-emerald-400 text-slate-950 text-xs font-black px-4 py-1 rounded-full shadow-lg border-2 border-white">
+            🥋 연습 모드 중 (돈이 오르내리지 않아요!)
+        </div>
+
+        <!-- =========================================================
+             [상단 영역 - 색 2: 빨강] 부품 3: 적 (상대방 손 & 상태)
+             ========================================================= -->
+        <section id="enemy-zone" class="relative flex-1 bg-gradient-to-b from-red-700 via-red-600 to-red-500 flex flex-col items-center justify-center pt-12 pb-8 border-b-4 border-slate-900">
+            <!-- 배경 패턴 장식 -->
+            <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: repeating-linear-gradient(-45deg, #000 0, #000 10px, transparent 10px, transparent 20px);"></div>
+
+            <!-- 적 이름표 -->
+            <div class="z-10 mb-2 px-3 py-0.5 rounded-full bg-red-950/60 border border-red-300/30 text-red-100 text-xs font-bold tracking-wider">
+                😈 적 (ENEMY)
+            </div>
+
+            <!-- 적의 손 모양 (설계도 상단의 아래를 향한 손 그림 재현) -->
+            <div id="enemy-hand-box" class="z-10 w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-white/15 border-4 border-white/40 flex items-center justify-center shadow-inner backdrop-blur-sm">
+                <span id="enemy-hand" class="text-7xl sm:text-8xl transform rotate-180 select-none transition-transform duration-200">✊</span>
+            </div>
+
+            <!-- 적 상태 메시지 -->
+            <p id="enemy-status" class="z-10 mt-3 text-white font-bold text-sm sm:text-base drop-shadow">
+                VS 버튼을 눌러 게임을 시작하세요!
+            </p>
+        </section>
+
+        <!-- =========================================================
+             [중앙 경계선 & VS 버튼] 화면 1 설명: "VS 부분을 누르면 -> 게임 시작"
+             ========================================================= -->
+        <button id="vs-button" onclick="handleVsClick()" class="vs-btn-pulse absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 w-24 h-16 sm:w-28 sm:h-20 rounded-full bg-white border-[5px] border-slate-900 flex flex-col items-center justify-center shadow-2xl cursor-pointer hover:bg-yellow-300 transition-colors">
+            <span class="game-title-font text-3xl sm:text-4xl text-slate-900 leading-none tracking-tighter">VS</span>
+            <span id="vs-subtext" class="text-[10px] font-black text-red-600 leading-none mt-0.5">시작!</span>
+        </button>
+
+        <!-- 승패 결과 중앙 팝업 배지 -->
+        <div id="result-toast" class="hidden absolute top-[39%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 pointer-events-none">
+            <div id="result-badge" class="px-6 py-2 rounded-2xl font-black text-2xl sm:text-3xl shadow-2xl border-4 border-white transform scale-110">
+                승리!
+            </div>
+        </div>
+
+        <!-- =========================================================
+             [하단 영역 - 색 1: 파랑] 부품 2: 플레이어 & 업그레이드 버튼
+             ========================================================= -->
+        <section id="player-zone" class="relative flex-1 bg-gradient-to-t from-blue-800 via-blue-600 to-blue-500 flex flex-col items-center justify-between pt-10 pb-5 px-4">
+            <!-- 배경 패턴 장식 -->
+            <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: repeating-linear-gradient(45deg, #fff 0, #fff 10px, transparent 10px, transparent 20px);"></div>
+
+            <!-- 플레이어 영역 상단: 내 손 모양 (설계도 하단의 위를 향한 손 그림 재현) -->
+            <div class="z-10 flex flex-col items-center mt-1">
+                <div id="player-hand-box" class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-white/15 border-4 border-white/40 flex items-center justify-center shadow-inner backdrop-blur-sm relative">
+                    <span id="player-hand" class="text-6xl sm:text-7xl select-none transition-transform duration-200">✊</span>
+                    
+                    <!-- [수정 요청 1] 불 이모티콘 안에 몇 연승인지 표시 -->
+                    <div id="streak-flame-badge" class="hidden absolute -top-3 -right-3 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] transition-transform duration-200">
+                        <span class="text-4xl sm:text-5xl leading-none">🔥</span>
+                        <span id="streak-count-text" class="absolute top-[56%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-white font-black text-xs sm:text-sm drop-shadow-[0_1px_2px_rgba(0,0,0,1)]">0</span>
+                    </div>
+
+                    <!-- 돈 획득 이펙트 위치 -->
+                    <div id="floating-money-container" class="absolute inset-0 flex items-center justify-center pointer-events-none"></div>
+                </div>
+                <div class="mt-1.5 px-3 py-0.5 rounded-full bg-blue-950/60 border border-blue-300/30 text-blue-100 text-xs font-bold tracking-wider flex items-center gap-1.5">
+                    <span>😎 나 (PLAYER)</span>
+                    <span id="streak-multiplier-tag" class="hidden bg-orange-500 text-white text-[10px] px-1.5 py-0.2 rounded-full font-black">2배 보너스!</span>
+                </div>
+            </div>
+
+            <!-- 가위 / 바위 / 보 선택 버튼 (게임 시작 후 활성화) -->
+            <div id="choice-buttons" class="z-10 grid grid-cols-3 gap-3 w-full max-w-xs my-1 opacity-50 pointer-events-none transition-opacity duration-200">
+                <button onclick="playRound('scissors')" class="arcade-btn bg-white hover:bg-blue-50 text-slate-900 rounded-2xl py-2.5 flex flex-col items-center justify-center border-2 border-slate-900 cursor-pointer">
+                    <span class="text-3xl">✌️</span>
+                    <span class="text-xs font-black mt-0.5">가위</span>
+                </button>
+                <button onclick="playRound('rock')" class="arcade-btn bg-white hover:bg-blue-50 text-slate-900 rounded-2xl py-2.5 flex flex-col items-center justify-center border-2 border-slate-900 cursor-pointer">
+                    <span class="text-3xl">✊</span>
+                    <span class="text-xs font-black mt-0.5">바위</span>
+                </button>
+                <button onclick="playRound('paper')" class="arcade-btn bg-white hover:bg-blue-50 text-slate-900 rounded-2xl py-2.5 flex flex-col items-center justify-center border-2 border-slate-900 cursor-pointer">
+                    <span class="text-3xl">🖐️</span>
+                    <span class="text-xs font-black mt-0.5">보</span>
+                </button>
+            </div>
+
+            <!-- =========================================================
+                 [기능 2: 버는 돈 업그레이드 시스템]
+                 화면 1 설계도 하단 네모 박스: "Upgrade Money" 누르면 -> 버는 돈 2배 되기
+                 ========================================================= -->
+            <div class="z-10 w-full max-w-xs">
+                <button id="upgrade-money-btn" onclick="upgradeMoney()" class="arcade-btn w-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 rounded-2xl py-2.5 px-4 border-[3px] border-slate-900 flex items-center justify-between cursor-pointer">
+                    <div class="flex items-center gap-2 text-left">
+                        <span class="text-2xl">💵</span>
+                        <div>
+                            <div class="font-black text-sm sm:text-base leading-tight tracking-tight">UPGRADE MONEY</div>
+                            <div class="text-[11px] font-bold text-slate-800">버는 돈 2배 되기 (현재 Lv.<span id="upgrade-level">1</span>)</div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900 text-yellow-300 font-black text-xs px-2.5 py-1.5 rounded-xl">
+                        <span id="upgrade-cost">200</span>원
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        <!-- 커스텀 안내 메시지 모달 (alert 대체용) -->
+        <div id="custom-toast" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl border border-white/20 shadow-xl whitespace-nowrap transition-opacity">
+            안내 메시지
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 가위 바위 보 웹앱 핵심 로직
+         * 설계도 기반 구성:
+         * - 앱 이름: 가위 바위 보
+         * - 부품 1: 점수판 (보유 돈, 승리 보상, 승패 카운트)
+         * - 부품 2: 플레이어 (선택 버튼, 손 모양)
+         * - 부품 3: 적 (랜덤 가위바위보 AI, 손 모양)
+         * - 기능 1: 연습 시스템 + 연관부품(진동)
+         * - 기능 2: 버는 돈 업그레이드 시스템 (버는 돈 2배 되기)
+         * ============================================================================
+         */
+
+        // 게임 상태 변수 (State)
+        const gameState = {
+            money: 0,               // 현재 보유 금액
+            rewardPerWin: 100,      // 승리 시 획득 금액 (기본 100원)
+            upgradeLevel: 1,        // 돈 업그레이드 레벨
+            upgradeCost: 200,       // 다음 업그레이드 비용
+            wins: 0,                // 승리 횟수
+            losses: 0,              // 패배 횟수
+            winStreak: 0,           // 현재 연승 횟수 (수정 요청 1)
+            isGameStarted: false,   // VS 버튼을 눌러 게임이 시작되었는지 여부
+            isPracticeMode: false,  // 연습 시스템 활성화 여부
+            isAnimating: false      // 승부 판정 중 중복 클릭 방지
+        };
+
+        // 손 모양 데이터 매핑
+        const HANDS = {
+            rock: { emoji: '✊', name: '바위' },
+            scissors: { emoji: '✌️', name: '가위' },
+            paper: { emoji: '🖐️', name: '보' }
+        };
+
+        const HAND_KEYS = ['rock', 'scissors', 'paper'];
+
+        // DOM 요소 참조
+        const appContainer = document.getElementById('app-container');
+        const moneyDisplay = document.getElementById('money-display');
+        const rewardDisplay = document.getElementById('reward-display');
+        const winCountDisplay = document.getElementById('win-count');
+        const loseCountDisplay = document.getElementById('lose-count');
+        const practiceToggleBtn = document.getElementById('practice-toggle-btn');
+        const practiceBanner = document.getElementById('practice-banner');
+
+        const enemyHandEl = document.getElementById('enemy-hand');
+        const playerHandEl = document.getElementById('player-hand');
+        const enemyStatusEl = document.getElementById('enemy-status');
+
+        const vsButton = document.getElementById('vs-button');
+        const vsSubtext = document.getElementById('vs-subtext');
+        const choiceButtons = document.getElementById('choice-buttons');
+
+        const upgradeLevelEl = document.getElementById('upgrade-level');
+        const upgradeCostEl = document.getElementById('upgrade-cost');
+        const resultToast = document.getElementById('result-toast');
+        const resultBadge = document.getElementById('result-badge');
+        const floatingMoneyContainer = document.getElementById('floating-money-container');
+        const streakFlameBadge = document.getElementById('streak-flame-badge');
+        const streakCountText = document.getElementById('streak-count-text');
+        const streakMultiplierTag = document.getElementById('streak-multiplier-tag');
+
+        /**
+         * [연관부품: 진동]
+         * 모바일 기기 진동 API(navigator.vibrate)와 화면 흔들림(CSS Shake)을 동시에 실행합니다.
+         */
+        function triggerVibration(pattern = [80, 40, 80]) {
+            try {
+                // 1. 실제 기기 진동 (지원 기기)
+                if (navigator && typeof navigator.vibrate === 'function') {
+                    navigator.vibrate(pattern);
+                }
+            } catch (e) {
+                // 일부 브라우저/iFrame 환경 예외 무시
+            }
+
+            // 2. 시각적 진동 효과 (화면 흔들림)
+            appContainer.classList.remove('shake-effect');
+            void appContainer.offsetWidth; // 리플로우 강제 발생으로 애니메이션 재시작
+            appContainer.classList.add('shake-effect');
+        }
+
+        /**
+         * 연승 횟수에 따른 돈 배율 계산 (수정 요청 1)
+         * - 2연승: 2배
+         * - 3연승: 4배
+         * - 4연승 이상: 8배
+         */
+        function getStreakMultiplier(streak) {
+            if (streak >= 4) return 8;
+            if (streak === 3) return 4;
+            if (streak === 2) return 2;
+            return 1;
+        }
+
+        /**
+         * 점수판 및 UI 전체 업데이트
+         */
+        function updateScoreboardUI() {
+            const currentMultiplier = getStreakMultiplier(gameState.winStreak);
+            const expectedReward = gameState.rewardPerWin * currentMultiplier;
+
+            moneyDisplay.textContent = gameState.money.toLocaleString();
+            rewardDisplay.textContent = expectedReward.toLocaleString();
+            winCountDisplay.textContent = `${gameState.wins}승`;
+            loseCountDisplay.textContent = `${gameState.losses}패`;
+            upgradeLevelEl.textContent = gameState.upgradeLevel;
+            upgradeCostEl.textContent = gameState.upgradeCost.toLocaleString();
+
+            // 불 이모티콘 안 연승 숫자 업데이트
+            if (gameState.winStreak >= 1) {
+                streakFlameBadge.classList.remove('hidden');
+                streakCountText.textContent = gameState.winStreak;
+            } else {
+                streakFlameBadge.classList.add('hidden');
+                streakCountText.textContent = '0';
+            }
+
+            // 연승 보너스 배율 배지 표시
+            if (currentMultiplier > 1) {
+                streakMultiplierTag.classList.remove('hidden');
+                streakMultiplierTag.textContent = `🔥 ${currentMultiplier}배 보너스!`;
+            } else {
+                streakMultiplierTag.classList.add('hidden');
+            }
+        }
+
+        /**
+         * [화면 1 기능: VS 부분을 누르면 -> 게임 시작]
+         * VS 버튼을 클릭했을 때 대결 대기 상태로 전환합니다.
+         */
+        function handleVsClick() {
+            if (gameState.isAnimating) return;
+
+            triggerVibration(50);
+
+            if (!gameState.isGameStarted) {
+                gameState.isGameStarted = true;
+                vsButton.classList.remove('vs-btn-pulse');
+                vsSubtext.textContent = '대결중';
+                choiceButtons.classList.remove('opacity-50', 'pointer-events-none');
+                enemyStatusEl.textContent = '아래에서 가위, 바위, 보 중 하나를 선택하세요!';
+                startIdleHandBounce();
+                showCustomToast('🔥 게임 시작! 가위, 바위, 보를 선택하세요!');
+            } else {
+                // 이미 게임 중일 때 VS 버튼을 누르면 다시 손 흔들기 준비
+                resultToast.classList.add('hidden');
+                enemyStatusEl.textContent = '무엇을 낼까요? 선택해주세요!';
+                startIdleHandBounce();
+            }
+        }
+
+        /**
+         * 대결 대기 중 손 흔들림 애니메이션 시작
+         */
+        function startIdleHandBounce() {
+            enemyHandEl.textContent = '✊';
+            playerHandEl.textContent = '✊';
+            enemyHandEl.classList.add('animate-hand-top');
+            playerHandEl.classList.add('animate-hand-bottom');
+        }
+
+        /**
+         * 손 흔들림 애니메이션 정지
+         */
+        function stopIdleHandBounce() {
+            enemyHandEl.classList.remove('animate-hand-top');
+            playerHandEl.classList.remove('animate-hand-bottom');
+        }
+
+        /**
+         * [기능 1: 연습 시스템]
+         * 연습 모드를 켜고 끕니다. 연습 모드에서는 돈의 증감 없이 자유롭게 가위바위보를 연습할 수 있습니다.
+         */
+        function togglePracticeMode() {
+            gameState.isPracticeMode = !gameState.isPracticeMode;
+            triggerVibration(40);
+
+            if (gameState.isPracticeMode) {
+                practiceToggleBtn.textContent = '연습 ON';
+                practiceToggleBtn.classList.remove('bg-emerald-500', 'hover:bg-emerald-400');
+                practiceToggleBtn.classList.add('bg-yellow-300', 'ring-2', 'ring-white');
+                practiceBanner.classList.remove('hidden');
+                showCustomToast('🥋 연습 시스템 ON! 부담 없이 실력을 키워보세요.');
+            } else {
+                practiceToggleBtn.textContent = '연습 OFF';
+                practiceToggleBtn.classList.remove('bg-yellow-300', 'ring-2', 'ring-white');
+                practiceToggleBtn.classList.add('bg-emerald-500', 'hover:bg-emerald-400');
+                practiceBanner.classList.add('hidden');
+                showCustomToast('💰 실전 모드 복귀! 이기면 돈을 법니다.');
+            }
+        }
+
+        /**
+         * 가위바위보 승부 실행 함수
+         * @param {string} playerChoice - 'rock' | 'scissors' | 'paper'
+         */
+        function playRound(playerChoice) {
+            if (!gameState.isGameStarted || gameState.isAnimating) return;
+
+            gameState.isAnimating = true;
+            stopIdleHandBounce();
+            resultToast.classList.add('hidden');
+
+            // 적(AI)의 랜덤 선택
+            const randomIndex = Math.floor(Math.random() * HAND_KEYS.length);
+            const enemyChoice = HAND_KEYS[randomIndex];
+
+            // 손 모양 표시 업데이트
+            playerHandEl.textContent = HANDS[playerChoice].emoji;
+            enemyHandEl.textContent = HANDS[enemyChoice].emoji;
+
+            // 승패 판정
+            let outcome = 'draw'; // 'win' | 'lose' | 'draw'
+            if (playerChoice === enemyChoice) {
+                outcome = 'draw';
+            } else if (
+                (playerChoice === 'rock' && enemyChoice === 'scissors') ||
+                (playerChoice === 'scissors' && enemyChoice === 'paper') ||
+                (playerChoice === 'paper' && enemyChoice === 'rock')
+            ) {
+                outcome = 'win';
+            } else {
+                outcome = 'lose';
+            }
+
+            // 결과 처리 및 진동/보상 반영
+            handleRoundOutcome(outcome, playerChoice, enemyChoice);
+
+            // 잠시 후 다음 판 준비 가능 상태로 전환
+            setTimeout(() => {
+                gameState.isAnimating = false;
+            }, 450);
+        }
+
+        /**
+         * 승패 결과에 따른 점수판, 진동, 돈 지급 처리
+         */
+        function handleRoundOutcome(outcome, playerChoice, enemyChoice) {
+            resultToast.classList.remove('hidden');
+
+            if (outcome === 'win') {
+                // 승리!
+                triggerVibration([100, 50, 120]); // 경쾌한 진동
+
+                if (!gameState.isPracticeMode) {
+                    gameState.wins += 1;
+                    gameState.winStreak += 1;
+
+                    const multiplier = getStreakMultiplier(gameState.winStreak);
+                    const earnedMoney = gameState.rewardPerWin * multiplier;
+                    gameState.money += earnedMoney;
+
+                    const bonusText = multiplier > 1 ? ` (${gameState.winStreak}연승 ${multiplier}배!)` : '';
+                    spawnFloatingMoney(`+${earnedMoney.toLocaleString()}원!${bonusText}`);
+                    enemyStatusEl.textContent = `적(${HANDS[enemyChoice].name}) 승리! +${earnedMoney.toLocaleString()}원 획득!${bonusText}`;
+                } else {
+                    gameState.winStreak += 1;
+                    enemyStatusEl.textContent = `[연습] ${gameState.winStreak}연승 중! 적(${HANDS[enemyChoice].name})에게 승리했습니다!`;
+                }
+
+                resultBadge.textContent = gameState.winStreak >= 2 ? `🔥 ${gameState.winStreak}연승 승리!` : '🎉 승리!';
+                resultBadge.className = 'px-6 py-2 rounded-2xl font-black text-2xl sm:text-3xl shadow-2xl border-4 border-white bg-blue-600 text-yellow-300';
+
+            } else if (outcome === 'lose') {
+                // 패배! (연승 초기화)
+                triggerVibration(250); // 묵직한 진동
+                gameState.winStreak = 0;
+
+                if (!gameState.isPracticeMode) {
+                    gameState.losses += 1;
+                    enemyStatusEl.textContent = `적(${HANDS[enemyChoice].name})에게 패배... 연승이 초기화되었습니다.`;
+                } else {
+                    enemyStatusEl.textContent = `[연습] 적(${HANDS[enemyChoice].name})에게 패배! 연승이 초기화되었습니다.`;
+                }
+
+                resultBadge.textContent = '💥 패배!';
+                resultBadge.className = 'px-6 py-2 rounded-2xl font-black text-2xl sm:text-3xl shadow-2xl border-4 border-white bg-red-600 text-white';
+
+            } else {
+                // 무승부! (연승 유지)
+                triggerVibration(60); // 짧은 진동
+                enemyStatusEl.textContent = `둘 다 ${HANDS[playerChoice].name}! 비겼습니다!`;
+                resultBadge.textContent = '🤝 무승부!';
+                resultBadge.className = 'px-6 py-2 rounded-2xl font-black text-2xl sm:text-3xl shadow-2xl border-4 border-white bg-slate-800 text-white';
+            }
+
+            updateScoreboardUI();
+        }
+
+        /**
+         * 돈 획득 시 플레이어 손 위로 떠오르는 시각 효과
+         */
+        function spawnFloatingMoney(text) {
+            const floatEl = document.createElement('div');
+            floatEl.textContent = text;
+            floatEl.className = 'money-float absolute font-black text-xl sm:text-2xl text-yellow-300 drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)] whitespace-nowrap';
+            floatingMoneyContainer.appendChild(floatEl);
+
+            setTimeout(() => {
+                floatEl.remove();
+            }, 1000);
+        }
+
+        /**
+         * [기능 2: 버는 돈 업그레이드 시스템]
+         * "Upgrade Money" 버튼을 누르면 돈을 소모하여 승리 시 버는 돈이 2배가 됩니다.
+         */
+        function upgradeMoney() {
+            if (gameState.money < gameState.upgradeCost) {
+                triggerVibration(120);
+                const needed = gameState.upgradeCost - gameState.money;
+                showCustomToast(`❌ 돈이 부족해요! (${needed.toLocaleString()}원 더 필요)`);
+                return;
+            }
+
+            // 비용 차감 및 버는 돈 2배 증가
+            gameState.money -= gameState.upgradeCost;
+            gameState.rewardPerWin *= 2;
+            gameState.upgradeLevel += 1;
+            gameState.upgradeCost = Math.floor(gameState.upgradeCost * 2.2);
+
+            triggerVibration([60, 30, 60, 30, 100]);
+            updateScoreboardUI();
+            showCustomToast(`🚀 업그레이드 성공! 이제 이길 때마다 ${gameState.rewardPerWin.toLocaleString()}원씩 법니다!`);
+        }
+
+        // 초기 화면 렌더링
+        updateScoreboardUI();
+    </script>
+</body>
+</html>
