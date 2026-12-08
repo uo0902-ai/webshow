@@ -82,7 +82,7 @@ td.l{text-align:left;word-break:break-all}
     <p>지금 상태: <span id="stateNow"></span></p><br>
     <div class="row">
       <button data-state="ready">대기 (시작 전)</button>
-      <button data-state="open" class="primary">평가 시작</button>
+      <button data-state="open">평가 시작</button>
       <button data-state="closed">평가 마감</button>
     </div>
     <div class="msg" id="ctlMsg"></div>
@@ -402,6 +402,7 @@ async function watchDeploy(upload, remove, changed){
 /* ---------- ② 평가 제어 ---------- */
 function setStateView(s){
   $('stateNow').textContent = STATE_NAME[s] || s;
+  document.querySelectorAll('[data-state]').forEach(b => b.classList.toggle('primary', b.dataset.state === s));
 }
 document.querySelectorAll('[data-state]').forEach(b => b.onclick = async () => {
   if(b.dataset.state === 'closed' && !confirm('평가를 마감할까요?')) return;
@@ -450,7 +451,7 @@ function drawStudents(){
   const m = new Map();
   rows.forEach(r => { const k = [r.g, r.c, r.n].join('-'); if(!m.has(k)) m.set(k, {g:r.g, c:r.c, n:r.n, count:0, sum:0}); const x = m.get(k); x.count++; x.sum += r.stars; if(r.who) x.who = r.who; });
   const list = [...m.values()].sort((a, b) => a.g - b.g || a.c - b.c || a.n - b.n);
-  $('stuSum').textContent = `참여 ${list.length}명 · ` + [1,2,3,4,5,6].map(c => `${c}반 ${list.filter(x => x.c == c).length}`).join(' / ');
+  $('stuSum').textContent = `참여 ${list.length}명 · ` + [1,2,3,4,5,6].map(c => `${c}반 ${list.filter(x => x.g !== 9 && x.c == c).length}`).join(' / ') + ` / 선생님 ${list.filter(x => x.g === 9).length}`;
   $('stuBody').replaceChildren(...list.map(x => {
     const del = el('button', {textContent:'기록 삭제', onclick:async () => {
       if(!confirm(`${x.g}학년 ${x.c}반 ${x.n}번의 평가 ${x.count}건을 지울까요? 되돌릴 수 없습니다.`)) return;
