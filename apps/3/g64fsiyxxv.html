@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 겨울 패션 & 옷 추천 가이드</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans KR & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+        }
+        /* 부드러운 카드 등장 애니메이션 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-blue-200 selection:text-blue-900">
+
+    <!-- 메인 컨테이너 -->
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        
+        <!-- 헤더 섹션 -->
+        <header class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white rounded-3xl p-8 sm:p-12 mb-10 shadow-xl">
+            <div class="relative z-10 text-center max-w-2xl mx-auto">
+                <span class="inline-block py-1 px-3 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs sm:text-sm font-semibold tracking-wide mb-4">
+                    WINTER STYLING GUIDE 2026
+                </span>
+                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight mb-4">
+                    ❄️ 겨울 옷 추천 &amp; 코디 가이드
+                </h1>
+                <p class="text-slate-300 text-base sm:text-lg leading-relaxed">
+                    보온성과 스타일을 동시에 잡는 카테고리별 겨울 필수 아이템과 기온별 레이어드 팁을 확인해 보세요.
+                </p>
+            </div>
+            <!-- 배경 장식 요소 -->
+            <div class="absolute -top-24 -right-24 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        </header>
+
+        <!-- 카테고리 필터 버튼 영역 -->
+        <nav aria-label="카테고리 필터" class="flex flex-wrap justify-center gap-2 sm:gap-3 mb-10">
+            <button type="button" data-filter="all" class="filter-btn active px-5 py-2.5 rounded-full text-sm sm:text-base font-semibold transition-all duration-200 shadow-sm bg-slate-900 text-white ring-2 ring-slate-900">
+                전체 보기
+            </button>
+            <button type="button" data-filter="outer" class="filter-btn px-5 py-2.5 rounded-full text-sm sm:text-base font-semibold transition-all duration-200 shadow-sm bg-white text-slate-700 hover:bg-slate-100 border border-slate-200">
+                🧥 아우터 (Outer)
+            </button>
+            <button type="button" data-filter="top" class="filter-btn px-5 py-2.5 rounded-full text-sm sm:text-base font-semibold transition-all duration-200 shadow-sm bg-white text-slate-700 hover:bg-slate-100 border border-slate-200">
+                🧶 상의 (Top)
+            </button>
+            <button type="button" data-filter="bottom" class="filter-btn px-5 py-2.5 rounded-full text-sm sm:text-base font-semibold transition-all duration-200 shadow-sm bg-white text-slate-700 hover:bg-slate-100 border border-slate-200">
+                👖 하의 (Bottom)
+            </button>
+            <button type="button" data-filter="acc" class="filter-btn px-5 py-2.5 rounded-full text-sm sm:text-base font-semibold transition-all duration-200 shadow-sm bg-white text-slate-700 hover:bg-slate-100 border border-slate-200">
+                🧣 방한 잡화 (Acc)
+            </button>
+        </nav>
+
+        <!-- 아이템 카드 그리드 -->
+        <main id="item-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-14">
+            
+            <!-- 아우터 1 -->
+            <article class="item-card bg-white rounded-2xl p-6 shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex flex-col justify-between animate-fade-in" data-category="outer">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-blue-50 text-blue-700">아우터</span>
+                        <span class="text-xs text-slate-400 font-medium">보온성 ★★★★★</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 mb-2">구스 다운 숏패딩</h2>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                        활동성이 좋고 보온성이 뛰어난 겨울철 데일리 최강자입니다. 솜털과 깃털 비율이 80:20 이상인 제품을 선택하면 가볍고 따뜻합니다.
+                    </p>
+                </div>
+                <div class="bg-slate-50 border-l-4 border-blue-500 p-3.5 rounded-r-xl text-xs sm:text-sm text-slate-700">
+                    <strong class="text-slate-900">💡 코디 팁:</strong> 와이드 데님이나 조거 팬츠와 매치하면 트렌디한 캐주얼 룩이 완성됩니다.
+                </div>
+            </article>
+
+            <!-- 아우터 2 -->
+            <article class="item-card bg-white rounded-2xl p-6 shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex flex-col justify-between animate-fade-in" data-category="outer">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-blue-50 text-blue-700">아우터</span>
+                        <span class="text-xs text-slate-400 font-medium">포멀/출근룩</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 mb-2">울/캐시미어 롱코트</h2>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                        격식 있는 자리나 출근 룩에 필수적인 아이템입니다. 울 함량 80% 이상을 선택해야 한겨울 칼바람에도 체온을 지킬 수 있습니다.
+                    </p>
+                </div>
+                <div class="bg-slate-50 border-l-4 border-blue-500 p-3.5 rounded-r-xl text-xs sm:text-sm text-slate-700">
+                    <strong class="text-slate-900">💡 코디 팁:</strong> 경량 패딩 조끼를 이너로 레이어드하면 코트만으로도 영하권 날씨를 버틸 수 있습니다.
+                </div>
+            </article>
+
+            <!-- 아우터 3 -->
+            <article class="item-card bg-white rounded-2xl p-6 shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex flex-col justify-between animate-fade-in" data-category="outer">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-blue-50 text-blue-700">아우터</span>
+                        <span class="text-xs text-slate-400 font-medium">방풍/캐주얼</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 mb-2">무스탕 / 플리스 자켓</h2>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                        안감이 털로 되어 있어 바람을 효과적으로 차단해 주며, 포근하고 감각적인 겨울 시즌 무드를 연출하기 좋습니다.
+                    </p>
+                </div>
+                <div class="bg-slate-50 border-l-4 border-blue-500 p-3.5 rounded-r-xl text-xs sm:text-sm text-slate-700">
+                    <strong class="text-slate-900">💡 코디 팁:</strong> 목까지 올라오는 하이넥 디자인을 선택하면 머플러 없이도 목이 따뜻합니다.
+                </div>
+            </article>
+
+            <!-- 상의 1 -->
+            <article class="item-card bg-white rounded-2xl p-6 shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex flex-col justify-between animate-fade-in" data-category="top">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-rose-50 text-rose-700">상의</span>
+                        <span class="text-xs text-slate-400 font-medium">활용도 ★★★★★</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 mb-2">하프집업 니트 / 스웨터</h2>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                        지퍼를 끝까지 올리면 터틀넥처럼, 내리면 카라 니트처럼 연출할 수 있어 실내외 온도 차에 대응하기 좋은 겨울 상의입니다.
+                    </p>
+                </div>
+                <div class="bg-slate-50 border-l-4 border-rose-500 p-3.5 rounded-r-xl text-xs sm:text-sm text-slate-700">
+                    <strong class="text-slate-900">💡 코디 팁:</strong> 안에 흰색 기본 티셔츠를 레이어드해 목선이 살짝 보이게 입으면 훨씬 세련돼 보입니다.
+                </div>
+            </article>
+
+            <!-- 상의 2 -->
+            <article class="item-card bg-white rounded-2xl p-6 shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex flex-col justify-between animate-fade-in" data-category="top">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-rose-50 text-rose-700">상의</span>
+                        <span class="text-xs text-slate-400 font-medium">데일리 필수</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 mb-2">헤비웨이트 기모 후드티</h2>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                        밀도 높은 두툼한 원단과 부드러운 안감 기모 처리로 단독으로 입거나 패딩·코트 안에 받쳐 입기 좋은 기본 아이템입니다.
+                    </p>
+                </div>
+                <div class="bg-slate-50 border-l-4 border-rose-500 p-3.5 rounded-r-xl text-xs sm:text-sm text-slate-700">
+                    <strong class="text-slate-900">💡 코디 팁:</strong> 단정한 울 코트 안에 후드티를 매치하면 포멀함과 캐주얼함이 섞인 믹스매치 룩이 됩니다.
+                </div>
+            </article>
+
+            <!-- 하의 1 -->
+            <article class="item-card bg-white rounded-2xl p-6 shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex flex-col justify-between animate-fade-in" data-category="bottom">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-700">하의</span>
+                        <span class="text-xs text-slate-400 font-medium">시즌 소재</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 mb-2">코듀로이(골덴) 팬츠</h2>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                        원단 표면의 골이 공기층을 형성해 보온성이 뛰어나며, 특유의 포근한 질감 덕분에 겨울철 면바지 대용으로 제격입니다.
+                    </p>
+                </div>
+                <div class="bg-slate-50 border-l-4 border-emerald-500 p-3.5 rounded-r-xl text-xs sm:text-sm text-slate-700">
+                    <strong class="text-slate-900">💡 코디 팁:</strong> 아이보리, 브라운, 카키 등 따뜻한 톤의 색상을 고르면 겨울 분위기가 한층 살아납니다.
+                </div>
+            </article>
+
+            <!-- 하의 2 -->
+            <article class="item-card bg-white rounded-2xl p-6 shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex flex-col justify-between animate-fade-in" data-category="bottom">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-700">하의</span>
+                        <span class="text-xs text-slate-400 font-medium">실용성 ★★★★★</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 mb-2">기모 와이드 슬랙스 / 데님</h2>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                        겉보기엔 일반 바지와 핏이 동일하지만 안감에 얇은 기모가 본딩되어 있어 내복 없이도 다리가 시리지 않습니다.
+                    </p>
+                </div>
+                <div class="bg-slate-50 border-l-4 border-emerald-500 p-3.5 rounded-r-xl text-xs sm:text-sm text-slate-700">
+                    <strong class="text-slate-900">💡 코디 팁:</strong> 발등을 덮는 여유로운 기장감에 첼시 부츠나 투박한 스니커즈를 매치해 보세요.
+                </div>
+            </article>
+
+            <!-- 방한 잡화 1 -->
+            <article class="item-card bg-white rounded-2xl p-6 shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex flex-col justify-between animate-fade-in" data-category="acc">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-amber-50 text-amber-700">방한 잡화</span>
+                        <span class="text-xs text-slate-400 font-medium">체감온도 +3°C</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 mb-2">캐시미어 머플러 &amp; 바라클라바</h2>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                        열 손실이 큰 목과 귀를 감싸주어 체감 온도를 크게 높여주며, 밋밋한 겨울 아우터 코디에 확실한 포인트가 됩니다.
+                    </p>
+                </div>
+                <div class="bg-slate-50 border-l-4 border-amber-500 p-3.5 rounded-r-xl text-xs sm:text-sm text-slate-700">
+                    <strong class="text-slate-900">💡 코디 팁:</strong> 블랙·네이비 등 어두운 아우터에는 체크 패턴이나 파스텔 톤 머플러를 매치해 보세요.
+                </div>
+            </article>
+
+            <!-- 방한 잡화 2 -->
+            <article class="item-card bg-white rounded-2xl p-6 shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex flex-col justify-between animate-fade-in" data-category="acc">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-amber-50 text-amber-700">방한 잡화</span>
+                        <span class="text-xs text-slate-400 font-medium">눈길/빙판 대비</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 mb-2">패딩 부츠 / 시어링 슈즈</h2>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                        발끝에서 올라오는 지면의 한기를 막아주고, 눈길이나 빙판길에서도 미끄럼 방지 아웃솔이 안전한 보행을 돕습니다.
+                    </p>
+                </div>
+                <div class="bg-slate-50 border-l-4 border-amber-500 p-3.5 rounded-r-xl text-xs sm:text-sm text-slate-700">
+                    <strong class="text-slate-900">💡 코디 팁:</strong> 스웨이드 소재 슈즈는 착용 전 방수 스프레이를 뿌려두면 눈 얼룩을 방지할 수 있습니다.
+                </div>
+            </article>
+
+        </main>
+
+        <!-- 기온별 옷차림 가이드 섹션 -->
+        <section class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100 mb-10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+                <h2 class="text-xl sm:text-2xl font-bold text-slate-900">🌡️ 겨울 기온별 옷차림 가이드</h2>
+                <span class="text-xs sm:text-sm text-slate-500">외출 전 날씨에 맞춰 레이어드해 보세요</span>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b-2 border-slate-100 text-slate-700 text-sm">
+                            <th class="py-3.5 px-4 font-bold w-1/3 sm:w-1/4">기온 구간</th>
+                            <th class="py-3.5 px-4 font-bold">추천 옷차림 및 레이어드 조합</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-sm sm:text-base">
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-4 px-4 font-bold text-blue-600 whitespace-nowrap">5°C ~ 8°C (초겨울)</td>
+                            <td class="py-4 px-4 text-slate-700">울 코트, 무스탕, 경량 패딩 + 니트, 맨투맨, 발열 내의(히트텍)</td>
+                        </tr>
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-4 px-4 font-bold text-indigo-600 whitespace-nowrap">0°C ~ 4°C (본격 추위)</td>
+                            <td class="py-4 px-4 text-slate-700">두꺼운 울 코트 + 경량 패딩 조끼 레이어드, 숏패딩, 기모 바지</td>
+                        </tr>
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-4 px-4 font-bold text-rose-600 whitespace-nowrap">-1°C 이하 (한파/영하권)</td>
+                            <td class="py-4 px-4 text-slate-700">구스 다운 롱패딩 또는 헤비 숏패딩 + 기모 후드, 내복, 머플러, 장갑 필수</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 푸터 -->
+        <footer class="text-center text-slate-400 text-xs sm:text-sm py-4">
+            <p>Winter Fashion &amp; Styling Guide &copy; 2026</p>
+        </footer>
+
+    </div>
+
+    <!-- 필터링 인터랙션 스크립트 -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const filterButtons = document.querySelectorAll('.filter-btn');
+            const itemCards = document.querySelectorAll('.item-card');
+
+            filterButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const selectedCategory = button.getAttribute('data-filter');
+
+                    // 버튼 활성화 스타일 업데이트
+                    filterButtons.forEach(btn => {
+                        btn.classList.remove('bg-slate-900', 'text-white', 'ring-2', 'ring-slate-900');
+                        btn.classList.add('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+                    });
+                    button.classList.remove('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+                    button.classList.add('bg-slate-900', 'text-white', 'ring-2', 'ring-slate-900');
+
+                    // 카드 필터링 및 애니메이션 재실행
+                    itemCards.forEach(card => {
+                        const cardCategory = card.getAttribute('data-category');
+                        if (selectedCategory === 'all' || cardCategory === selectedCategory) {
+                            card.style.display = 'flex';
+                            card.classList.remove('animate-fade-in');
+                            void card.offsetWidth; // 리플로우 트리거
+                            card.classList.add('animate-fade-in');
+                        } else {
+                            card.style.display = 'none';
+                        }
+                    });
+                });
+            });
+        });
+    </script>
+</body>
+</html>
