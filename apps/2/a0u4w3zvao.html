@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>트리 꾸미기 - 나만의 크리스마스 트리</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome (아이콘 및 공유 버튼) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tone.js (신나는 크리스마스 효과음 생성용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at 50% 15%, #1e4d32 0%, #0f2e1c 55%, #06140c 100%);
+            color: #ffffff;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 눈 내리는 배경 애니메이션 */
+        .snowflake {
+            position: fixed;
+            top: -15px;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+            z-index: 0;
+            pointer-events: none;
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            0% { transform: translateY(0) rotate(0deg); }
+            100% { transform: translateY(105vh) rotate(360deg); }
+        }
+        /* 장식 배치 시 반짝이 파티클 */
+        @keyframes sparkleBurst {
+            0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(1.2); opacity: 0; }
+        }
+        .sparkle-particle {
+            position: absolute;
+            pointer-events: none;
+            z-index: 30;
+            font-size: 14px;
+            animation: sparkleBurst 0.6s ease-out forwards;
+        }
+        /* 트리에 붙는 장식 애니메이션 */
+        @keyframes popIn {
+            0% { transform: translate(-50%, -50%) scale(0) rotate(-18deg); }
+            70% { transform: translate(-50%, -50%) scale(1.18) rotate(6deg); }
+            100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+        }
+        @keyframes gentleSway {
+            0%, 100% { transform: translate(-50%, -50%) rotate(-2.5deg); }
+            50% { transform: translate(-50%, -50%) rotate(2.5deg); }
+        }
+        .placed-ornament {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards, gentleSway 3.8s ease-in-out 0.4s infinite;
+            cursor: grab;
+            transition: filter 0.15s;
+            filter: drop-shadow(0 8px 10px rgba(0,0,0,0.75)) drop-shadow(0 0 4px rgba(255,255,255,0.2));
+            z-index: 20;
+            touch-action: none;
+        }
+        .placed-ornament:active {
+            cursor: grabbing;
+            animation: none;
+            transform: translate(-50%, -50%) scale(1.15);
+            filter: drop-shadow(0 12px 16px rgba(250, 204, 21, 0.75));
+            z-index: 25;
+        }
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            height: 7px;
+            width: 7px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(90deg, #ef4444, #eab308);
+            border-radius: 10px;
+        }
+        /* 트리 반짝임 & 은은한 후광 효과 */
+        .tree-glow {
+            filter: drop-shadow(0 12px 28px rgba(254, 240, 138, 0.28)) drop-shadow(0 18px 24px rgba(0, 0, 0, 0.85));
+        }
+        /* 전구 반짝임 애니메이션 */
+        @keyframes twinkle {
+            0%, 100% { opacity: 1; transform: scale(1.15); }
+            50% { opacity: 0.25; transform: scale(0.7); }
+        }
+        .fairy-light {
+            animation: twinkle 1.8s infinite ease-in-out;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+        .fairy-light:nth-child(2n) { animation-delay: 0.4s; }
+        .fairy-light:nth-child(3n) { animation-delay: 0.9s; }
+        .fairy-light:nth-child(5n) { animation-delay: 1.4s; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6 relative">
+
+    <!-- 눈 내리는 배경 컨테이너 -->
+    <div id="snow-container"></div>
+
+    <!-- 알림 메시지 박스 (alert 대체) -->
+    <div id="toast-box" class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50 transition-all duration-300 opacity-0 pointer-events-none">
+        <div class="bg-red-600 text-white px-6 py-3 rounded-full shadow-2xl border-2 border-yellow-300 font-jua text-lg flex items-center gap-2">
+            <i class="fa-solid fa-bell text-yellow-300 animate-bounce"></i>
+            <span id="toast-message">메시지</span>
+        </div>
+    </div>
+
+    <!-- 메인 앱 컨테이너 (스마트폰 비율 및 데스크톱 대응) -->
+    <div class="w-full max-w-md bg-white/10 backdrop-blur-md border-2 border-white/20 rounded-3xl shadow-2xl overflow-hidden z-10 flex flex-col min-h-[82vh] max-h-[92vh]">
+        
+        <!-- 상단 공통 헤더 (설계도 1페이지 앱 로고 & 앱 이름 반영) -->
+        <header class="bg-gradient-to-r from-red-700 via-red-600 to-green-800 px-5 py-3.5 flex items-center justify-between border-b-2 border-yellow-400/50 shadow-md">
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="goHome()">
+                <!-- 설계도 오른쪽 상단 트리 로고 SVG -->
+                <div class="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center border border-yellow-300/60 shadow-inner">
+                    <svg class="w-7 h-7" viewBox="0 0 64 64" fill="none">
+                        <polygon points="32,6 14,30 24,30 10,48 54,48 40,30 50,30" fill="#22c55e" stroke="#fef08a" stroke-width="2.5" stroke-linejoin="round"/>
+                        <rect x="27" y="48" width="10" height="10" rx="2" fill="#92400e"/>
+                        <circle cx="32" cy="6" r="4" fill="#facc15"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-jua text-2xl tracking-wide text-white drop-shadow">트리 꾸미기</h1>
+                    <p class="text-[11px] text-yellow-200 -mt-1">나만의 크리스마스 트리 & 유형 추천</p>
+                </div>
+            </div>
+            <!-- 사운드 토글 버튼 -->
+            <button id="sound-btn" onclick="toggleSound()" class="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-yellow-300 transition" title="소리 켜기/끄기">
+                <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+            </button>
+        </header>
+
+        <!-- ========================================== -->
+        <!-- 화면 1: 메인 화면 (설계도 2페이지 '처음 화면' 반영) -->
+        <!-- ========================================== -->
+        <section id="screen-home" class="flex-1 flex flex-col justify-between p-5 overflow-y-auto">
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-jua text-xl text-yellow-300 flex items-center gap-2">
+                        <i class="fa-solid fa-gift text-red-400"></i> 내가 만든 트리 보관함
+                    </h2>
+                    <span id="tree-count-badge" class="text-xs bg-green-800/80 border border-green-400/40 px-2.5 py-1 rounded-full text-green-200">0개 보관중</span>
+                </div>
+
+                <!-- 만든 트리 카드 그리드 (설계도 상단 좌우 박스 + 공유 아이콘 '<' 반영) -->
+                <div id="saved-trees-grid" class="grid grid-cols-2 gap-3 max-h-[48vh] overflow-y-auto pr-1">
+                    <!-- JS로 동적 생성됨 -->
+                </div>
+            </div>
+
+            <!-- 하단 트리 만들기 시작하기 버튼 (설계도 부품 3: '시작하기 버튼') -->
+            <div class="pt-4 mt-2">
+                <button onclick="startDecorating()" class="w-full py-4 bg-gradient-to-r from-red-600 via-red-500 to-red-600 hover:from-red-500 hover:to-red-400 active:scale-95 text-white rounded-3xl shadow-xl border-4 border-yellow-300 transition transform flex flex-col items-center justify-center group">
+                    <span class="text-xs text-yellow-200 font-bold tracking-widest mb-0.5">트리 만들기</span>
+                    <span class="font-jua text-3xl tracking-wider flex items-center gap-2">
+                        시작하기 <i class="fa-solid fa-wand-magic-sparkles text-yellow-300 group-hover:rotate-12 transition"></i>
+                    </span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 화면 2: 트리 꾸미기 화면 (설계도 2페이지 '트리 꾸미기 화면' 반영) -->
+        <!-- ========================================== -->
+        <section id="screen-decorate" class="hidden flex-1 flex flex-col justify-between p-4 overflow-hidden">
+            <!-- 상단 안내 & 장식 크기 조절 & 초기화 버튼 -->
+            <div class="flex items-center justify-between gap-1.5 mb-1.5">
+                <span class="text-xs bg-black/40 px-2.5 py-1.5 rounded-full text-yellow-200 border border-white/10 whitespace-nowrap">
+                    장식 <strong id="placed-count" class="text-white text-sm">0</strong>개
+                </span>
+                <!-- 장식 크기 조절 버튼 -->
+                <div class="flex items-center bg-black/40 rounded-full p-0.5 border border-white/15">
+                    <button onclick="setOrnamentSize('sm')" id="size-sm" class="size-btn text-[11px] px-2 py-1 rounded-full text-gray-300 hover:text-white transition">작게</button>
+                    <button onclick="setOrnamentSize('md')" id="size-md" class="size-btn text-[11px] px-2.5 py-1 rounded-full bg-red-600 text-white font-bold shadow transition">보통</button>
+                    <button onclick="setOrnamentSize('lg')" id="size-lg" class="size-btn text-[11px] px-2 py-1 rounded-full text-gray-300 hover:text-white transition">크게</button>
+                </div>
+                <button onclick="clearTree()" class="text-xs bg-red-900/80 hover:bg-red-800 px-2.5 py-1.5 rounded-full text-red-200 border border-red-400/30 transition whitespace-nowrap">
+                    <i class="fa-solid fa-rotate-left"></i> 비우기
+                </button>
+            </div>
+
+            <!-- 중앙 크리스마스 트리 캔버스 영역 -->
+            <div id="tree-canvas-area" class="relative flex-1 flex items-center justify-center my-1 overflow-hidden">
+                <!-- 안내 문구 -->
+                <div id="tree-guide-text" class="absolute top-2 z-20 bg-black/55 backdrop-blur-sm px-3.5 py-1 rounded-full text-xs text-yellow-200 pointer-events-none border border-yellow-300/30 animate-pulse">
+                    ✨ 트리를 터치해 장식을 달고 드래그로 옮겨보세요!
+                </div>
+
+                <!-- 사진 스타일의 실사풍 풍성한 전나무 + 철제 스탠드 + 촘촘한 웜화이트 은하수 전구 SVG -->
+                <svg id="christmas-tree-svg" viewBox="0 0 320 390" class="w-full h-full max-h-[375px] tree-glow cursor-crosshair">
+                    <defs>
+                        <radialGradient id="warmRoomGlow" cx="50%" cy="48%" r="52%">
+                            <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.32"/>
+                            <stop offset="55%" stop-color="#65a30d" stop-opacity="0.12"/>
+                            <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+                        </radialGradient>
+                        <linearGradient id="foliageDark" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#1a3309"/>
+                            <stop offset="100%" stop-color="#091403"/>
+                        </linearGradient>
+                        <linearGradient id="foliageMid" x1="15%" y1="0%" x2="85%" y2="100%">
+                            <stop offset="0%" stop-color="#365314"/>
+                            <stop offset="55%" stop-color="#1f360a"/>
+                            <stop offset="100%" stop-color="#112104"/>
+                        </linearGradient>
+                        <linearGradient id="foliageLight" x1="20%" y1="0%" x2="80%" y2="100%">
+                            <stop offset="0%" stop-color="#4d7c0f"/>
+                            <stop offset="50%" stop-color="#365314"/>
+                            <stop offset="100%" stop-color="#1a2e05"/>
+                        </linearGradient>
+                        <filter id="microLightGlow" x="-80%" y="-80%" width="260%" height="260%">
+                            <feGaussianBlur stdDeviation="2.4" result="blur"/>
+                            <feMerge>
+                                <feMergeNode in="blur"/>
+                                <feMergeNode in="SourceGraphic"/>
+                            </feMerge>
+                        </filter>
+                    </defs>
+
+                    <!-- 따뜻한 실내 조명 후광 & 바닥 그림자 -->
+                    <circle cx="160" cy="185" r="160" fill="url(#warmRoomGlow)" />
+                    <ellipse cx="160" cy="368" rx="88" ry="12" fill="rgba(0,0,0,0.55)" />
+
+                    <!-- 사진 속 검은색 철제 X자 트리 스탠드 받침대 -->
+                    <g stroke="#18181b" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                        <!-- 중앙 기둥 -->
+                        <line x1="160" y1="312" x2="160" y2="362" stroke-width="6"/>
+                        <!-- 왼쪽/오른쪽 다리 -->
+                        <path d="M 160 344 L 114 358 L 114 366" stroke-width="3.8"/>
+                        <path d="M 160 344 L 206 358 L 206 366" stroke-width="3.8"/>
+                        <!-- 앞쪽/뒤쪽 다리 -->
+                        <path d="M 160 346 L 134 365 L 134 371" stroke-width="4.2"/>
+                        <path d="M 160 346 L 186 365 L 186 371" stroke-width="4.2"/>
+                        <!-- 지지대 가로 바 -->
+                        <line x1="138" y1="351" x2="182" y2="351" stroke-width="2.5"/>
+                    </g>
+
+                    <!-- 풍성하고 자연스럽게 뻗은 실사 전나무 가지 & 솔잎 (JS로 수백 개의 정교한 솔잎 가지 렌더링) -->
+                    <g id="realistic-pine-branches"></g>
+
+                    <!-- 사진처럼 트리 전체에 은하수처럼 촘촘하게 박힌 수많은 웜화이트 꼬마전구 -->
+                    <g id="realistic-fairy-lights" filter="url(#microLightGlow)"></g>
+                </svg>
+
+                <!-- 배치된 장식들이 올라가는 투명 레이어 -->
+                <div id="ornaments-layer" class="absolute inset-0 cursor-crosshair" onclick="placeOrnament(event)"></div>
+            </div>
+
+            <!-- 하단 장식 팔레트 (총 50개 확장) -->
+            <div class="bg-black/35 backdrop-blur-sm rounded-2xl p-2.5 border border-white/15 mt-1">
+                <div class="flex items-center justify-between px-1 mb-1.5">
+                    <span class="text-xs font-bold text-yellow-300 flex items-center gap-1">
+                        <i class="fa-solid fa-sleigh"></i> 장식 선택 (총 50개)
+                    </span>
+                    <span class="text-[11px] text-gray-300">좌우로 밀어서 더보기 👉</span>
+                </div>
+                <!-- 50개 장식 가로 스크롤 리스트 -->
+                <div id="ornament-palette" class="flex gap-2 overflow-x-auto pb-1.5 px-1">
+                    <!-- JS로 50개 장식 버튼 생성 -->
+                </div>
+            </div>
+
+            <!-- 완성하기 버튼 -->
+            <button onclick="finishTree()" class="w-full mt-2.5 py-3 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 active:scale-95 text-white font-jua text-xl rounded-2xl shadow-lg border-2 border-yellow-300 flex items-center justify-center gap-2 transition">
+                <span>트리 완성하고 유형 추천받기!</span>
+                <i class="fa-solid fa-circle-check text-yellow-300"></i>
+            </button>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 화면 3: 결과 카드 화면 (설계도 부품 2 '결과 카드' & 조건 1, 2 구현) -->
+        <!-- ========================================== -->
+        <section id="screen-result" class="hidden flex-1 flex flex-col justify-between p-5 overflow-y-auto">
+            <div class="text-center">
+                <span class="inline-block bg-yellow-400 text-red-900 font-bold text-xs px-3 py-1 rounded-full mb-2 shadow">
+                    ✨ 나의 트리 성향 분석 완료! ✨
+                </span>
+                
+                <!-- 결과 카드 박스 (부품 2: 결과 카드) -->
+                <div id="result-card-capture" class="bg-gradient-to-b from-red-800 via-red-900 to-green-950 border-4 border-yellow-400 rounded-3xl p-4 shadow-2xl relative overflow-hidden">
+                    <!-- 카드 상단 유형 타이틀 (조건 1: 10가지 유형 중 추천) -->
+                    <div class="bg-black/30 rounded-2xl p-3 mb-3 border border-yellow-300/30">
+                        <p class="text-xs text-yellow-200 mb-0.5" id="result-type-badge">10가지 유형 중 나의 트리는?</p>
+                        <h2 class="font-jua text-2xl text-white drop-shadow" id="result-type-title">반짝반짝 산타의 선물 트리</h2>
+                        <p class="text-xs text-green-200 mt-1 leading-relaxed" id="result-type-desc">
+                            장식의 조화가 완벽해요! 따뜻한 크리스마스 기운이 가득 담긴 트리입니다.
+                        </p>
+                    </div>
+
+                    <!-- 완성된 트리 미니 프리뷰 -->
+                    <div class="relative w-48 h-56 mx-auto my-2 bg-slate-900/50 rounded-2xl border border-white/20 flex items-center justify-center overflow-hidden" id="result-tree-preview">
+                        <!-- 완성된 트리와 장식이 복제되어 표시됨 -->
+                    </div>
+
+                    <!-- 사용된 장식 요약 -->
+                    <div class="mt-2 flex items-center justify-center gap-2 text-xs text-yellow-200/90">
+                        <span id="result-stats">총 0개의 장식 사용</span>
+                        <span>•</span>
+                        <span id="result-date">2026.12.25</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 액션 버튼 (부품 1: 공유 버튼 & 홈으로) -->
+            <div class="grid grid-cols-2 gap-3 mt-4">
+                <button onclick="shareCurrentTree()" class="py-3.5 bg-yellow-400 hover:bg-yellow-300 active:scale-95 text-red-950 font-jua text-lg rounded-2xl shadow-lg flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-share-nodes"></i> 공유하기
+                </button>
+                <button onclick="goHome()" class="py-3.5 bg-green-700 hover:bg-green-600 active:scale-95 text-white font-jua text-lg rounded-2xl shadow-lg border border-green-400 flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-house"></i> 보관함 가기
+                </button>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- 저장된 트리 상세보기 및 공유 모달 -->
+    <div id="tree-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-green-900 to-red-950 border-2 border-yellow-400 rounded-3xl max-w-sm w-full p-5 shadow-2xl text-center relative">
+            <button onclick="closeModal()" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 id="modal-title" class="font-jua text-xl text-yellow-300 mb-1">트리 이름</h3>
+            <p id="modal-desc" class="text-xs text-gray-200 mb-3">설명</p>
+            <div id="modal-preview" class="relative w-48 h-56 mx-auto bg-slate-900/60 rounded-2xl border border-white/20 mb-4 overflow-hidden"></div>
+            <div class="flex gap-2">
+                <button id="modal-share-btn" class="flex-1 py-3 bg-yellow-400 hover:bg-yellow-300 text-red-950 font-jua text-lg rounded-xl flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-share-nodes"></i> 친구에게 공유
+                </button>
+                <button id="modal-delete-btn" class="px-4 py-3 bg-red-600/80 hover:bg-red-600 text-white rounded-xl" title="삭제">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 실사급 3D 입체 광택 커스텀 SVG 장식 생성기 (50종)
+        // ==========================================
+        let svgUidCounter = 1;
+        function nextUid(prefix) {
+            return `${prefix}_${svgUidCounter++}`;
+        }
+
+        function makeBaubleSVG(c1, c2, stripe = false) {
+            const gid = nextUid('bauble');
+            return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                <defs>
+                    <radialGradient id="${gid}" cx="32%" cy="28%" r="72%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+                        <stop offset="22%" stop-color="${c1}"/>
+                        <stop offset="82%" stop-color="${c2}"/>
+                        <stop offset="100%" stop-color="#090d16"/>
+                    </radialGradient>
+                </defs>
+                <path d="M29 5 Q32 1 35 5" fill="none" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/>
+                <rect x="27" y="6" width="10" height="7" rx="2" fill="#eab308" stroke="#854d0e" stroke-width="1.2"/>
+                <circle cx="32" cy="36" r="23" fill="url(#${gid})" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+                ${stripe ? `<path d="M12 29 Q32 39 52 29 M11 39 Q32 49 53 39" fill="none" stroke="#fef08a" stroke-width="3" opacity="0.88" stroke-linecap="round"/>` : ''}
+                <ellipse cx="23" cy="24" rx="6" ry="3.8" transform="rotate(-32 23 24)" fill="rgba(255,255,255,0.72)"/>
+                <circle cx="19" cy="31" r="1.8" fill="rgba(255,255,255,0.55)"/>
+            </svg>`;
+        }
+
+        function makeStarSVG(c1, c2, isCrown = false) {
+            const gid = nextUid('star');
+            if (isCrown) {
+                return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#fef08a"/>
+                            <stop offset="50%" stop-color="#eab308"/>
+                            <stop offset="100%" stop-color="#a16207"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M10 46 L14 20 L26 32 L32 14 L38 32 L50 20 L54 46 Z" fill="url(#${gid})" stroke="#713f12" stroke-width="2" stroke-linejoin="round"/>
+                    <rect x="10" y="46" width="44" height="7" rx="2.5" fill="#ca8a04" stroke="#713f12" stroke-width="1.5"/>
+                    <circle cx="32" cy="35" r="3.5" fill="#ef4444"/><circle cx="20" cy="38" r="2.5" fill="#3b82f6"/><circle cx="44" cy="38" r="2.5" fill="#22c55e"/>
+                    <circle cx="14" cy="18" r="2.5" fill="#fef08a"/><circle cx="32" cy="12" r="3" fill="#fef08a"/><circle cx="50" cy="18" r="2.5" fill="#fef08a"/>
+                </svg>`;
+            }
+            return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                <defs>
+                    <linearGradient id="${gid}" x1="15%" y1="10%" x2="85%" y2="90%">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="28%" stop-color="${c1}"/>
+                        <stop offset="100%" stop-color="${c2}"/>
+                    </linearGradient>
+                </defs>
+                <polygon points="32,5 40,22 59,24 45,37 49,56 32,46 15,56 19,37 5,24 24,22" fill="url(#${gid})" stroke="#854d0e" stroke-width="1.8" stroke-linejoin="round"/>
+                <polygon points="32,12 37,24 50,26 40,34 43,47 32,40" fill="rgba(255,255,255,0.28)"/>
+            </svg>`;
+        }
+
+        function makeGiftSVG(boxColor, ribbonColor, isSock = false) {
+            if (isSock) {
+                return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M22 12 H42 V36 C42 46 34 54 22 54 C14 54 10 48 13 42 C16 37 22 36 22 30 Z" fill="${boxColor}" stroke="#7f1d1d" stroke-width="2"/>
+                    <rect x="19" y="9" width="26" height="10" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <circle cx="32" cy="34" r="3.5" fill="${ribbonColor}"/>
+                </svg>`;
+            }
+            return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                <rect x="12" y="24" width="40" height="32" rx="4" fill="${boxColor}" stroke="#1e293b" stroke-width="1.5"/>
+                <rect x="10" y="18" width="44" height="9" rx="3" fill="${boxColor}" stroke="#1e293b" stroke-width="1.5"/>
+                <rect x="28" y="18" width="8" height="38" fill="${ribbonColor}"/>
+                <rect x="12" y="36" width="40" height="7" fill="${ribbonColor}"/>
+                <path d="M32 18 C22 8 14 14 24 18 M32 18 C42 8 50 14 40 18" fill="none" stroke="${ribbonColor}" stroke-width="4" stroke-linecap="round"/>
+            </svg>`;
+        }
+
+        function makeCharacterSVG(type) {
+            if (type === 'santa') {
+                return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="32" cy="34" r="18" fill="#fed7aa" stroke="#9a3412" stroke-width="1.5"/>
+                    <path d="M14 34 C14 52 50 52 50 34 C46 42 18 42 14 34 Z" fill="#ffffff"/>
+                    <path d="M14 26 L32 7 L50 26 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5" stroke-linejoin="round"/>
+                    <rect x="13" y="23" width="38" height="7" rx="3.5" fill="#ffffff"/>
+                    <circle cx="32" cy="7" r="4.5" fill="#ffffff"/>
+                    <circle cx="26" cy="32" r="2.2" fill="#1e293b"/><circle cx="38" cy="32" r="2.2" fill="#1e293b"/>
+                    <circle cx="32" cy="36" r="3" fill="#ef4444"/>
+                </svg>`;
+            }
+            if (type === 'rudolph') {
+                return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M22 18 L15 7 M18 13 L11 12 M42 18 L49 7 M46 13 L53 12" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="32" cy="36" r="18" fill="#b45309" stroke="#451a03" stroke-width="1.5"/>
+                    <ellipse cx="32" cy="41" rx="10" ry="7" fill="#fde68a"/>
+                    <circle cx="25" cy="31" r="2.3" fill="#1e293b"/><circle cx="39" cy="31" r="2.3" fill="#1e293b"/>
+                    <circle cx="32" cy="39" r="4.5" fill="#ef4444"/>
+                    <circle cx="30.5" cy="37.5" r="1.4" fill="#ffffff"/>
+                </svg>`;
+            }
+            if (type === 'snowman') {
+                return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="32" cy="44" r="15" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <circle cx="32" cy="24" r="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <rect x="22" y="8" width="20" height="7" rx="1.5" fill="#1e293b"/>
+                    <rect x="18" y="14" width="28" height="3" rx="1.5" fill="#dc2626"/>
+                    <circle cx="28" cy="22" r="1.8" fill="#1e293b"/><circle cx="36" cy="22" r="1.8" fill="#1e293b"/>
+                    <polygon points="32,24 41,26 32,28" fill="#f97316"/>
+                    <path d="M22 33 Q32 37 42 33" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>
+                    <circle cx="32" cy="41" r="1.8" fill="#1e293b"/><circle cx="32" cy="48" r="1.8" fill="#1e293b"/>
+                </svg>`;
+            }
+            if (type === 'gingerbread') {
+                return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="32" cy="18" r="10" fill="#b45309" stroke="#78350f" stroke-width="1.5"/>
+                    <path d="M14 31 H50 M24 27 V54 M40 27 V54 M24 27 H40 V44 H24 Z" stroke="#b45309" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                    <circle cx="28" cy="16" r="1.8" fill="#ffffff"/><circle cx="36" cy="16" r="1.8" fill="#ffffff"/>
+                    <path d="M28 21 Q32 25 36 21" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    <circle cx="32" cy="33" r="2.2" fill="#ef4444"/><circle cx="32" cy="41" r="2.2" fill="#22c55e"/>
+                </svg>`;
+            }
+            return `<svg viewBox="0 0 64 64" class="w-full h-full">
+                <circle cx="19" cy="18" r="6" fill="#92400e"/><circle cx="45" cy="18" r="6" fill="#92400e"/>
+                <circle cx="32" cy="31" r="16" fill="#b45309" stroke="#78350f" stroke-width="1.5"/>
+                <ellipse cx="32" cy="35" rx="6" ry="4.5" fill="#fde68a"/>
+                <circle cx="26" cy="27" r="2.2" fill="#1e293b"/><circle cx="38" cy="27" r="2.2" fill="#1e293b"/>
+                <circle cx="32" cy="33" r="2.5" fill="#1e293b"/>
+                <path d="M22 44 Q32 49 42 44" stroke="#dc2626" stroke-width="4.5" stroke-linecap="round"/>
+            </svg>`;
+        }
+
+        function makeSpecialSVG(type) {
+            const gid = nextUid('spec');
+            const svgs = {
+                bell: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#fef08a"/>
+                            <stop offset="55%" stop-color="#eab308"/>
+                            <stop offset="100%" stop-color="#a16207"/>
+                        </linearGradient>
+                    </defs>
+                    <circle cx="32" cy="50" r="5.5" fill="#ca8a04"/>
+                    <path d="M32 10 C19 10 16 24 14 38 L9 45 H55 L50 38 C48 24 45 10 32 10 Z" fill="url(#${gid})" stroke="#854d0e" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M24 13 L32 17 L40 13 L38 9 L26 9 Z" fill="#ef4444"/>
+                </svg>`,
+                candyCane: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M24 54 V24 C24 13 42 13 42 24 V28" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+                    <path d="M24 54 V24 C24 13 42 13 42 24 V28" fill="none" stroke="#ef4444" stroke-width="9" stroke-dasharray="6 6" stroke-linecap="round"/>
+                </svg>`,
+                snowflake: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <g stroke="#bae6fd" stroke-width="3.5" stroke-linecap="round">
+                        <line x1="32" y1="8" x2="32" y2="56"/><line x1="11" y1="20" x2="53" y2="44"/><line x1="53" y1="20" x2="11" y2="44"/>
+                        <polyline points="26,14 32,20 38,14" fill="none"/><polyline points="26,50 32,44 38,50" fill="none"/>
+                        <polyline points="14,27 21,26 19,19" fill="none"/><polyline points="45,45 43,38 50,37" fill="none"/>
+                        <polyline points="45,19 43,26 50,27" fill="none"/><polyline points="14,37 21,38 19,45" fill="none"/>
+                    </g>
+                    <circle cx="32" cy="32" r="4" fill="#ffffff"/>
+                </svg>`,
+                wreath: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="32" cy="34" r="18" fill="none" stroke="#15803d" stroke-width="11"/>
+                    <circle cx="32" cy="34" r="18" fill="none" stroke="#22c55e" stroke-width="6" stroke-dasharray="5 5"/>
+                    <path d="M24 16 L32 22 L40 16 L38 11 L26 11 Z" fill="#ef4444"/>
+                    <circle cx="18" cy="34" r="2.5" fill="#ef4444"/><circle cx="46" cy="34" r="2.5" fill="#ef4444"/><circle cx="32" cy="50" r="2.5" fill="#ef4444"/>
+                </svg>`,
+                candle: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M32 8 C26 16 28 22 32 22 C36 22 38 16 32 8 Z" fill="#facc15"/>
+                    <path d="M32 13 C29 17 30 20 32 20 C34 20 35 17 32 13 Z" fill="#ef4444"/>
+                    <rect x="23" y="24" width="18" height="30" rx="3" fill="#fef2f2" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <path d="M23 28 Q27 33 31 28 Q36 34 41 28" fill="none" stroke="#fecaca" stroke-width="3"/>
+                    <ellipse cx="32" cy="54" rx="15" ry="4" fill="#eab308"/>
+                </svg>`,
+                ribbon: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M32 28 L12 16 C8 22 8 34 12 40 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/>
+                    <path d="M32 28 L52 16 C56 22 56 34 52 40 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/>
+                    <path d="M28 32 L18 54 L25 50 L30 55 L32 34" fill="#dc2626"/>
+                    <path d="M36 32 L46 54 L39 50 L34 55 L32 34" fill="#dc2626"/>
+                    <rect x="26" y="22" width="12" height="12" rx="4" fill="#facc15" stroke="#a16207" stroke-width="1.5"/>
+                </svg>`,
+                heart: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <defs>
+                        <radialGradient id="${gid}" cx="35%" cy="30%" r="70%">
+                            <stop offset="0%" stop-color="#fda4af"/>
+                            <stop offset="40%" stop-color="#e11d48"/>
+                            <stop offset="100%" stop-color="#881337"/>
+                        </radialGradient>
+                    </defs>
+                    <path d="M32 54 C32 54 10 39 10 23 C10 15 16 10 23 10 C27 10 30 12 32 16 C34 12 37 10 41 10 C48 10 54 15 54 23 C54 39 32 54 32 54 Z" fill="url(#${gid})" stroke="#881337" stroke-width="1.5"/>
+                    <ellipse cx="21" cy="20" rx="4" ry="2.5" transform="rotate(-30 21 20)" fill="rgba(255,255,255,0.6)"/>
+                </svg>`,
+                moon: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M42 10 C26 12 16 26 18 42 C20 51 28 56 38 56 C28 50 24 38 28 26 C31 18 36 13 42 10 Z" fill="#fef08a" stroke="#ca8a04" stroke-width="1.8" stroke-linejoin="round"/>
+                    <circle cx="44" cy="24" r="2.2" fill="#fef08a"/><circle cx="48" cy="36" r="1.6" fill="#fef08a"/>
+                </svg>`,
+                music: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M24 46 V16 L48 11 V41" fill="none" stroke="#facc15" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="19" cy="46" r="6.5" fill="#ef4444" stroke="#fef08a" stroke-width="1.5"/>
+                    <circle cx="43" cy="41" r="6.5" fill="#22c55e" stroke="#fef08a" stroke-width="1.5"/>
+                </svg>`,
+                cupcake: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <polygon points="18,36 46,36 42,54 22,54" fill="#f59e0b" stroke="#92400e" stroke-width="1.5"/>
+                    <path d="M15 36 C15 24 49 24 49 36 Z" fill="#f472b6"/>
+                    <path d="M21 27 C21 19 43 19 43 27 Z" fill="#fbcfe8"/>
+                    <circle cx="32" cy="16" r="4" fill="#ef4444"/>
+                </svg>`,
+                lollipop: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <line x1="32" y1="36" x2="32" y2="58" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/>
+                    <circle cx="32" cy="24" r="16" fill="#ef4444" stroke="#ffffff" stroke-width="2"/>
+                    <path d="M32 24 m-10 0 a10 10 0 1 0 20 0 a6 6 0 1 0 -12 0" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+                </svg>`,
+                penguin: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <ellipse cx="32" cy="36" rx="16" ry="20" fill="#1e293b"/>
+                    <ellipse cx="32" cy="39" rx="10" ry="14" fill="#ffffff"/>
+                    <path d="M20 20 L32 8 L44 20 Z" fill="#ef4444"/>
+                    <circle cx="32" cy="8" r="3.5" fill="#ffffff"/>
+                    <circle cx="27" cy="26" r="2" fill="#1e293b"/><circle cx="37" cy="26" r="2" fill="#1e293b"/>
+                    <polygon points="29,30 35,30 32,34" fill="#f59e0b"/>
+                </svg>`,
+                angel: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <ellipse cx="32" cy="11" rx="9" ry="3" fill="none" stroke="#facc15" stroke-width="2.5"/>
+                    <path d="M22 30 C10 24 8 38 20 42 M42 30 C54 24 56 38 44 42" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="1.5"/>
+                    <polygon points="32,26 20,54 44,54" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" stroke-linejoin="round"/>
+                    <circle cx="32" cy="22" r="7" fill="#fed7aa"/>
+                </svg>`,
+                sparkle: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <polygon points="32,6 37,27 58,32 37,37 32,58 27,37 6,32 27,27" fill="#fef08a" stroke="#eab308" stroke-width="1.5"/>
+                    <circle cx="48" cy="16" r="3.2" fill="#ffffff"/><circle cx="16" cy="48" r="2.8" fill="#ffffff"/>
+                </svg>`,
+                nutcracker: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <rect x="21" y="8" width="22" height="14" rx="2" fill="#1e293b" stroke="#facc15" stroke-width="1.5"/>
+                    <rect x="19" y="20" width="26" height="3" fill="#facc15"/>
+                    <rect x="22" y="23" width="20" height="16" rx="3" fill="#fed7aa"/>
+                    <path d="M22 33 Q32 30 42 33" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <circle cx="27" cy="28" r="2" fill="#1e293b"/><circle cx="37" cy="28" r="2" fill="#1e293b"/>
+                    <rect x="20" y="39" width="24" height="17" rx="3" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>
+                    <line x1="20" y1="45" x2="44" y2="45" stroke="#facc15" stroke-width="2.5"/>
+                    <line x1="20" y1="51" x2="44" y2="51" stroke="#facc15" stroke-width="2.5"/>
+                </svg>`,
+                sleigh: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M12 48 Q32 52 54 44 Q58 42 56 38" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/>
+                    <line x1="22" y1="42" x2="22" y2="48" stroke="#facc15" stroke-width="3"/>
+                    <line x1="42" y1="42" x2="42" y2="47" stroke="#facc15" stroke-width="3"/>
+                    <path d="M14 26 L20 42 H46 L52 30 H34 L28 26 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5" stroke-linejoin="round"/>
+                    <path d="M14 26 L28 26 L34 30 L52 30" fill="none" stroke="#fef08a" stroke-width="2.5"/>
+                </svg>`,
+                train: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <rect x="14" y="20" width="16" height="22" rx="2" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>
+                    <rect x="30" y="28" width="20" height="14" rx="2" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+                    <polygon points="42,28 48,28 50,18 40,18" fill="#facc15" stroke="#a16207" stroke-width="1.2"/>
+                    <rect x="17" y="24" width="10" height="7" rx="1" fill="#fef08a"/>
+                    <circle cx="21" cy="46" r="5.5" fill="#1e293b" stroke="#facc15" stroke-width="2"/>
+                    <circle cx="35" cy="46" r="4.5" fill="#1e293b" stroke="#facc15" stroke-width="2"/>
+                    <circle cx="46" cy="46" r="4.5" fill="#1e293b" stroke="#facc15" stroke-width="2"/>
+                </svg>`,
+                pinecone: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <ellipse cx="32" cy="34" rx="14" ry="19" fill="#78350f" stroke="#451a03" stroke-width="1.5"/>
+                    <path d="M22 24 Q32 30 42 24 M19 32 Q32 39 45 32 M21 40 Q32 47 43 40 M25 47 Q32 52 39 47" fill="none" stroke="#b45309" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M25 22 Q32 26 39 22" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.7" stroke-linecap="round"/>
+                    <rect x="30" y="10" width="4" height="6" rx="1" fill="#451a03"/>
+                </svg>`,
+                poinsettia: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <polygon points="32,8 38,24 56,20 42,32 54,46 36,40 32,56 28,40 10,46 22,32 8,20 26,24" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5" stroke-linejoin="round"/>
+                    <circle cx="32" cy="32" r="5" fill="#facc15"/>
+                    <circle cx="30" cy="30" r="1.5" fill="#fef08a"/><circle cx="34" cy="33" r="1.5" fill="#fef08a"/>
+                </svg>`,
+                mistletoe: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M32 18 C20 20 12 34 22 44 C28 38 32 28 32 18 Z" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+                    <path d="M32 18 C44 20 52 34 42 44 C36 38 32 28 32 18 Z" fill="#22c55e" stroke="#14532d" stroke-width="1.5"/>
+                    <path d="M26 16 L32 20 L38 16 L36 11 L28 11 Z" fill="#ef4444"/>
+                    <circle cx="29" cy="44" r="3.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+                    <circle cx="35" cy="46" r="3.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+                    <circle cx="32" cy="40" r="3.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+                </svg>`,
+                pudding: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M14 44 C14 24 50 24 50 44 Z" fill="#78350f" stroke="#451a03" stroke-width="1.5"/>
+                    <path d="M17 35 C20 22 44 22 47 35 C43 38 39 33 35 37 C31 33 27 38 23 35 C20 37 18 36 17 35 Z" fill="#ffffff"/>
+                    <circle cx="30" cy="22" r="3" fill="#ef4444"/><circle cx="35" cy="23" r="3" fill="#ef4444"/>
+                    <path d="M26 20 L21 15 M38 20 L43 15" stroke="#16a34a" stroke-width="3" stroke-linecap="round"/>
+                </svg>`,
+                hotCocoa: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M44 28 H50 C54 28 54 42 50 42 H44" fill="none" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>
+                    <rect x="16" y="22" width="28" height="28" rx="4" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>
+                    <ellipse cx="30" cy="22" rx="14" ry="4" fill="#451a03"/>
+                    <rect x="23" y="19" width="6" height="4" rx="1" fill="#ffffff"/>
+                    <rect x="31" y="20" width="6" height="4" rx="1" fill="#ffffff"/>
+                    <path d="M25 14 Q23 10 26 7 M34 14 Q32 10 35 7" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.75" stroke-linecap="round"/>
+                </svg>`,
+                mitten: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M22 20 V38 C22 48 44 48 44 38 V28 C44 24 40 24 38 28 V20 C38 12 22 12 22 20 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.5"/>
+                    <path d="M22 28 L15 33 C13 35 15 39 18 37 L22 34" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.5"/>
+                    <rect x="20" y="42" width="26" height="8" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+                    <circle cx="31" cy="25" r="2" fill="#fef08a"/>
+                </svg>`,
+                skate: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <path d="M20 14 H32 V32 L46 36 C50 37 50 44 45 44 H20 Z" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="16" y1="50" x2="52" y2="50" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>
+                    <line x1="24" y1="44" x2="24" y2="50" stroke="#94a3b8" stroke-width="2.5"/>
+                    <line x1="42" y1="44" x2="42" y2="50" stroke="#94a3b8" stroke-width="2.5"/>
+                    <path d="M32 22 H26 M32 27 H26" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+                </svg>`,
+                card: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <rect x="12" y="18" width="40" height="28" rx="3" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+                    <path d="M12 18 L32 34 L52 18" fill="none" stroke="#dc2626" stroke-width="2"/>
+                    <circle cx="32" cy="33" r="4.5" fill="#facc15" stroke="#a16207" stroke-width="1"/>
+                </svg>`,
+                key: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="22" cy="22" r="10" fill="none" stroke="#facc15" stroke-width="4.5"/>
+                    <circle cx="22" cy="22" r="4" fill="none" stroke="#fef08a" stroke-width="1.5"/>
+                    <line x1="29" y1="29" x2="50" y2="50" stroke="#facc15" stroke-width="4.5" stroke-linecap="round"/>
+                    <line x1="42" y1="42" x2="48" y2="36" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+                    <line x1="47" y1="47" x2="53" y2="41" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+                </svg>`,
+                polarBear: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="19" cy="18" r="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <circle cx="45" cy="18" r="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <circle cx="32" cy="31" r="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <ellipse cx="32" cy="35" rx="6" ry="4.5" fill="#f1f5f9"/>
+                    <circle cx="26" cy="27" r="2.2" fill="#1e293b"/><circle cx="38" cy="27" r="2.2" fill="#1e293b"/>
+                    <circle cx="32" cy="33" r="2.5" fill="#1e293b"/>
+                    <path d="M22 44 Q32 49 42 44" fill="none" stroke="#16a34a" stroke-width="4.5" stroke-linecap="round"/>
+                </svg>`,
+                gingerHouse: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <rect x="16" y="28" width="32" height="24" rx="2" fill="#b45309" stroke="#78350f" stroke-width="1.5"/>
+                    <polygon points="11,30 32,12 53,30" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5" stroke-linejoin="round"/>
+                    <path d="M11 30 L32 12 L53 30" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+                    <rect x="27" y="38" width="10" height="14" rx="4" fill="#fef08a" stroke="#78350f" stroke-width="1.2"/>
+                    <circle cx="22" cy="36" r="2.5" fill="#22c55e"/><circle cx="42" cy="36" r="2.5" fill="#ef4444"/>
+                </svg>`,
+                drum: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <rect x="14" y="22" width="36" height="24" rx="3" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>
+                    <ellipse cx="32" cy="22" rx="18" ry="5" fill="#fef08a" stroke="#ca8a04" stroke-width="1.5"/>
+                    <path d="M16 25 L24 44 L32 25 L40 44 L48 25" fill="none" stroke="#facc15" stroke-width="2.2" stroke-linejoin="round"/>
+                    <line x1="20" y1="12" x2="36" y2="21" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round"/>
+                    <line x1="44" y1="12" x2="28" y2="21" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`,
+                crystalBall: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="32" cy="28" r="18" fill="#bae6fd" stroke="#38bdf8" stroke-width="2"/>
+                    <polygon points="32,20 24,33 40,33" fill="#16a34a"/>
+                    <circle cx="26" cy="22" r="1.5" fill="#ffffff"/><circle cx="37" cy="25" r="1.5" fill="#ffffff"/><circle cx="32" cy="16" r="1.5" fill="#ffffff"/>
+                    <path d="M18 46 H46 L49 54 H15 Z" fill="#92400e" stroke="#451a03" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>`,
+                donut: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="32" cy="32" r="18" fill="#d97706" stroke="#92400e" stroke-width="1.5"/>
+                    <path d="M14 32 C14 20 50 20 50 32 C46 36 42 31 38 35 C34 31 30 36 26 32 C22 36 18 32 14 32 Z" fill="#f472b6"/>
+                    <circle cx="32" cy="32" r="6" fill="#0f2e1c"/>
+                    <line x1="24" y1="22" x2="27" y2="24" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="38" y1="21" x2="40" y2="24" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+                </svg>`,
+                diamond: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <polygon points="20,14 44,14 54,26 32,52 10,26" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5" stroke-linejoin="round"/>
+                    <polygon points="20,14 44,14 32,26" fill="#e0f2fe" opacity="0.8"/>
+                    <polygon points="10,26 54,26 32,52" fill="#0ea5e9" opacity="0.45"/>
+                    <line x1="10" y1="26" x2="54" y2="26" stroke="#ffffff" stroke-width="1.5"/>
+                </svg>`,
+                owl: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <ellipse cx="32" cy="34" rx="15" ry="18" fill="#78350f" stroke="#451a03" stroke-width="1.5"/>
+                    <ellipse cx="32" cy="39" rx="10" ry="11" fill="#fde68a"/>
+                    <circle cx="26" cy="26" r="5.5" fill="#ffffff"/><circle cx="38" cy="26" r="5.5" fill="#ffffff"/>
+                    <circle cx="26" cy="26" r="2.5" fill="#1e293b"/><circle cx="38" cy="26" r="2.5" fill="#1e293b"/>
+                    <polygon points="30,30 34,30 32,35" fill="#f59e0b"/>
+                    <path d="M22 18 L32 8 L42 18 Z" fill="#dc2626"/>
+                </svg>`,
+                lantern: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="32" cy="10" r="3.5" fill="none" stroke="#facc15" stroke-width="2"/>
+                    <polygon points="20,18 44,18 38,13 26,13" fill="#1e293b"/>
+                    <rect x="21" y="18" width="22" height="28" rx="2" fill="#fef08a" stroke="#1e293b" stroke-width="2"/>
+                    <path d="M32 25 C28 31 29 36 32 36 C35 36 36 31 32 25 Z" fill="#ef4444"/>
+                    <rect x="18" y="46" width="28" height="5" rx="2" fill="#1e293b"/>
+                </svg>`
+            };
+            return svgs[type] || '';
+        }
+
+        // 총 50개의 다채로운 크리스마스 장식
+        const ORNAMENTS = [
+            { id: 1, icon: '⭐', svg: makeStarSVG('#fef08a', '#eab308', false), name: '황금 별', category: 'star' },
+            { id: 2, icon: '👑', svg: makeStarSVG('#fde047', '#d97706', true), name: '황금 왕관', category: 'star' },
+            { id: 3, icon: '🔴', svg: makeBaubleSVG('#ef4444', '#991b1b', true), name: '루비 방울', category: 'ball' },
+            { id: 4, icon: '🟢', svg: makeBaubleSVG('#22c55e', '#14532d', true), name: '에메랄드 볼', category: 'ball' },
+            { id: 5, icon: '🟡', svg: makeBaubleSVG('#facc15', '#a16207', false), name: '골드 오너먼트', category: 'ball' },
+            { id: 6, icon: '🔵', svg: makeBaubleSVG('#3b82f6', '#1e3a8a', true), name: '사파이어 볼', category: 'ball' },
+            { id: 7, icon: '🟣', svg: makeBaubleSVG('#a855f7', '#581c87', false), name: '퍼플 오너먼트', category: 'ball' },
+            { id: 8, icon: '🩷', svg: makeBaubleSVG('#f472b6', '#9d174d', true), name: '로즈 핑크볼', category: 'ball' },
+            { id: 9, icon: '🎅', svg: makeCharacterSVG('santa'), name: '산타 할아버지', category: 'character' },
+            { id: 10, icon: '🦌', svg: makeCharacterSVG('rudolph'), name: '루돌프', category: 'character' },
+            { id: 11, icon: '⛄', svg: makeCharacterSVG('snowman'), name: '눈사람', category: 'character' },
+            { id: 12, icon: '🍪', svg: makeCharacterSVG('gingerbread'), name: '진저쿠키', category: 'sweet' },
+            { id: 13, icon: '🧸', svg: makeCharacterSVG('bear'), name: '크리스마스 곰', category: 'gift' },
+            { id: 14, icon: '🐧', svg: makeSpecialSVG('penguin'), name: '겨울 펭귄', category: 'character' },
+            { id: 15, icon: '👼', svg: makeSpecialSVG('angel'), name: '황금 천사', category: 'character' },
+            { id: 16, icon: '🎁', svg: makeGiftSVG('#ef4444', '#facc15', false), name: '빨간 선물상자', category: 'gift' },
+            { id: 17, icon: '🎁', svg: makeGiftSVG('#16a34a', '#ef4444', false), name: '초록 선물상자', category: 'gift' },
+            { id: 18, icon: '🧦', svg: makeGiftSVG('#dc2626', '#facc15', true), name: '산타 양말', category: 'gift' },
+            { id: 19, icon: '🎀', svg: makeSpecialSVG('ribbon'), name: '왕리본', category: 'gift' },
+            { id: 20, icon: '🔔', svg: makeSpecialSVG('bell'), name: '황금 종', category: 'bell' },
+            { id: 21, icon: '🎄', svg: makeSpecialSVG('wreath'), name: '미니 리스', category: 'winter' },
+            { id: 22, icon: '❄️', svg: makeSpecialSVG('snowflake'), name: '얼음 눈꽃', category: 'winter' },
+            { id: 23, icon: '🕯️', svg: makeSpecialSVG('candle'), name: '성탄 촛불', category: 'light' },
+            { id: 24, icon: '✨', svg: makeSpecialSVG('sparkle'), name: '별빛 가루', category: 'light' },
+            { id: 25, icon: '🍬', svg: makeSpecialSVG('candyCane'), name: '지팡이 사탕', category: 'sweet' },
+            { id: 26, icon: '🍭', svg: makeSpecialSVG('lollipop'), name: '회오리 사탕', category: 'sweet' },
+            { id: 27, icon: '🧁', svg: makeSpecialSVG('cupcake'), name: '딸기 컵케이크', category: 'sweet' },
+            { id: 28, icon: '🎶', svg: makeSpecialSVG('music'), name: '캐럴 음표', category: 'music' },
+            { id: 29, icon: '❤️', svg: makeSpecialSVG('heart'), name: '루비 하트', category: 'love' },
+            { id: 30, icon: '🌙', svg: makeSpecialSVG('moon'), name: '초승달', category: 'star' },
+            { id: 31, icon: '💂', svg: makeSpecialSVG('nutcracker'), name: '호두까기 인형', category: 'character' },
+            { id: 32, icon: '🛷', svg: makeSpecialSVG('sleigh'), name: '산타 썰매', category: 'gift' },
+            { id: 33, icon: '🚂', svg: makeSpecialSVG('train'), name: '장난감 기차', category: 'gift' },
+            { id: 34, icon: '🌲', svg: makeSpecialSVG('pinecone'), name: '눈 쌓인 솔방울', category: 'winter' },
+            { id: 35, icon: '🌺', svg: makeSpecialSVG('poinsettia'), name: '포인세티아', category: 'love' },
+            { id: 36, icon: '🌿', svg: makeSpecialSVG('mistletoe'), name: '겨우살이', category: 'winter' },
+            { id: 37, icon: '🍮', svg: makeSpecialSVG('pudding'), name: '성탄 푸딩', category: 'sweet' },
+            { id: 38, icon: '☕', svg: makeSpecialSVG('hotCocoa'), name: '마시멜로 코코아', category: 'sweet' },
+            { id: 39, icon: '🧤', svg: makeSpecialSVG('mitten'), name: '빨간 털장갑', category: 'winter' },
+            { id: 40, icon: '⛸️', svg: makeSpecialSVG('skate'), name: '피겨 스케이트', category: 'winter' },
+            { id: 41, icon: '💌', svg: makeSpecialSVG('card'), name: '크리스마스 카드', category: 'love' },
+            { id: 42, icon: '🗝️', svg: makeSpecialSVG('key'), name: '황금 열쇠', category: 'star' },
+            { id: 43, icon: '🐻‍❄️', svg: makeSpecialSVG('polarBear'), name: '하얀 북극곰', category: 'character' },
+            { id: 44, icon: '🏠', svg: makeSpecialSVG('gingerHouse'), name: '과자 집', category: 'sweet' },
+            { id: 45, icon: '🥁', svg: makeSpecialSVG('drum'), name: '행진 북', category: 'music' },
+            { id: 46, icon: '🔮', svg: makeSpecialSVG('crystalBall'), name: '스노우볼', category: 'winter' },
+            { id: 47, icon: '🍩', svg: makeSpecialSVG('donut'), name: '딸기 도넛', category: 'sweet' },
+            { id: 48, icon: '💎', svg: makeSpecialSVG('diamond'), name: '얼음 보석', category: 'star' },
+            { id: 49, icon: '🦉', svg: makeSpecialSVG('owl'), name: '산타 부엉이', category: 'character' },
+            { id: 50, icon: '🏮', svg: makeSpecialSVG('lantern'), name: '따뜻한 랜턴', category: 'light' }
+        ];
+
+        // 설계도 규칙 1: '유형 개수는 10개로 한다' (10가지 트리 성향 유형)
+        const TREE_TYPES = [
+            { id: 1, title: "✨ 반짝반짝 밤하늘 은하수 트리", desc: "별과 빛나는 장식을 사랑하는 낭만파! 어두운 겨울밤을 가장 환하게 비춰주는 로맨틱한 트리입니다." },
+            { id: 2, title: "🎅 산타 할아버지의 선물 공장 트리", desc: "선물 상자와 귀여운 캐릭터가 가득! 모두에게 기쁨과 행복을 나누어 주는 따뜻한 마음씨의 트리입니다." },
+            { id: 3, title: "🍭 달콤달콤 과자나라 파티 트리", desc: "사탕과 케이크, 쿠키가 주렁주렁! 보기만 해도 기분이 좋아지고 신나는 파티 분위기가 넘치는 트리입니다." },
+            { id: 4, title: "❄️ 하얀 겨울왕국 눈꽃 요정 트리", desc: "눈사람과 눈꽃 결정이 어우러진 순수한 매력! 맑고 깨끗한 겨울 감성이 그대로 담긴 트리입니다." },
+            { id: 5, title: "🔴🟢 클래식 정통 크리스마스 트리", desc: "빨강과 초록 방울의 완벽한 조화! 크리스마스의 정석을 보여주는 세련되고 품격 있는 트리입니다." },
+            { id: 6, title: "🎶 신나는 캐럴 콘서트 축제 트리", desc: "황금 종소리와 캐럴 음표가 울려 퍼지는 듯한 활기찬 에너지! 친구들과 함께할 때 가장 빛나는 트리입니다." },
+            { id: 7, title: "❤️ 사랑이 넘치는 하트 뿅뿅 트리", desc: "다정하고 따뜻한 애정이 가득 담긴 트리! 소중한 사람들에게 마음을 전하기에 딱 좋은 사랑스러운 트리입니다." },
+            { id: 8, title: "🌿 여백의 미! 미니멀 감성 트리", desc: "꼭 필요한 장식만 센스 있게 배치한 감각적인 스타일! 깔끔하면서도 세련된 취향이 돋보이는 트리입니다." },
+            { id: 9, title: "🌈 화려함 끝판왕! 맥시멀 슈퍼 트리", desc: "풍성하고 다채로운 장식으로 꽉 채운 열정 가득 트리! 넘치는 아이디어와 개성이 폭발하는 작품입니다." },
+            { id: 10, title: "👑 왕실의 품격! 골드 럭셔리 트리", desc: "황금빛 왕관과 보석 같은 장식들이 빛나는 우아한 트리! 어디서나 주인공이 되는 특별한 존재감을 가졌습니다." }
+        ];
+
+        // ==========================================
+        // 2. 앱 상태 관리 변수
+        // ==========================================
+        let selectedOrnament = ORNAMENTS[0];
+        let currentPlacedOrnaments = [];
+        let savedTrees = [];
+        let soundEnabled = true;
+        let currentViewingTree = null;
+        let currentSizeMode = 'md'; // 'sm', 'md', 'lg'
+
+        // ==========================================
+        // 3. 초기화 및 배경 눈송이 / 효과음
+        // ==========================================
+        window.onload = function() {
+            buildRealisticTreeSVG();
+            createSnowflakes();
+            loadSavedTrees();
+            renderHomeGrid();
+            renderPalette();
+        };
+
+        // 사진 속 풍성한 전나무 솔잎 가지와 촘촘한 웜화이트 전구를 정교하게 생성하는 함수
+        function buildRealisticTreeSVG() {
+            const branchGroup = document.getElementById('realistic-pine-branches');
+            const lightGroup = document.getElementById('realistic-fairy-lights');
+            if (!branchGroup || !lightGroup) return;
+
+            let branchHTML = '';
+            let lightHTML = '';
+
+            // 맨 위 꼭대기 뾰족한 솔잎 줄기 (사진의 자연스러운 수형 반영)
+            branchHTML += `
+                <path d="M160 46 L160 12 M160 34 L151 18 M160 34 L169 18 M160 42 L146 27 M160 42 L174 27" stroke="#365314" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M160 30 L154 16 M160 30 L166 16 M160 38 L149 24 M160 38 L171 24" stroke="#65a30d" stroke-width="1.6" stroke-linecap="round"/>
+            `;
+
+            // 위에서 아래로 26개 층의 자연스러운 비대칭 솔잎 가지 생성
+            const rows = 26;
+            for (let r = 0; r < rows; r++) {
+                const t = r / (rows - 1); // 0(꼭대기) ~ 1(밑단)
+                const y = 44 + t * 276;
+                const maxHalfW = 14 + Math.pow(t, 0.92) * 124;
+
+                // 뒷단 어두운 볼륨 가지 (풍성한 입체감)
+                const backY = y + 6;
+                branchHTML += `<path d="M 160 ${y - 8} Q ${160 - maxHalfW * 0.55} ${backY + 4} ${160 - maxHalfW * 0.96} ${backY + 9} Q ${160 - maxHalfW * 0.5} ${backY + 14} 160 ${backY + 8} Q ${160 + maxHalfW * 0.5} ${backY + 14} ${160 + maxHalfW * 0.96} ${backY + 9} Q ${160 + maxHalfW * 0.55} ${backY + 4} 160 ${y - 8} Z" fill="url(#foliageDark)"/>`;
+
+                // 한 층당 여러 갈래로 뻗어나가는 솔잎 다발 (Twig Clusters)
+                const twigs = Math.max(5, Math.floor(5 + t * 13));
+                for (let k = 0; k < twigs; k++) {
+                    const ratio = (k / (twigs - 1)) * 2 - 1; // -1 ~ +1
+                    // 결정적 의사난수로 자연스러운 삐죽삐죽함 표현
+                    const jitterX = Math.sin(r * 7.3 + k * 4.1) * 5;
+                    const jitterY = Math.cos(r * 5.7 + k * 3.9) * 4;
+                    const tipX = 160 + ratio * maxHalfW + jitterX;
+                    const tipY = y + Math.abs(ratio) * 11 + jitterY;
+                    const rootX = 160 + ratio * (maxHalfW * 0.25);
+                    const rootY = y - 6;
+
+                    const color = (r + k) % 3 === 0 ? '#4d7c0f' : ((r + k) % 2 === 0 ? '#365314' : '#1f360a');
+                    const needleHighlight = (r + k) % 2 === 0 ? '#84cc16' : '#65a30d';
+
+                    // 메인 가지 줄기
+                    branchHTML += `<path d="M ${rootX.toFixed(1)} ${rootY.toFixed(1)} Q ${((rootX + tipX) / 2).toFixed(1)} ${(tipY - 2).toFixed(1)} ${tipX.toFixed(1)} ${tipY.toFixed(1)}" stroke="${color}" stroke-width="${(3.8 - t * 0.6).toFixed(1)}" stroke-linecap="round" fill="none"/>`;
+
+                    // 솔잎 다발 (가지 양옆으로 뻗은 뾰족한 잎들)
+                    const angle = Math.atan2(tipY - rootY, tipX - rootX);
+                    for (let n = 1; n <= 4; n++) {
+                        const nt = n / 4;
+                        const nx = rootX + (tipX - rootX) * nt;
+                        const ny = rootY + (tipY - rootY) * nt;
+                        const nLen = 7 + (1 - nt) * 5;
+                        const a1 = angle + 0.58;
+                        const a2 = angle - 0.58;
+                        branchHTML += `<path d="M ${nx.toFixed(1)} ${ny.toFixed(1)} L ${(nx + Math.cos(a1) * nLen).toFixed(1)} ${(ny + Math.sin(a1) * nLen).toFixed(1)} M ${nx.toFixed(1)} ${ny.toFixed(1)} L ${(nx + Math.cos(a2) * nLen).toFixed(1)} ${(ny + Math.sin(a2) * nLen).toFixed(1)}" stroke="${needleHighlight}" stroke-width="1.4" stroke-linecap="round" opacity="0.85"/>`;
+                    }
+                }
+
+                // 사진 속 은하수처럼 촘촘하게 반짝이는 웜화이트(Warm White) 꼬마전구 배치
+                const lightsInRow = Math.max(3, Math.floor(3 + t * 13));
+                for (let l = 0; l < lightsInRow; l++) {
+                    const lRatio = ((l + 0.5) / lightsInRow) * 2 - 1;
+                    const lx = 160 + lRatio * (maxHalfW * 0.88) + Math.sin(r * 11 + l * 6) * 4;
+                    const ly = y + Math.abs(lRatio) * 8 + Math.cos(r * 9 + l * 5) * 3.5;
+                    const radius = (l % 3 === 0) ? 2.1 : 1.5;
+                    const bulbColor = (l % 4 === 0) ? '#ffffff' : '#fef08a';
+                    lightHTML += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="${radius}" fill="${bulbColor}" class="fairy-light"/>`;
+                }
+            }
+
+            branchGroup.innerHTML = branchHTML;
+            lightGroup.innerHTML = lightHTML;
+        }
+
+        function createSnowflakes() {
+            const container = document.getElementById('snow-container');
+            if (!container) return;
+            container.innerHTML = '';
+            const flakes = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 35; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.textContent = flakes[i % flakes.length];
+                flake.style.left = Math.random() * 100 + 'vw';
+                flake.style.fontSize = (Math.random() * 12 + 8) + 'px';
+                flake.style.opacity = Math.random() * 0.65 + 0.25;
+                flake.style.animationDuration = (Math.random() * 7 + 5) + 's';
+                flake.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(flake);
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -10;
+                if (type === 'place') {
+                    const notes = ['C5', 'E5', 'G5', 'B5', 'C6'];
+                    const randomNote = notes[Math.floor(Math.random() * notes.length)];
+                    synth.triggerAttackRelease(randomNote, '16n');
+                } else if (type === 'remove') {
+                    synth.triggerAttackRelease('A3', '16n');
+                } else if (type === 'finish') {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease('C5', '8n', now);
+                    synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                    synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                    synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                } else if (type === 'click') {
+                    synth.triggerAttackRelease('G4', '32n');
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            if (icon) {
+                icon.className = soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-gray-400';
+            }
+            showToast(soundEnabled ? '효과음이 켜졌습니다 🔔' : '효과음이 꺼졌습니다 🔇');
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-message');
+            if (!box || !msgEl) return;
+            msgEl.textContent = msg;
+            box.classList.remove('opacity-0');
+            box.classList.add('opacity-100');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                box.classList.remove('opacity-100');
+                box.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        // ==========================================
+        // 4. 화면 전환 로직
+        // ==========================================
+        function showScreen(screenId) {
+            ['screen-home', 'screen-decorate', 'screen-result'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            const target = document.getElementById(screenId);
+            if (target) target.classList.remove('hidden');
+        }
+
+        function goHome() {
+            playSound('click');
+            renderHomeGrid();
+            showScreen('screen-home');
+        }
+
+        function startDecorating() {
+            playSound('click');
+            currentPlacedOrnaments = [];
+            selectedOrnament = ORNAMENTS[0];
+            currentSizeMode = 'md';
+            setOrnamentSize('md', true);
+            renderPlacedOrnaments();
+            renderPalette();
+            showScreen('screen-decorate');
+        }
+
+        // ==========================================
+        // 5. 트리 꾸미기 로직 (50개 장식 & 위치 배치 & 드래그 이동)
+        // ==========================================
+        function setOrnamentSize(mode, silent = false) {
+            currentSizeMode = mode;
+            if (!silent) playSound('click');
+            ['sm', 'md', 'lg'].forEach(m => {
+                const btn = document.getElementById('size-' + m);
+                if (!btn) return;
+                if (m === mode) {
+                    btn.className = 'size-btn text-[11px] px-2.5 py-1 rounded-full bg-red-600 text-white font-bold shadow transition';
+                } else {
+                    btn.className = 'size-btn text-[11px] px-2 py-1 rounded-full text-gray-300 hover:text-white transition';
+                }
+            });
+        }
+
+        function renderPalette() {
+            const palette = document.getElementById('ornament-palette');
+            if (!palette) return;
+            palette.innerHTML = '';
+
+            ORNAMENTS.forEach(item => {
+                const isSelected = selectedOrnament && selectedOrnament.id === item.id;
+                const btn = document.createElement('button');
+                btn.className = `flex-shrink-0 w-14 h-16 rounded-xl flex flex-col items-center justify-center p-1 transition border-2 ${
+                    isSelected
+                        ? 'bg-red-600/80 border-yellow-300 scale-105 shadow-lg'
+                        : 'bg-white/10 border-white/15 hover:bg-white/20'
+                }`;
+                btn.innerHTML = `
+                    <div class="w-8 h-8 flex items-center justify-center pointer-events-none">${item.svg}</div>
+                    <span class="text-[10px] text-white/95 truncate w-full text-center mt-1 font-medium pointer-events-none">${item.name}</span>
+                `;
+                btn.onclick = () => {
+                    playSound('click');
+                    selectedOrnament = item;
+                    renderPalette();
+                };
+                palette.appendChild(btn);
+            });
+        }
+
+        function triggerSparkleBurst(layer, xPct, yPct) {
+            const emojis = ['✨', '⭐', '❄️', '💫'];
+            for (let i = 0; i < 6; i++) {
+                const sp = document.createElement('span');
+                sp.className = 'sparkle-particle';
+                sp.textContent = emojis[i % emojis.length];
+                sp.style.left = xPct + '%';
+                sp.style.top = yPct + '%';
+                const angle = (Math.PI * 2 * i) / 6;
+                const dist = 24 + Math.random() * 16;
+                sp.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+                sp.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+                layer.appendChild(sp);
+                setTimeout(() => sp.remove(), 600);
+            }
+        }
+
+        function placeOrnament(event) {
+            if (!selectedOrnament) return;
+            if (event.target.closest('.placed-ornament')) return;
+
+            const layer = document.getElementById('ornaments-layer');
+            const rect = layer.getBoundingClientRect();
+            const xPct = ((event.clientX - rect.left) / rect.width) * 100;
+            const yPct = ((event.clientY - rect.top) / rect.height) * 100;
+
+            if (yPct < 3 || yPct > 92 || xPct < 6 || xPct > 94) {
+                showToast('트리 위에 터치해서 장식을 달아주세요! 🎄');
+                return;
+            }
+
+            playSound('place');
+            triggerSparkleBurst(layer, xPct, yPct);
+
+            currentPlacedOrnaments.push({
+                uid: Date.now() + Math.random(),
+                ornamentId: selectedOrnament.id,
+                icon: selectedOrnament.icon,
+                svg: selectedOrnament.svg,
+                category: selectedOrnament.category,
+                size: currentSizeMode,
+                x: xPct.toFixed(1),
+                y: yPct.toFixed(1)
+            });
+
+            renderPlacedOrnaments();
+        }
+
+        function renderPlacedOrnaments() {
+            const layer = document.getElementById('ornaments-layer');
+            const countEl = document.getElementById('placed-count');
+            const guideEl = document.getElementById('tree-guide-text');
+            if (!layer || !countEl || !guideEl) return;
+
+            layer.innerHTML = '';
+            countEl.textContent = currentPlacedOrnaments.length;
+
+            if (currentPlacedOrnaments.length > 0) {
+                guideEl.textContent = '💡 장식을 드래그해 옮기거나 탭해서 뗄 수 있어요!';
+                guideEl.classList.remove('animate-pulse');
+            } else {
+                guideEl.textContent = '✨ 트리를 터치해 장식을 달고 드래그로 옮겨보세요!';
+                guideEl.classList.add('animate-pulse');
+            }
+
+            const sizeClasses = {
+                sm: 'w-6 h-6 sm:w-7 sm:h-7',
+                md: 'w-8 h-8 sm:w-9 sm:h-9',
+                lg: 'w-10 h-10 sm:w-11 sm:h-11'
+            };
+
+            currentPlacedOrnaments.forEach((item, index) => {
+                const el = document.createElement('div');
+                el.className = `placed-ornament select-none flex items-center justify-center ${sizeClasses[item.size || 'md']}`;
+                el.style.left = item.x + '%';
+                el.style.top = item.y + '%';
+                el.innerHTML = item.svg || `<span class="text-2xl">${item.icon}</span>`;
+                el.title = '드래그하여 이동 / 짧게 클릭하여 제거';
+
+                let isDragging = false;
+                let hasMoved = false;
+                let startX = 0, startY = 0;
+
+                const onPointerDown = (e) => {
+                    e.stopPropagation();
+                    isDragging = true;
+                    hasMoved = false;
+                    const pt = e.touches ? e.touches[0] : e;
+                    startX = pt.clientX;
+                    startY = pt.clientY;
+                };
+
+                const onPointerMove = (e) => {
+                    if (!isDragging) return;
+                    const pt = e.touches ? e.touches[0] : e;
+                    const dx = pt.clientX - startX;
+                    const dy = pt.clientY - startY;
+                    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+                        hasMoved = true;
+                    }
+                    if (hasMoved) {
+                        if (e.cancelable) e.preventDefault();
+                        const rect = layer.getBoundingClientRect();
+                        let newXPct = ((pt.clientX - rect.left) / rect.width) * 100;
+                        let newYPct = ((pt.clientY - rect.top) / rect.height) * 100;
+                        newXPct = Math.max(6, Math.min(94, newXPct));
+                        newYPct = Math.max(3, Math.min(92, newYPct));
+                        el.style.left = newXPct.toFixed(1) + '%';
+                        el.style.top = newYPct.toFixed(1) + '%';
+                        currentPlacedOrnaments[index].x = newXPct.toFixed(1);
+                        currentPlacedOrnaments[index].y = newYPct.toFixed(1);
+                    }
+                };
+
+                const onPointerUp = (e) => {
+                    if (!isDragging) return;
+                    isDragging = false;
+                    if (!hasMoved) {
+                        playSound('remove');
+                        currentPlacedOrnaments.splice(index, 1);
+                        renderPlacedOrnaments();
+                    }
+                };
+
+                el.addEventListener('mousedown', onPointerDown);
+                window.addEventListener('mousemove', onPointerMove);
+                window.addEventListener('mouseup', onPointerUp);
+
+                el.addEventListener('touchstart', onPointerDown, { passive: false });
+                el.addEventListener('touchmove', onPointerMove, { passive: false });
+                el.addEventListener('touchend', onPointerUp);
+
+                layer.appendChild(el);
+            });
+        }
+
+        function clearTree() {
+            if (currentPlacedOrnaments.length === 0) return;
+            playSound('remove');
+            currentPlacedOrnaments = [];
+            renderPlacedOrnaments();
+            showToast('트리의 모든 장식을 비웠습니다.');
+        }
+
+        // ==========================================
+        // 6. 트리 완성 & 10가지 유형 추천 알고리즘
+        // ==========================================
+        function analyzeTreeType(ornaments) {
+            const count = ornaments.length;
+            if (count <= 4) return TREE_TYPES[7];
+            if (count >= 18) return TREE_TYPES[8];
+
+            const counts = {};
+            ornaments.forEach(o => {
+                counts[o.category] = (counts[o.category] || 0) + 1;
+            });
+
+            let maxCat = 'ball';
+            let maxVal = 0;
+            for (const [cat, val] of Object.entries(counts)) {
+                if (val > maxVal) {
+                    maxVal = val;
+                    maxCat = cat;
+                }
+            }
+
+            if (ornaments.some(o => o.ornamentId === 2)) return TREE_TYPES[9];
+
+            switch (maxCat) {
+                case 'star':
+                case 'light': return TREE_TYPES[0];
+                case 'character':
+                case 'gift': return TREE_TYPES[1];
+                case 'sweet': return TREE_TYPES[2];
+                case 'winter': return TREE_TYPES[3];
+                case 'ball': return TREE_TYPES[4];
+                case 'bell':
+                case 'music': return TREE_TYPES[5];
+                case 'love': return TREE_TYPES[6];
+                default: return TREE_TYPES[4];
+            }
+        }
+
+        function finishTree() {
+            if (currentPlacedOrnaments.length === 0) {
+                showToast('최소 1개 이상의 장식을 트리에 달아주세요! 🎁');
+                return;
+            }
+
+            playSound('finish');
+            const recommendedType = analyzeTreeType(currentPlacedOrnaments);
+            const today = new Date();
+            const dateStr = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+
+            const newTreeData = {
+                id: Date.now(),
+                title: recommendedType.title,
+                desc: recommendedType.desc,
+                ornaments: JSON.parse(JSON.stringify(currentPlacedOrnaments)),
+                date: dateStr
+            };
+
+            savedTrees.unshift(newTreeData);
+            saveTreesToStorage();
+            currentViewingTree = newTreeData;
+
+            document.getElementById('result-type-title').textContent = newTreeData.title;
+            document.getElementById('result-type-desc').textContent = newTreeData.desc;
+            document.getElementById('result-stats').textContent = `총 ${newTreeData.ornaments.length}개의 장식 사용`;
+            document.getElementById('result-date').textContent = newTreeData.date;
+
+            renderMiniTreePreview('result-tree-preview', newTreeData.ornaments);
+            showScreen('screen-result');
+        }
+
+        function renderMiniTreePreview(containerId, ornaments) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            const baseSvg = document.getElementById('christmas-tree-svg').cloneNode(true);
+            baseSvg.removeAttribute('id');
+            baseSvg.setAttribute('class', 'w-full h-full object-contain pointer-events-none');
+            
+            container.innerHTML = '';
+            container.appendChild(baseSvg);
+
+            const miniSizeMap = { sm: 'w-4 h-4', md: 'w-5 h-5', lg: 'w-6 h-6' };
+
+            ornaments.forEach(item => {
+                const el = document.createElement('div');
+                el.className = `absolute transform -translate-x-1/2 -translate-y-1/2 pointer-events-none drop-shadow flex items-center justify-center ${miniSizeMap[item.size || 'md']}`;
+                el.style.left = item.x + '%';
+                el.style.top = item.y + '%';
+                if (item.svg) {
+                    el.innerHTML = item.svg;
+                } else {
+                    const found = ORNAMENTS.find(o => o.id === item.ornamentId);
+                    el.innerHTML = found ? found.svg : `<span class="text-base">${item.icon}</span>`;
+                }
+                container.appendChild(el);
+            });
+        }
+
+        // ==========================================
+        // 7. 메인 보관함 관리 & 공유 기능
+        // ==========================================
+        function loadSavedTrees() {
+            try {
+                const raw = localStorage.getItem('my_christmas_trees_v1');
+                if (raw) {
+                    savedTrees = JSON.parse(raw);
+                } else {
+                    savedTrees = [
+                        {
+                            id: 1001,
+                            title: "🎅 산타 할아버지의 선물 공장 트리",
+                            desc: "선물 상자와 귀여운 캐릭터가 가득! 모두에게 기쁨과 행복을 나누어 주는 따뜻한 마음씨의 트리입니다.",
+                            date: "샘플 트리",
+                            ornaments: [
+                                { ornamentId: 1, icon: '⭐', svg: ORNAMENTS[0].svg, x: 50, y: 12 },
+                                { ornamentId: 9, icon: '🎅', svg: ORNAMENTS[8].svg, x: 42, y: 35 },
+                                { ornamentId: 10, icon: '🦌', svg: ORNAMENTS[9].svg, x: 60, y: 42 },
+                                { ornamentId: 16, icon: '🎁', svg: ORNAMENTS[15].svg, x: 32, y: 65 },
+                                { ornamentId: 17, icon: '🎁', svg: ORNAMENTS[16].svg, x: 68, y: 68 },
+                                { ornamentId: 3, icon: '🔴', svg: ORNAMENTS[2].svg, x: 50, y: 55 }
+                            ]
+                        },
+                        {
+                            id: 1002,
+                            title: "✨ 반짝반짝 밤하늘 은하수 트리",
+                            desc: "별과 빛나는 장식을 사랑하는 낭만파! 어두운 겨울밤을 가장 환하게 비춰주는 로맨틱한 트리입니다.",
+                            date: "샘플 트리",
+                            ornaments: [
+                                { ornamentId: 2, icon: '👑', svg: ORNAMENTS[1].svg, x: 50, y: 11 },
+                                { ornamentId: 22, icon: '❄️', svg: ORNAMENTS[21].svg, x: 38, y: 38 },
+                                { ornamentId: 24, icon: '✨', svg: ORNAMENTS[23].svg, x: 62, y: 40 },
+                                { ornamentId: 30, icon: '🌙', svg: ORNAMENTS[29].svg, x: 48, y: 58 },
+                                { ornamentId: 5, icon: '🟡', svg: ORNAMENTS[4].svg, x: 30, y: 70 },
+                                { ornamentId: 5, icon: '🟡', svg: ORNAMENTS[4].svg, x: 70, y: 72 }
+                            ]
+                        }
+                    ];
+                }
+            } catch (e) {
+                savedTrees = [];
+            }
+        }
+
+        function saveTreesToStorage() {
+            try {
+                localStorage.setItem('my_christmas_trees_v1', JSON.stringify(savedTrees));
+            } catch (e) {}
+        }
+
+        function renderHomeGrid() {
+            const grid = document.getElementById('saved-trees-grid');
+            const badge = document.getElementById('tree-count-badge');
+            if (!grid || !badge) return;
+            badge.textContent = `${savedTrees.length}개 보관중`;
+            grid.innerHTML = '';
+
+            if (savedTrees.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-2 text-center py-10 bg-black/20 rounded-2xl border border-dashed border-white/20">
+                        <p class="text-3xl mb-2">🎄</p>
+                        <p class="text-sm text-gray-300">아직 만든 트리가 없어요.<br>아래 <strong>시작하기</strong> 버튼을 눌러 만들어보세요!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            savedTrees.forEach(tree => {
+                const card = document.createElement('div');
+                card.className = 'relative bg-gradient-to-b from-white/15 to-black/30 border border-white/25 rounded-2xl p-2.5 flex flex-col items-center shadow-lg hover:border-yellow-300 transition cursor-pointer group';
+                
+                const previewId = `home-preview-${tree.id}`;
+                card.innerHTML = `
+                    <div id="${previewId}" class="relative w-full h-36 bg-slate-900/50 rounded-xl overflow-hidden mb-2 flex items-center justify-center"></div>
+                    <p class="font-jua text-xs text-yellow-200 truncate w-full text-center pr-6">${tree.title}</p>
+                    <span class="text-[10px] text-gray-300 w-full text-left pl-1">${tree.date}</span>
+                    
+                    <button class="share-mini-btn absolute bottom-2 right-2 w-7 h-7 rounded-full bg-yellow-400 hover:bg-yellow-300 text-red-950 flex items-center justify-center shadow-md transition transform group-hover:scale-110" title="트리 공유하기">
+                        <i class="fa-solid fa-share-nodes text-xs"></i>
+                    </button>
+                `;
+
+                card.onclick = (e) => {
+                    if (e.target.closest('.share-mini-btn')) {
+                        e.stopPropagation();
+                        shareTreeData(tree);
+                    } else {
+                        openTreeModal(tree);
+                    }
+                };
+
+                grid.appendChild(card);
+                renderMiniTreePreview(previewId, tree.ornaments);
+            });
+        }
+
+        function openTreeModal(tree) {
+            playSound('click');
+            currentViewingTree = tree;
+            document.getElementById('modal-title').textContent = tree.title;
+            document.getElementById('modal-desc').textContent = tree.desc;
+            renderMiniTreePreview('modal-preview', tree.ornaments);
+
+            document.getElementById('modal-share-btn').onclick = () => shareTreeData(tree);
+            document.getElementById('modal-delete-btn').onclick = () => {
+                savedTrees = savedTrees.filter(t => t.id !== tree.id);
+                saveTreesToStorage();
+                closeModal();
+                renderHomeGrid();
+                showToast('보관함에서 트리를 삭제했습니다.');
+            };
+
+            document.getElementById('tree-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('tree-modal').classList.add('hidden');
+        }
+
+        function shareCurrentTree() {
+            if (currentViewingTree) {
+                shareTreeData(currentViewingTree);
+            }
+        }
+
+        function shareTreeData(tree) {
+            playSound('click');
+            const ornamentIcons = tree.ornaments.slice(0, 8).map(o => o.icon).join(' ');
+            const shareText = `🎄 [트리 꾸미기] 나만의 크리스마스 트리를 완성했어요!\n\n✨ 추천 유형: ${tree.title}\n📝 특징: ${tree.desc}\n🎁 사용한 장식(${tree.ornaments.length}개): ${ornamentIcons}\n\n메리 크리스마스! 🎅✨`;
+
+            const textArea = document.createElement('textarea');
+            textArea.value = shareText;
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('트리 결과 카드 내용이 복사되었어요! 친구에게 붙여넣기 해보세요 📋✨');
+            } catch (err) {
+                showToast('공유 준비가 완료되었습니다! 🎄');
+            }
+            document.body.removeChild(textArea);
+        }
+    </script>
+</body>
+</html>

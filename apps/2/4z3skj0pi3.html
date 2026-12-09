@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>겨울 음식 레시피 & 가상 요리 - 1조</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 깔끔한 느낌의 Noto Sans KR 및 포인트 폰트 -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #F5F2EB; /* 따뜻한 아이보리/화이트 톤 배경 */
+            color: #4A3525; /* 짙은 갈색 텍스트 */
+        }
+        .font-title {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F5F2EB;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #A67B5B;
+            border-radius: 10px;
+        }
+        /* 서랍 메뉴 애니메이션 */
+        .drawer-transition {
+            transition: transform 0.3s ease-in-out;
+        }
+        /* 가상 요리 냄비/프라이팬 흔들림 & 김 모락모락 애니메이션 */
+        @keyframes cookBounce {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.06) rotate(-3deg); }
+            50% { transform: scale(0.97) rotate(3deg); }
+            75% { transform: scale(1.04) rotate(-2deg); }
+        }
+        .animate-cook {
+            animation: cookBounce 0.45s ease-in-out;
+        }
+        @keyframes steamRise {
+            0% { opacity: 0; transform: translateY(6px) scale(0.9); }
+            50% { opacity: 0.85; transform: translateY(-8px) scale(1.05); }
+            100% { opacity: 0; transform: translateY(-22px) scale(1.15); }
+        }
+        .steam-1 { animation: steamRise 2s infinite ease-out; }
+        .steam-2 { animation: steamRise 2.3s infinite ease-out 0.6s; }
+        .steam-3 { animation: steamRise 1.9s infinite ease-out 1.2s; }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center items-center p-0 sm:p-4">
+
+    <!-- 앱 메인 컨테이너 (모바일 화면 비율 최적화) -->
+    <div id="app-container" class="w-full max-w-md h-screen sm:h-[820px] bg-white sm:rounded-3xl shadow-2xl border-4 border-[#8B5A2B] overflow-hidden flex flex-col relative">
+        
+        <!-- 알림 토스트 메시지 (alert 대체) -->
+        <div id="toast-msg" class="fixed top-6 left-1/2 transform -translate-x-1/2 bg-[#5C3A21] text-white px-5 py-2.5 rounded-full shadow-lg text-sm font-medium z-50 transition-opacity duration-300 opacity-0 pointer-events-none whitespace-nowrap">
+            알림 메시지
+        </div>
+
+        <!-- ========================================== -->
+        <!-- [기능 1] 햄버거 메뉴 · 서랍 (Drawer)         -->
+        <!-- ========================================== -->
+        <div id="drawer-backdrop" onclick="toggleDrawer(false)" class="fixed inset-0 bg-black/40 z-30 hidden transition-opacity"></div>
+        <aside id="drawer-menu" class="fixed sm:absolute top-0 left-0 w-64 h-full bg-[#FAF6F0] border-r-2 border-[#D2B48C] z-40 transform -translate-x-full drawer-transition flex flex-col justify-between p-5">
+            <div>
+                <!-- 로고 & 앱 타이틀 -->
+                <div class="flex items-center gap-3 pb-4 border-b border-[#E6D5C1]">
+                    <div class="w-10 h-10 bg-[#8B5A2B] rounded-xl flex items-center justify-center text-white shadow-sm">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 3C7 3 3 6.5 3 11c0 2.5 1.5 4.7 3.8 6L5 21l4.5-2c.8.2 1.6.3 2.5.3 5 0 9-3.5 9-8.3S17 3 12 3z"/>
+                            <circle cx="8.5" cy="10.5" r="1" fill="currentColor"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="font-title text-lg text-[#5C3A21]">겨울 음식 레시피</h2>
+                        <p class="text-xs text-[#8B5A2B]">1학년 2반 12번 오하율</p>
+                    </div>
+                </div>
+
+                <!-- 서랍 메뉴 목록 -->
+                <nav class="mt-6 space-y-2">
+                    <button onclick="navigateTo('home'); toggleDrawer(false);" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left font-medium text-[#5C3A21] hover:bg-[#EFE5D8] transition">
+                        <svg class="w-5 h-5 text-[#8B5A2B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                        홈 (처음 화면)
+                    </button>
+                    <button onclick="navigateTo('list'); toggleDrawer(false);" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left font-medium text-[#5C3A21] hover:bg-[#EFE5D8] transition">
+                        <svg class="w-5 h-5 text-[#8B5A2B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                        겨울 음식 목록 (100종)
+                    </button>
+                    <button onclick="openAddModal(); toggleDrawer(false);" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left font-medium text-[#5C3A21] hover:bg-[#EFE5D8] transition">
+                        <svg class="w-5 h-5 text-[#8B5A2B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        새 레시피 추가하기
+                    </button>
+                </nav>
+            </div>
+
+            <!-- 서랍 하단 정보 -->
+            <div class="bg-[#EFE5D8] p-3 rounded-xl text-xs text-[#6F4E37]">
+                <p class="font-bold mb-1">🍳 가상 요리 기능 추가!</p>
+                <p>원하는 겨울 음식을 고른 뒤 [가상으로 직접 만들기]를 눌러 4단계로 간편하게 요리해 보세요.</p>
+            </div>
+        </aside>
+
+        <!-- ========================================== -->
+        <!-- 상단 공통 헤더 (홈 화면 제외하고 표시)        -->
+        <!-- ========================================== -->
+        <header id="app-header" class="hidden bg-white border-b-2 border-[#EFE5D8] px-4 py-3 flex items-center justify-between z-20">
+            <!-- 햄버거 메뉴 버튼 -->
+            <button onclick="toggleDrawer(true)" class="p-2 rounded-xl hover:bg-[#FAF6F0] text-[#5C3A21] transition" aria-label="메뉴 열기">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
+
+            <h1 id="header-title" class="font-title text-xl text-[#5C3A21]">겨울 음식 레시피</h1>
+
+            <!-- 홈 바로가기 버튼 -->
+            <button onclick="navigateTo('home')" class="p-2 rounded-xl hover:bg-[#FAF6F0] text-[#8B5A2B] transition" aria-label="홈으로">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                </svg>
+            </button>
+        </header>
+
+        <!-- ========================================== -->
+        <!-- [화면 1] 처음 화면                           -->
+        <!-- ========================================== -->
+        <section id="screen-home" class="flex-1 flex flex-col justify-between p-6 bg-gradient-to-b from-white via-[#FCF9F4] to-[#F3E9DC] relative overflow-hidden">
+            <!-- 좌측 상단 미니 햄버거 메뉴 버튼 -->
+            <div class="flex justify-between items-center z-10">
+                <button onclick="toggleDrawer(true)" class="p-2.5 bg-white/80 backdrop-blur-sm border border-[#E6D5C1] rounded-xl text-[#5C3A21] shadow-sm hover:bg-[#FAF6F0]">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+                <span class="text-xs font-bold px-3 py-1 bg-[#EFE5D8] text-[#6F4E37] rounded-full">1조 웹앱 · 100종 가상 요리</span>
+            </div>
+
+            <!-- 중앙 타이틀 및 일러스트 -->
+            <div class="flex flex-col items-center text-center my-auto z-10">
+                <div class="mb-4">
+                    <h1 class="font-title text-6xl text-[#5C3A21] tracking-wider drop-shadow-sm">겨울</h1>
+                    <p class="font-title text-2xl text-[#8B5A2B] mt-1 tracking-widest">음식 레시피 & 가상 요리</p>
+                </div>
+
+                <!-- 창문과 식탁 일러스트 -->
+                <div class="w-64 h-56 my-2 flex items-center justify-center">
+                    <svg viewBox="0 0 260 220" class="w-full h-full drop-shadow-md">
+                        <g transform="translate(30, 15)">
+                            <rect x="0" y="0" width="76" height="76" rx="6" fill="#EBF4FA" stroke="#8B5A2B" stroke-width="4"/>
+                            <line x1="38" y1="0" x2="38" y2="76" stroke="#8B5A2B" stroke-width="3"/>
+                            <line x1="0" y1="38" x2="76" y2="38" stroke="#8B5A2B" stroke-width="3"/>
+                            <circle cx="15" cy="14" r="2.5" fill="#FFFFFF"/>
+                            <circle cx="27" cy="24" r="2" fill="#FFFFFF"/>
+                            <circle cx="18" cy="52" r="2.5" fill="#FFFFFF"/>
+                            <circle cx="54" cy="18" r="2.5" fill="#FFFFFF"/>
+                            <circle cx="62" cy="28" r="2" fill="#FFFFFF"/>
+                            <circle cx="52" cy="55" r="3" fill="#FFFFFF"/>
+                            <circle cx="64" cy="64" r="2" fill="#FFFFFF"/>
+                        </g>
+
+                        <g transform="translate(20, 75)">
+                            <rect x="85" y="45" width="10" height="65" rx="2" fill="#6F4E37"/>
+                            <rect x="195" y="45" width="10" height="65" rx="2" fill="#6F4E37"/>
+                            <rect x="35" y="75" width="11" height="68" rx="2" fill="#8B5A2B"/>
+                            <rect x="150" y="75" width="11" height="68" rx="2" fill="#8B5A2B"/>
+                            <polygon points="85,20 215,40 165,80 28,60" fill="#C19A6B" stroke="#5C3A21" stroke-width="3.5" stroke-linejoin="round"/>
+                            <polygon points="28,60 165,80 165,90 28,70" fill="#8B5A2B" stroke="#5C3A21" stroke-width="3" stroke-linejoin="round"/>
+                            <polygon points="165,80 215,40 215,50 165,90" fill="#6F4E37" stroke="#5C3A21" stroke-width="3" stroke-linejoin="round"/>
+                            
+                            <ellipse cx="122" cy="48" rx="18" ry="8" fill="#FFFDF9" stroke="#5C3A21" stroke-width="2"/>
+                            <path d="M110,47 C110,36 134,36 134,47" fill="#FFFFFF" stroke="#5C3A21" stroke-width="2"/>
+                            <path d="M116,30 Q113,24 117,19" fill="none" stroke="#A67B5B" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M126,28 Q123,22 127,17" fill="none" stroke="#A67B5B" stroke-width="2" stroke-linecap="round"/>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 하단 '시작하기' 버튼 -->
+            <div class="z-10 pb-2">
+                <button onclick="navigateTo('list')" class="w-full py-4 bg-[#8B5A2B] hover:bg-[#6F4E37] active:scale-[0.98] text-white font-title text-2xl rounded-2xl shadow-lg border-b-4 border-[#5C3A21] transition-all flex items-center justify-center gap-2">
+                    <span>음식 고르고 만들기</span>
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                    </svg>
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- [화면 2] 겨울 음식 목록 & 검색 화면           -->
+        <!-- ========================================== -->
+        <section id="screen-list" class="hidden flex-1 flex flex-col bg-[#FAF6F0] overflow-hidden">
+            
+            <!-- 상단 검색 영역 -->
+            <div class="p-4 bg-white border-b border-[#E6D5C1] shadow-sm">
+                <div class="flex justify-between items-center mb-1.5">
+                    <label for="search-input" class="text-xs font-bold text-[#8B5A2B]">
+                        🔍 만들고 싶은 겨울 음식을 선택하세요
+                    </label>
+                    <span id="recipe-count-badge" class="text-[11px] font-bold text-[#6F4E37] bg-[#FAF6F0] px-2 py-0.5 rounded-full border border-[#E6D5C1]">총 100개</span>
+                </div>
+                <div class="relative flex items-center">
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        oninput="handleSearch(this.value)"
+                        placeholder="예: 코코아, 붕어빵, 떡볶이, 계란빵, 호빵..." 
+                        class="w-full pl-10 pr-10 py-3 bg-[#FAF6F0] border-2 border-[#C19A6B] focus:border-[#5C3A21] focus:bg-white rounded-2xl text-sm text-[#4A3525] placeholder-[#A68A73] outline-none transition"
+                    >
+                    <svg class="w-5 h-5 text-[#8B5A2B] absolute left-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 text-[#A68A73] hover:text-[#5C3A21] p-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 겨울 음식 리스트 컨테이너 -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-3" id="food-list-container">
+                <!-- 자바스크립트로 목록 항목 렌더링 -->
+            </div>
+
+            <!-- 하단 새 레시피 추가 버튼 -->
+            <div class="p-3 bg-white border-t border-[#E6D5C1]">
+                <button onclick="openAddModal()" class="w-full py-2.5 bg-[#EFE5D8] hover:bg-[#E2D2BD] text-[#5C3A21] font-bold text-sm rounded-xl transition flex items-center justify-center gap-1.5">
+                    <span>+ 나만의 겨울 음식 레시피 추가하기</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- [화면 3] 겨울 음식 레시피 상세 & 가상 요리 진입 -->
+        <!-- ========================================== -->
+        <section id="screen-detail" class="hidden flex-1 flex flex-col bg-white overflow-hidden">
+            <!-- 상세 상단 바 -->
+            <div class="px-4 py-3 bg-[#FAF6F0] border-b border-[#E6D5C1] flex items-center justify-between relative">
+                <button onclick="navigateTo('list')" class="flex items-center gap-1 text-sm font-bold text-[#6F4E37] hover:text-[#4A3525] py-1 px-2 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                    목록으로
+                </button>
+
+                <span class="text-xs font-bold text-[#8B5A2B]">레시피 상세보기</span>
+
+                <!-- 더보기 메뉴 버튼 -->
+                <div class="relative">
+                    <button onclick="toggleMoreMenu()" id="more-menu-btn" class="p-2 rounded-xl hover:bg-[#EFE5D8] text-[#5C3A21] transition" aria-label="더보기 메뉴">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                            <circle cx="12" cy="5" r="2"/>
+                            <circle cx="12" cy="12" r="2"/>
+                            <circle cx="12" cy="19" r="2"/>
+                        </svg>
+                    </button>
+
+                    <!-- 더보기 드롭다운 메뉴 -->
+                    <div id="more-dropdown" class="hidden absolute right-0 mt-1 w-36 bg-white rounded-2xl shadow-xl border-2 border-[#D2B48C] py-1.5 z-30">
+                        <button onclick="openEditModal()" class="w-full px-4 py-2.5 text-left text-sm font-bold text-[#5C3A21] hover:bg-[#FAF6F0] flex items-center gap-2">
+                            <svg class="w-4 h-4 text-[#8B5A2B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                            </svg>
+                            수정하기
+                        </button>
+                        <button onclick="resetProgress()" class="w-full px-4 py-2.5 text-left text-xs font-medium text-[#8B5A2B] hover:bg-[#FAF6F0] flex items-center gap-2 border-t border-[#F3E9DC]">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            진행률 초기화
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 레시피 내용 스크롤 영역 -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-5">
+                <!-- 실제 음식 사진 미리보기 카드 -->
+                <div class="w-full h-44 rounded-3xl overflow-hidden border-2 border-[#D2B48C] shadow-sm relative bg-[#FAF6F0]">
+                    <img id="detail-photo" src="" alt="음식 실제 이미지" class="w-full h-full object-cover transition-transform duration-500 hover:scale-105">
+                    <div class="absolute bottom-2.5 right-2.5 bg-black/65 backdrop-blur-sm text-white text-[11px] px-3 py-1 rounded-full font-medium">
+                        📸 완성 예상 이미지
+                    </div>
+                </div>
+
+                <!-- 음식 아이콘 & 제목 카드 -->
+                <div class="bg-[#FAF6F0] border-2 border-[#E6D5C1] rounded-3xl p-4 flex items-center gap-4">
+                    <div id="detail-icon" class="w-16 h-16 bg-white rounded-2xl border border-[#D2B48C] flex items-center justify-center shrink-0 shadow-sm">
+                        <!-- 음식 SVG 아이콘 -->
+                    </div>
+                    <div>
+                        <span id="detail-tag" class="inline-block px-2.5 py-0.5 bg-[#8B5A2B] text-white text-xs font-bold rounded-full mb-1">겨울 간식</span>
+                        <h2 id="detail-title" class="font-title text-2xl text-[#4A3525]">붕어빵</h2>
+                        <p id="detail-desc" class="text-xs text-[#6F4E37] mt-1">겉은 바삭하고 속은 달콤한 겨울 대표 간식</p>
+                    </div>
+                </div>
+
+                <!-- ★ [신규 핵심 기능] 가상 요리 시작하기 배너 버튼 ★ -->
+                <button onclick="startVirtualCooking()" class="w-full py-4 px-5 bg-gradient-to-r from-[#D96B27] to-[#B84E14] hover:from-[#C45D1E] hover:to-[#9E400E] active:scale-[0.98] text-white rounded-2xl shadow-lg border-b-4 border-[#7A3008] transition-all flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <span class="text-3xl bg-white/20 p-2 rounded-xl">🍳</span>
+                        <div class="text-left">
+                            <p class="font-title text-xl tracking-wide">가상으로 직접 만들기</p>
+                            <p class="text-[11px] text-orange-100">재료를 넣고 톡톡 터치해서 간편 완성!</p>
+                        </div>
+                    </div>
+                    <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+                    </svg>
+                </button>
+
+                <!-- 요리 진행률 표시 -->
+                <div class="bg-white border-2 border-[#D2B48C] rounded-2xl p-4 shadow-sm">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm font-bold text-[#5C3A21] flex items-center gap-1.5">
+                            📋 레시피 단계 체크
+                        </span>
+                        <span id="progress-text" class="text-sm font-bold text-[#8B5A2B]">0% (0/4단계)</span>
+                    </div>
+                    <div class="w-full h-3 bg-[#EFE5D8] rounded-full overflow-hidden">
+                        <div id="progress-bar" class="h-full bg-[#8B5A2B] rounded-full transition-all duration-300" style="width: 0%;"></div>
+                    </div>
+                    <p id="progress-status-msg" class="text-xs text-[#8B5A2B] mt-2">위 '가상으로 직접 만들기'를 누르거나 아래 순서를 체크해 보세요!</p>
+                </div>
+
+                <!-- 준비 재료 섹션 -->
+                <div>
+                    <h3 class="font-bold text-base text-[#5C3A21] mb-2.5 flex items-center gap-2">
+                        <span class="w-2 h-5 bg-[#8B5A2B] rounded-full"></span>
+                        준비 재료
+                    </h3>
+                    <div id="detail-ingredients" class="bg-[#FAF6F0] rounded-2xl p-4 text-sm text-[#4A3525] leading-relaxed border border-[#E6D5C1]">
+                        <!-- 재료 목록 -->
+                    </div>
+                </div>
+
+                <!-- 만드는 순서 -->
+                <div>
+                    <h3 class="font-bold text-base text-[#5C3A21] mb-2.5 flex items-center gap-2">
+                        <span class="w-2 h-5 bg-[#8B5A2B] rounded-full"></span>
+                        만드는 순서
+                    </h3>
+                    <div id="detail-steps" class="space-y-2.5 pb-4">
+                        <!-- 단계별 카드 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- [화면 4] ★ 가상 요리하기 체험 화면 ★          -->
+        <!-- ========================================== -->
+        <section id="screen-cook" class="hidden flex-1 flex flex-col bg-gradient-to-b from-[#FFFDF9] to-[#F6ECE0] overflow-hidden">
+            <!-- 상단 바 -->
+            <div class="px-4 py-3 bg-white border-b border-[#E6D5C1] flex items-center justify-between">
+                <button onclick="navigateTo('detail')" class="flex items-center gap-1 text-sm font-bold text-[#6F4E37] hover:text-[#4A3525] py-1 px-2 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                    레시피로
+                </button>
+                <span id="cook-header-name" class="font-title text-lg text-[#5C3A21]">붕어빵 가상 요리</span>
+                <button onclick="resetVirtualCook()" class="text-xs font-bold text-[#8B5A2B] bg-[#FAF6F0] px-2.5 py-1.5 rounded-lg border border-[#E6D5C1] hover:bg-[#EFE5D8]">
+                    다시하기
+                </button>
+            </div>
+
+            <!-- 상단 단계 진행 표시기 -->
+            <div class="px-5 pt-4">
+                <div class="flex justify-between items-center text-xs font-bold text-[#8B5A2B] mb-1.5">
+                    <span id="cook-step-badge">STEP 1 / 4</span>
+                    <span id="cook-percent-badge">0% 완성</span>
+                </div>
+                <div class="w-full h-3 bg-[#E6D5C1] rounded-full overflow-hidden">
+                    <div id="cook-progress-fill" class="h-full bg-gradient-to-r from-[#D96B27] to-[#8B5A2B] rounded-full transition-all duration-300" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- 중앙 가상 조리대 (인터랙티브 캔버스 영역) -->
+            <div class="flex-1 flex flex-col items-center justify-center px-5 py-3 relative">
+                
+                <!-- 조리 상태 안내 말풍선 -->
+                <div class="bg-white border-2 border-[#D2B48C] rounded-2xl px-4 py-2.5 shadow-sm mb-4 text-center max-w-xs relative">
+                    <p id="cook-instruction-title" class="font-title text-lg text-[#5C3A21]">1단계: 재료를 냄비에 넣어요!</p>
+                    <p id="cook-instruction-desc" class="text-xs text-[#6F4E37] mt-0.5">아래 재료 버튼을 눌러 냄비에 쏙 넣어주세요.</p>
+                </div>
+
+                <!-- 조리 도구 & 음식 변화 일러스트 스테이지 -->
+                <div id="cook-stage-box" onclick="handleStageTap()" class="w-60 h-60 bg-white rounded-full border-4 border-[#D2B48C] shadow-inner flex flex-col items-center justify-center relative cursor-pointer select-none transition-transform active:scale-95">
+                    
+                    <!-- 김 모락모락 효과 (조리 중일 때 표시) -->
+                    <div id="cook-steam" class="hidden absolute top-6 flex gap-4 pointer-events-none">
+                        <span class="text-2xl steam-1">♨️</span>
+                        <span class="text-2xl steam-2">♨️</span>
+                    </div>
+
+                    <!-- 메인 요리 오브젝트 (단계에 따라 변화) -->
+                    <div id="cook-visual-center" class="flex flex-col items-center justify-center">
+                        <!-- 자바스크립트로 조리 도구 & 들어간 재료 표시 -->
+                    </div>
+
+                    <!-- 조리 중 불꽃/게이지 표시 -->
+                    <div id="cook-fire-bar" class="hidden mt-3 flex items-center gap-1 bg-[#FFF3E0] px-3 py-1 rounded-full border border-[#F59E0B]">
+                        <span class="text-sm">🔥</span>
+                        <span id="cook-tap-counter" class="text-xs font-bold text-[#B84E14]">터치 0 / 3회</span>
+                    </div>
+                </div>
+
+                <!-- 완성 시 나타나는 축하 카드 (초기엔 숨김) -->
+                <div id="cook-complete-card" class="hidden w-full bg-white border-2 border-[#8B5A2B] rounded-3xl p-4 shadow-lg text-center mt-2 animate-fade-in">
+                    <p class="font-title text-2xl text-[#D96B27] mb-1">🎉 따끈따끈 완성!</p>
+                    <p id="cook-complete-msg" class="text-xs text-[#5C3A21] mb-3">나만의 겨울 음식이 맛있게 완성되었어요!</p>
+                    <div class="flex gap-2">
+                        <button onclick="eatVirtualFood()" class="flex-1 py-3 bg-[#D96B27] hover:bg-[#B84E14] text-white font-title text-lg rounded-xl shadow transition">
+                            😋 한입 먹어보기
+                        </button>
+                        <button onclick="navigateTo('list')" class="py-3 px-4 bg-[#EFE5D8] hover:bg-[#E2D2BD] text-[#5C3A21] font-bold text-sm rounded-xl transition">
+                            다른 요리하기
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 간편 조작 컨트롤러 (재료 선택 버튼 / 액션 버튼) -->
+            <div id="cook-controls-area" class="p-4 bg-white border-t-2 border-[#E6D5C1] rounded-t-3xl shadow-md">
+                <p id="cook-control-label" class="text-xs font-bold text-[#8B5A2B] text-center mb-2.5">👇 아래 버튼을 터치해서 요리해 보세요!</p>
+                <div id="cook-action-buttons" class="grid grid-cols-3 gap-2">
+                    <!-- 단계별 간편 버튼들이 여기에 생성됩니다 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- [모달] 레시피 수정하기 / 새로 추가하기 창     -->
+        <!-- ========================================== -->
+        <div id="edit-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-sm rounded-3xl border-4 border-[#8B5A2B] p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center pb-3 border-b border-[#EFE5D8]">
+                    <h3 id="modal-title" class="font-title text-xl text-[#5C3A21]">겨울 음식 레시피 수정하기</h3>
+                    <button onclick="closeEditModal()" class="text-[#8B5A2B] hover:text-[#4A3525] p-1">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <form id="recipe-form" onsubmit="saveRecipe(event)" class="mt-4 space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-[#5C3A21] mb-1">겨울 음식 이름</label>
+                        <input type="text" id="form-name" required class="w-full px-3.5 py-2.5 bg-[#FAF6F0] border border-[#C19A6B] rounded-xl text-sm focus:outline-none focus:border-[#5C3A21]" placeholder="예: 군고구마">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-[#5C3A21] mb-1">간단한 한 줄 설명</label>
+                        <input type="text" id="form-desc" required class="w-full px-3.5 py-2.5 bg-[#FAF6F0] border border-[#C19A6B] rounded-xl text-sm focus:outline-none focus:border-[#5C3A21]" placeholder="예: 달콤하고 따뜻한 겨울 대표 간식">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-[#5C3A21] mb-1">준비 재료 (쉼표로 구분)</label>
+                        <textarea id="form-ingredients" rows="2" required class="w-full px-3.5 py-2 bg-[#FAF6F0] border border-[#C19A6B] rounded-xl text-sm focus:outline-none focus:border-[#5C3A21]" placeholder="예: 고구마 3개, 물 조금"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-[#5C3A21] mb-1">만드는 순서 (줄바꿈으로 단계 구분)</label>
+                        <textarea id="form-steps" rows="4" required class="w-full px-3.5 py-2 bg-[#FAF6F0] border border-[#C19A6B] rounded-xl text-sm focus:outline-none focus:border-[#5C3A21]" placeholder="1단계 내용을 적으세요&#10;2단계 내용을 적으세요"></textarea>
+                    </div>
+
+                    <div class="pt-2 flex gap-2">
+                        <button type="button" onclick="closeEditModal()" class="flex-1 py-3 bg-[#EFE5D8] text-[#6F4E37] font-bold text-sm rounded-xl hover:bg-[#E2D2BD] transition">
+                            취소
+                        </button>
+                        <button type="submit" class="flex-1 py-3 bg-[#8B5A2B] text-white font-bold text-sm rounded-xl hover:bg-[#6F4E37] transition shadow-md">
+                            저장하기
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 초기 데이터 설정 (겨울 음식 레시피 100개 & 실제 음식 이미지)
+        // ==========================================
+        const foodIcons = {
+            bungeoppang: `<svg viewBox="0 0 64 64" class="w-11 h-11"><path d="M12 32c6-12 22-14 34-6l10-6-4 12 4 12-10-6c-12 8-28 6-34-6z" fill="#D29B63" stroke="#5C3A21" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="30" r="2.5" fill="#5C3A21"/><path d="M28 25c3 4 3 10 0 14M35 24c3 5 3 11 0 16" stroke="#8B5A2B" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>`,
+            tteokbokki: `<svg viewBox="0 0 64 64" class="w-11 h-11"><path d="M10 28h44l-5 18c-1 4-5 6-9 6H24c-4 0-8-2-9-6l-5-18z" fill="#FFFFFF" stroke="#5C3A21" stroke-width="3"/><path d="M13 28c0-4 38-4 38 0" fill="#D94E34" stroke="#5C3A21" stroke-width="2"/><rect x="18" y="22" width="12" height="5" rx="2.5" transform="rotate(-15 18 22)" fill="#FFF3E0" stroke="#5C3A21" stroke-width="2"/><rect x="33" y="21" width="13" height="5" rx="2.5" transform="rotate(12 33 21)" fill="#FFF3E0" stroke="#5C3A21" stroke-width="2"/></svg>`,
+            gyeranppang: `<svg viewBox="0 0 64 64" class="w-11 h-11"><rect x="14" y="22" width="36" height="24" rx="10" fill="#E3B374" stroke="#5C3A21" stroke-width="3"/><ellipse cx="32" cy="27" rx="12" ry="7" fill="#FFFFFF" stroke="#5C3A21" stroke-width="2"/><circle cx="32" cy="27" r="4.5" fill="#F4B41A"/></svg>`,
+            cocoa: `<svg viewBox="0 0 64 64" class="w-11 h-11"><path d="M16 22h26v22c0 5-4 8-9 8H25c-5 0-9-3-9-8V22z" fill="#8B5A2B" stroke="#5C3A21" stroke-width="3"/><path d="M42 26h5c4 0 6 3 6 7s-2 7-6 7h-5" fill="none" stroke="#5C3A21" stroke-width="3"/><ellipse cx="29" cy="22" rx="13" ry="4" fill="#4A2C18" stroke="#5C3A21" stroke-width="2"/><rect x="23" y="19" width="6" height="5" rx="1.5" fill="#FFFFFF"/><rect x="30" y="20" width="5" height="4" rx="1.5" fill="#FFFFFF"/></svg>`,
+            hoppang: `<svg viewBox="0 0 64 64" class="w-11 h-11"><path d="M12 42c0-13 9-22 20-22s20 9 20 22c0 4-4 6-20 6s-20-2-20-6z" fill="#FFFDF9" stroke="#5C3A21" stroke-width="3"/><path d="M26 22c2 3 4 4 6 4s4-1 6-4" fill="none" stroke="#C19A6B" stroke-width="2.5" stroke-linecap="round"/><path d="M22 14q-2-4 1-7M32 12q-2-4 1-7M42 14q-2-4 1-7" fill="none" stroke="#A67B5B" stroke-width="2" stroke-linecap="round"/></svg>`,
+            sweetpotato: `<svg viewBox="0 0 64 64" class="w-11 h-11"><path d="M14 42c-4-6 4-18 18-24s20-4 22 2c2 6-4 18-18 24s-18 4-22-2z" fill="#8E3B59" stroke="#5C3A21" stroke-width="3"/><path d="M26 24l12 12M23 33l16-10" fill="none" stroke="#F4C44E" stroke-width="3" stroke-linecap="round"/></svg>`,
+            eomuk: `<svg viewBox="0 0 64 64" class="w-11 h-11"><path d="M12 30h40l-4 16c-1 4-5 6-9 6H25c-4 0-8-2-9-6l-4-16z" fill="#FFFFFF" stroke="#5C3A21" stroke-width="3"/><line x1="26" y1="12" x2="26" y2="30" stroke="#8B5A2B" stroke-width="3" stroke-linecap="round"/><path d="M22 16q4 2 8 0t8 0M22 22q4 2 8 0t8 0" fill="none" stroke="#E3B374" stroke-width="4" stroke-linecap="round"/></svg>`,
+            hotteok: `<svg viewBox="0 0 64 64" class="w-11 h-11"><ellipse cx="32" cy="34" rx="20" ry="15" fill="#D29B63" stroke="#5C3A21" stroke-width="3"/><ellipse cx="32" cy="33" rx="12" ry="8" fill="#A66A38"/><circle cx="29" cy="32" r="1.5" fill="#F4C44E"/><circle cx="35" cy="34" r="1.5" fill="#F4C44E"/></svg>`,
+            patjuk: `<svg viewBox="0 0 64 64" class="w-11 h-11"><path d="M12 28h40c0 14-8 22-20 22s-20-8-20-22z" fill="#5C3A21" stroke="#3E2513" stroke-width="3"/><ellipse cx="32" cy="28" rx="20" ry="5" fill="#7A3535" stroke="#3E2513" stroke-width="2"/><circle cx="27" cy="28" r="3.5" fill="#FFFFFF"/><circle cx="36" cy="29" r="3.5" fill="#FFFFFF"/></svg>`,
+            chestnut: `<svg viewBox="0 0 64 64" class="w-11 h-11"><path d="M32 14c10 8 18 16 18 26 0 7-8 10-18 10s-18-3-18-10c0-10 8-18 18-26z" fill="#6F3E22" stroke="#4A2814" stroke-width="3"/><path d="M16 42c6 4 26 4 32 0" fill="none" stroke="#D2B48C" stroke-width="4" stroke-linecap="round"/></svg>`,
+            yujacha: `<svg viewBox="0 0 64 64" class="w-11 h-11"><rect x="18" y="20" width="26" height="30" rx="5" fill="#FFFDF5" stroke="#5C3A21" stroke-width="3"/><path d="M19 28h24v18c0 2-2 3-4 3H23c-2 0-4-1-4-3V28z" fill="#F7C948"/><path d="M44 26h4c3 0 5 2 5 6s-2 6-5 6h-4" fill="none" stroke="#5C3A21" stroke-width="3"/><circle cx="28" cy="36" r="4" fill="#F59E0B"/></svg>`,
+            manduguk: `<svg viewBox="0 0 64 64" class="w-11 h-11"><path d="M10 28h44c0 15-9 22-22 22s-22-7-22-22z" fill="#FFFFFF" stroke="#5C3A21" stroke-width="3"/><path d="M20 27c2-6 10-6 12 0-3 3-9 3-12 0z" fill="#F5E6CC" stroke="#5C3A21" stroke-width="2"/><path d="M33 28c2-6 10-6 12 0-3 3-9 3-12 0z" fill="#F5E6CC" stroke="#5C3A21" stroke-width="2"/><circle cx="31" cy="22" r="2" fill="#4D7C0F"/></svg>`,
+            default: `<svg viewBox="0 0 64 64" class="w-11 h-11"><circle cx="32" cy="34" r="18" fill="#EFE5D8" stroke="#5C3A21" stroke-width="3"/><path d="M22 34h20M32 24v20" stroke="#8B5A2B" stroke-width="3" stroke-linecap="round"/></svg>`
+        };
+
+        const photoLibrary = {
+            bungeoppang: "https://images.unsplash.com/photo-1607301406259-dfb186e15de8?auto=format&fit=crop&w=800&q=80",
+            tteokbokki: "https://images.unsplash.com/photo-1635363638580-c2809d049eee?auto=format&fit=crop&w=800&q=80",
+            gyeranppang: "https://images.unsplash.com/photo-1587314168485-3236d6710814?auto=format&fit=crop&w=800&q=80",
+            cocoa: "https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=800&q=80",
+            hoppang: "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=800&q=80",
+            sweetpotato: "https://images.unsplash.com/photo-1596097635121-14b63b7a0c19?auto=format&fit=crop&w=800&q=80",
+            eomuk: "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80",
+            hotteok: "https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=800&q=80",
+            patjuk: "https://images.unsplash.com/photo-1511690656952-34342bb7c2f2?auto=format&fit=crop&w=800&q=80",
+            chestnut: "https://images.unsplash.com/photo-1508061253366-f7da158b6d46?auto=format&fit=crop&w=800&q=80",
+            yujacha: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=800&q=80",
+            manduguk: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=800&q=80",
+            stew: "https://images.unsplash.com/photo-1583224964978-2257b960c3d3?auto=format&fit=crop&w=800&q=80",
+            noodle: "https://images.unsplash.com/photo-1552611052-33e04de081de?auto=format&fit=crop&w=800&q=80",
+            baking: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80",
+            default: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=800&q=80"
+        };
+
+        const coreRecipes = [
+            {
+                id: 1, name: "붕어빵", tag: "겨울 대표 간식", desc: "겉은 바삭하고 속은 달콤한 팥이 가득한 붕어빵",
+                iconKey: "bungeoppang", photoKey: "bungeoppang",
+                ingredients: "박력분 150g, 베이킹파우더 1작은술, 설탕 2큰술, 소금 약간, 우유 180ml, 달걀 1개, 단팥앙금 200g, 식용유 약간",
+                steps: [
+                    "볼에 달걀, 설탕, 우유를 넣고 거품기로 잘 섞어줍니다.",
+                    "박력분과 베이킹파우더를 체에 내려 넣고 덩어리가 없도록 반죽을 만듭니다.",
+                    "달군 붕어빵 팬에 기름을 얇게 바르고 반죽을 1/3 정도 붓습니다.",
+                    "가운데에 단팥앙금을 올린 뒤 반죽을 덮고 앞뒤로 노릇하게 3~4분간 구워 완성합니다."
+                ]
+            },
+            {
+                id: 2, name: "떡볶이", tag: "매콤달콤 분식", desc: "추운 날 호호 불며 먹는 학교 앞 추억의 매콤달콤 떡볶이",
+                iconKey: "tteokbokki", photoKey: "tteokbokki",
+                ingredients: "떡볶이 떡 300g, 사각어묵 2장, 대파 1/2대, 물 400ml, 고추장 2큰술, 고춧가루 1큰술, 설탕 2큰술, 간장 1큰술",
+                steps: [
+                    "딱딱한 떡은 찬물에 10분 정도 담가 불리고, 어묵과 대파는 먹기 좋은 크기로 썹니다.",
+                    "냄비에 물 400ml와 고추장, 고춧가루, 설탕, 간장을 넣고 잘 풀어 끓입니다.",
+                    "양념장이 끓어오르면 떡과 어묵을 넣고 중불에서 저어가며 5분간 끓입니다.",
+                    "국물이 걸쭉해지면 썰어둔 대파를 넣고 1분 더 끓여 그릇에 담아냅니다."
+                ]
+            },
+            {
+                id: 3, name: "계란빵", tag: "따끈한 영양 간식", desc: "폭신폭신한 카스텔라 빵 속에 통달걀이 쏙 들어간 계란빵",
+                iconKey: "gyeranppang", photoKey: "gyeranppang",
+                ingredients: "핫케이크 가루 150g, 우유 100ml, 달걀 4개, 녹인 버터 1큰술, 소금 약간",
+                steps: [
+                    "볼에 달걀 1개와 우유, 녹인 버터, 핫케이크 가루를 넣고 부드럽게 섞어 반죽을 만듭니다.",
+                    "종이컵이나 머핀 틀 안쪽에 버터나 식용유를 살짝 바릅니다.",
+                    "틀의 절반 높이까지 반죽을 채운 뒤, 그 위에 달걀을 1개씩 깨뜨려 올립니다.",
+                    "노른자를 포크로 살짝 찔러주고 전자레인지(약 3분) 또는 오븐(180도 15분)에서 익혀 완성합니다."
+                ]
+            },
+            {
+                id: 4, name: "코코아", tag: "달콤한 겨울 음료", desc: "손이 시릴 때 두 손으로 감싸 쥐고 마시는 진한 핫초코 코코아",
+                iconKey: "cocoa", photoKey: "cocoa",
+                ingredients: "우유 250ml, 코코아 파우더 2큰술, 설탕 1큰술, 다크초콜릿 2조각, 마시멜로 약간",
+                steps: [
+                    "작은 냄비에 우유를 붓고 가장자리가 보글보글할 때까지 약불로 데웁니다.",
+                    "코코아 파우더와 설탕을 넣고 거품기로 덩어리가 남지 않게 잘 저어줍니다.",
+                    "다크초콜릿 조각을 넣어 녹이면 훨씬 더 깊고 진한 맛이 납니다.",
+                    "머그컵에 따뜻하게 따른 뒤 위에 폭신한 마시멜로를 띄워 완성합니다."
+                ]
+            },
+            {
+                id: 5, name: "호빵", tag: "김이 모락모락", desc: "찜기에서 갓 쪄내어 촉촉하고 부드러운 겨울 대표 간식 호빵",
+                iconKey: "hoppang", photoKey: "hoppang",
+                ingredients: "시판 호빵(팥 또는 야채) 2개, 물 200ml, 젖은 키친타월 1장",
+                steps: [
+                    "찜기 바닥에 물을 붓고 끓여 김이 충분히 오르도록 준비합니다.",
+                    "호빵 바닥의 종이를 떼지 않은 상태로 찜기 위에 간격을 두고 올립니다.",
+                    "뚜껑을 덮고 중불에서 약 10~12분 동안 촉촉하게 쪄줍니다.",
+                    "전자레인지를 쓸 때는 물에 적신 키친타월을 호빵 위에 덮어 1분간 데워 맛있게 먹습니다."
+                ]
+            },
+            {
+                id: 6, name: "군고구마", tag: "달콤 포슬포슬", desc: "꿀이 뚝뚝 떨어지는 노란 속살의 겨울 최고 간식 군고구마",
+                iconKey: "sweetpotato", photoKey: "sweetpotato",
+                ingredients: "밤고구마 또는 호박고구마 4개, 물 약간",
+                steps: [
+                    "고구마는 흙을 깨끗이 씻은 뒤 양쪽 끝부분을 1cm 정도씩 잘라냅니다.",
+                    "에어프라이어 바스켓에 종이호일을 깔고 고구마를 겹치지 않게 넣습니다.",
+                    "180도에서 20분 구운 뒤 고구마를 한 번 뒤집어 15~20분 더 구워줍니다.",
+                    "젓가락으로 찔러보아 푹 들어가면 완성! 김치나 우유와 함께 즐깁니다."
+                ]
+            },
+            {
+                id: 7, name: "어묵탕", tag: "뜨끈한 국물 요리", desc: "시원한 무와 다시마 육수에 꼬치 어묵을 푹 끓인 포장마차 어묵탕",
+                iconKey: "eomuk", photoKey: "eomuk",
+                ingredients: "사각어묵 4장, 무 1토막, 대파 1/2대, 다시마 2장, 물 800ml, 국간장 2큰술, 다진 마늘 1/2큰술",
+                steps: [
+                    "냄비에 물 800ml와 나박 썬 무, 다시마를 넣고 10분간 끓여 시원한 육수를 냅니다.",
+                    "사각어묵은 길게 반으로 접어 지그재그 모양으로 나무꼬치에 끼웁니다.",
+                    "육수에서 다시마를 건져내고 국간장과 다진 마늘로 간을 맞춥니다.",
+                    "꼬치 어묵과 어슷 썬 대파를 넣고 5분간 더 보글보글 끓여 따뜻하게 먹습니다."
+                ]
+            },
+            {
+                id: 8, name: "씨앗 호떡", tag: "고소달콤 길거리 간식", desc: "바삭하게 구운 쫄깃한 반죽 속에 달콤한 흑설탕과 견과류가 가득한 호떡",
+                iconKey: "hotteok", photoKey: "hotteok",
+                ingredients: "시판 호떡 믹스 1상자, 따뜻한 물 180ml, 식용유 넉넉히, 해바라기씨·호박씨·땅콩 분태 약간",
+                steps: [
+                    "볼에 따뜻한 물과 이스트, 호떡 믹스를 넣고 주걱으로 5분간 치대어 반죽합니다.",
+                    "손에 식용유를 살짝 바른 뒤 반죽을 떼어 넓게 펴고 흑설탕 믹스와 견과류를 넣습니다.",
+                    "속이 터지지 않도록 끝을 잘 오므려 동그랗게 빚습니다.",
+                    "기름을 두른 약불 팬에 올리고 바닥이 노릇해지면 뒤집어 누르개로 납작하게 눌러 앞뒤로 구워냅니다."
+                ]
+            },
+            {
+                id: 9, name: "동지 팥죽", tag: "전통 겨울 별미", desc: "진하게 쑤어낸 붉은 팥물에 쫀득한 새알심을 동동 띄운 전통 팥죽",
+                iconKey: "patjuk", photoKey: "patjuk",
+                ingredients: "붉은 팥 200g, 불린 찹쌀 100g, 찹쌀가루 100g, 뜨거운 물 4큰술, 소금 1작은술, 설탕 취향껏",
+                steps: [
+                    "깨끗이 씻은 팥을 냄비에 넣고 잠길 만큼 물을 부어 5분간 끓인 뒤 첫 물은 버립니다.",
+                    "새 물 1.2L를 붓고 팥알이 손으로 으깨질 때까지 40분간 푹 삶아 체에 걸러 팥물을 받습니다.",
+                    "찹쌀가루에 뜨거운 물과 소금을 약간 넣고 익반죽하여 동글동글한 새알심을 빚습니다.",
+                    "팥물에 불린 찹쌀을 넣고 저어가며 끓이다가 쌀알이 퍼지면 새알심을 넣고 떠오를 때까지 끓입니다."
+                ]
+            },
+            {
+                id: 10, name: "에어프라이어 군밤", tag: "고소한 겨울 주전부리", desc: "칼집을 내어 구워 껍질이 쏙쏙 잘 까이고 달콤 고소한 군밤",
+                iconKey: "chestnut", photoKey: "chestnut",
+                ingredients: "생밤 300g, 물 500ml, 소금 1작은술",
+                steps: [
+                    "생밤은 물에 30분 정도 담가 껍질을 불린 뒤 물기를 닦아냅니다.",
+                    "밤의 둥근 부분에 칼로 십자(+) 모양의 칼집을 깊숙이 내어줍니다(터짐 방지).",
+                    "에어프라이어에 밤을 넣고 180도에서 15분~20분간 노릇하게 구워줍니다.",
+                    "구워진 밤을 젖은 면포로 5분간 덮어 뜸을 들이면 껍질이 훨씬 잘 벗겨집니다."
+                ]
+            },
+            {
+                id: 11, name: "따뜻한 유자차", tag: "비타민 가득 겨울차", desc: "향긋하고 새콤달콤한 유자청으로 감기 예방에 좋은 따뜻한 전통차",
+                iconKey: "yujacha", photoKey: "yujacha",
+                ingredients: "유자청 2~3큰술, 따뜻한 물 200ml, 잣 5~6알",
+                steps: [
+                    "머그컵에 달콤향긋한 유자청 2~3큰술을 듬뿍 담습니다.",
+                    "팔팔 끓인 뒤 한 김 식힌 따뜻한 물(약 80도) 200ml를 컵에 붓습니다.",
+                    "유자 과육과 시럽이 골고루 섞이도록 티스푼으로 잘 저어줍니다.",
+                    "고소한 잣을 몇 알 띄워 향을 음미하며 따뜻하게 마십니다."
+                ]
+            },
+            {
+                id: 12, name: "떡만둣국", tag: "든든한 겨울 한 그릇", desc: "쫄깃한 가래떡과 속이 꽉 찬 만두를 푹 끓여낸 따뜻한 겨울 식사",
+                iconKey: "manduguk", photoKey: "manduguk",
+                ingredients: "떡국 떡 200g, 냉동 만두 6개, 사골육수 700ml, 달걀 1개, 대파 1/2대, 국간장 1큰술, 김가루 약간",
+                steps: [
+                    "냄비에 육수 700ml를 붓고 센 불에서 팔팔 끓입니다.",
+                    "육수가 끓으면 물에 헹군 떡국 떡과 냉동 만두를 넣고 중불로 줄입니다.",
+                    "국간장으로 간을 맞추고 만두가 위로 떠오를 때까지 약 5분간 끓입니다.",
+                    "풀어둔 달걀물을 빙 둘러 붓고 송송 썬 대파와 김가루를 올려 완성합니다."
+                ]
+            },
+            {
+                id: 13, name: "귤피차 (진피차)", tag: "향긋한 수제 차", desc: "겨울에 많이 먹는 귤의 껍질을 깨끗이 씻어 말려 끓인 향긋한 건강차",
+                iconKey: "yujacha", photoKey: "yujacha",
+                ingredients: "깨끗이 씻어 말린 귤껍질 1줌, 물 500ml, 꿀 1큰술",
+                steps: [
+                    "귤껍질을 베이킹소다와 식초 물에 깨끗이 씻은 뒤 채 썰어 바싹 말립니다.",
+                    "마른 팬에 말린 귤껍질을 약불로 2분간 살짝 덖어 구수한 향을 끌어올립니다.",
+                    "주전자나 냄비에 물 500ml와 귤껍질을 넣고 10분간 은근하게 끓입니다.",
+                    "찻잔에 걸러 따른 뒤 취향에 따라 꿀을 한 스푼 타서 따뜻하게 마십니다."
+                ]
+            },
+            {
+                id: 14, name: "꿀 배숙", tag: "목이 편안한 보양차", desc: "달콤한 배 속에 대추와 생강, 꿀을 넣고 푹 쪄내어 목 건강에 좋은 전통 디저트",
+                iconKey: "patjuk", photoKey: "yujacha",
+                ingredients: "큰 배 1개, 대추 3알, 생강 2쪽, 꿀 2큰술, 잣 약간",
+                steps: [
+                    "배의 윗부분 1/4 지점을 뚜껑처럼 자른 뒤 숟가락으로 가운데 씨 부분을 파냅니다.",
+                    "파낸 배 속 과육은 잘게 다지고, 대추는 씨를 빼서 채 썰고 생강은 얇게 썹니다.",
+                    "속을 파낸 배 안에 다진 과육, 대추, 생강, 꿀 2큰술을 채워 넣고 배 뚜껑을 덮습니다.",
+                    "찜기에 배를 넣고 약 30~40분간 푹 쪄낸 뒤 잣을 올려 숟가락으로 떠먹습니다."
+                ]
+            },
+            {
+                id: 15, name: "감자 수제비", tag: "구수하고 쫄깃한 별미", desc: "포슬포슬한 감자와 쫄깃하게 뜯어 넣은 반죽이 어우러진 따뜻한 겨울 국물 요리",
+                iconKey: "manduguk", photoKey: "noodle",
+                ingredients: "밀가루 2컵, 물 1/2컵, 식용유 1작은술, 감자 1개, 애호박 1/4개, 멸치다시마 육수 800ml, 국간장 1.5큰술",
+                steps: [
+                    "밀가루에 물과 식용유를 넣고 치대어 매끈하게 반죽한 뒤 비닐에 넣어 20분간 숙성합니다.",
+                    "감자와 애호박은 반달 모양으로 썰어 준비합니다.",
+                    "끓는 멸치다시마 육수에 감자를 먼저 넣고 반죽을 한 입 크기로 얇게 떼어 넣습니다.",
+                    "애호박과 국간장을 넣고 반죽이 투명하게 익을 때까지 5분간 더 끓여 완성합니다."
+                ]
+            }
+        ];
+
+        const extraWinterFoods = [
+            ["슈크림 붕어빵", "달콤부드러운 간식", "바삭한 붕어빵 속에 커스터드 슈크림이 가득한 간식", "bungeoppang", "bungeoppang", "박력분 150g, 우유 180ml, 달걀 1개, 커스터드 슈크림 200g, 버터 약간"],
+            ["피자 호빵", "짭짤고소 간식", "토마토 소스와 모짜렐라 치즈가 쭉 늘어나는 인기 호빵", "hoppang", "hoppang", "시판 피자호빵 2개, 젖은 키친타월 1장, 모짜렐라 치즈 약간"],
+            ["야채 호빵", "든든한 간식", "아삭한 채소와 고기 소가 꽉 찬 담백한 야채 호빵", "hoppang", "hoppang", "시판 야채호빵 2개, 찜기용 물 200ml, 간장 식초 소스 약간"],
+            ["고구마 라떼", "달콤한 겨울 음료", "군고구마와 따뜻한 우유를 갈아 만든 고소하고 든든한 라떼", "cocoa", "cocoa", "군고구마 1개, 따뜻한 우유 250ml, 꿀 1큰술, 시나몬 파우더 약간"],
+            ["마시멜로 핫초코", "달콤한 겨울 음료", "진한 코코아 위에 구운 마시멜로를 올린 스모어 스타일 음료", "cocoa", "cocoa", "우유 250ml, 다크초콜릿 40g, 코코아 파우더 1큰술, 마시멜로 4개"],
+            ["생강차 (진저티)", "몸을 녹이는 전통차", "알싸한 생강과 달콤한 꿀이 어우러져 추위를 싹 녹여주는 차", "yujacha", "yujacha", "생강청 2큰술, 뜨거운 물 200ml, 대추 채 썬 것 약간"],
+            ["대추차", "진하고 깊은 전통차", "말린 대추를 푹 고아 걸러낸 달콤하고 걸쭉한 보양 차", "yujacha", "yujacha", "건대추 15알, 물 600ml, 꿀 1큰술, 잣 5알"],
+            ["쌍화차", "기력 회복 전통차", "계피와 대추, 감초 향이 은은하게 퍼지는 따뜻한 겨울 한방차", "yujacha", "yujacha", "쌍화차 분말 1포, 뜨거운 물 150ml, 잣·해바라기씨 약간"],
+            ["모과차", "향긋한 겨울차", "은은한 모과 향이 가득해 목이 칼칼할 때 마시기 좋은 차", "yujacha", "yujacha", "모과청 2큰술, 따뜻한 물 200ml"],
+            ["레몬 생강차", "상큼따뜻 겨울차", "상큼한 레몬과 따뜻한 생강이 만나 비타민을 채워주는 차", "yujacha", "yujacha", "레몬청 1.5큰술, 생강청 1큰술, 따뜻한 물 200ml"],
+            ["김치찌개", "얼큰한 겨울 찌개", "잘 익은 묵은지와 돼지고기를 넣고 보글보글 끓인 국민 찌개", "patjuk", "stew", "묵은지 1/4포기, 돼지고기 150g, 두부 1/2모, 대파 1/2대, 고춧가루 1큰술, 물 500ml"],
+            ["순두부찌개", "부드럽고 얼큰한 찌개", "몽글몽글한 순두부에 달걀 노른자를 톡 터뜨려 먹는 따뜻한 찌개", "patjuk", "stew", "순두부 1봉지, 바지락 80g, 달걀 1개, 고춧가루 1.5큰술, 대파 약간"],
+            ["부대찌개", "푸짐한 전골 요리", "햄, 소시지, 김치, 라면사리를 넣고 얼큰하게 끓인 겨울 전골", "patjuk", "stew", "스팸 100g, 비엔나 소시지 5개, 김치 1컵, 라면사리 1/2개, 사골육수 600ml, 고추장 1큰술"],
+            ["된장찌개", "구수한 집밥 찌개", "두부와 애호박, 감자를 넣고 구수하게 끓여낸 따뜻한 된장찌개", "patjuk", "stew", "된장 2큰술, 두부 1/2모, 애호박 1/3개, 감자 1/2개, 대파 1/2대, 멸치육수 500ml"],
+            ["참치 김치찌개", "초간단 겨울 찌개", "고소한 참치 통조림과 묵은지로 10분 만에 끓이는 든든한 찌개", "patjuk", "stew", "묵은지 1컵, 참치캔 1개, 양파 1/4개, 대파 1/2대, 고춧가루 1큰술, 물 400ml"],
+            ["김치콩나물국", "시원개운 국물 요리", "아삭한 콩나물과 김치를 넣고 개운하게 끓인 따뜻한 해장국", "manduguk", "stew", "콩나물 150g, 신김치 1/2컵, 대파 1/2대, 다진 마늘 1/2큰술, 멸치육수 700ml"],
+            ["소고기 무국", "맑고 시원한 국", "달큰한 겨울 무와 소고기를 푹 끓여 깊고 맑은 국물 요리", "manduguk", "stew", "소고기 국거리 150g, 무 200g, 대파 1/2대, 국간장 1.5큰술, 참기름 1큰술, 물 800ml"],
+            ["미역국", "따뜻한 영양 국", "부드럽게 불린 미역과 소고기를 볶아 진하게 끓인 따뜻한 국", "manduguk", "stew", "건미역 15g, 소고기 100g, 참기름 1큰술, 국간장 2큰술, 다진 마늘 1/2큰술, 물 800ml"],
+            ["북엇국", "구수한 뽀얀 국물", "들기름에 볶은 북어채에 달걀을 풀어 끓인 속이 풀리는 따뜻한 국", "manduguk", "stew", "북어채 1줌, 달걀 1개, 무 1토막, 들기름 1큰술, 국간장 1큰술, 물 700ml"],
+            ["시금치 된장국", "달큰한 겨울 국", "겨울철에 더욱 달고 맛있는 시금치를 넣은 구수한 된장국", "manduguk", "stew", "시금치 1/2단, 된장 1.5큰술, 멸치다시마 육수 600ml, 다진 마늘 1/2큰술, 대파 약간"],
+            ["칼국수", "뜨끈한 면 요리", "멸치육수에 쫄깃한 칼국수 면과 애호박, 감자를 넣어 끓인 국수", "manduguk", "noodle", "칼국수 생면 200g, 애호박 1/4개, 감자 1/2개, 대파 1/2대, 멸치육수 800ml, 국간장 1큰술"],
+            ["바지락 칼국수", "시원한 해물 면 요리", "바지락에서 우러난 감칠맛이 일품인 겨울철 인기 칼국수", "manduguk", "noodle", "바지락 200g, 칼국수 면 200g, 애호박 1/4개, 청양고추 1개, 물 800ml, 다진 마늘 1/2큰술"],
+            ["팥칼국수", "고소달콤 겨울 면", "진한 팥 국물에 칼국수 면을 넣어 끓여낸 별미 겨울 음식", "patjuk", "noodle", "팥 200g, 칼국수 면 200g, 물 1L, 소금 1작은술, 설탕 취향껏"],
+            ["잔치국수", "따뜻한 멸치국수", "진한 멸치육수에 소면을 말아 달걀 지단과 김가루를 올린 국수", "manduguk", "noodle", "소면 150g, 멸치육수 700ml, 달걀 1개, 애호박 약간, 김가루, 양념간장"],
+            ["김치말이 온국수", "새콤따뜻 국수", "따뜻한 멸치육수에 송송 썬 김치와 소면을 말아 먹는 겨울 국수", "manduguk", "noodle", "소면 150g, 신김치 1/2컵, 멸치육수 600ml, 참기름 1작은술, 통깨 약간"],
+            ["냄비 우동", "휴게소 감성 우동", "뚝배기나 냄비에 오동통한 우동면과 어묵, 유부를 넣은 겨울 우동", "eomuk", "noodle", "우동 사리 1개, 유부 2장, 사각어묵 1장, 대파 약간, 우동 장국 400ml, 고춧가루 약간"],
+            ["김치 우동", "얼큰시원 우동", "우동 국물에 잘 익은 김치를 넣어 개운하고 얼큰하게 끓인 우동", "eomuk", "noodle", "우동 사리 1개, 신김치 1/2컵, 어묵 1장, 멸치육수 500ml, 국간장 1큰술"],
+            ["라면 (계란 톡)", "추운 날 최고의 간식", "찬바람 불 때 보글보글 끓여 달걀을 풀어 먹는 국민 라면", "tteokbokki", "noodle", "봉지라면 1개, 물 550ml, 달걀 1개, 대파 1/3대"],
+            ["치즈 라면", "고소매콤 라면", "얼큰한 라면 위에 체다 슬라이스 치즈를 올려 녹여 먹는 라면", "tteokbokki", "noodle", "봉지라면 1개, 물 500ml, 슬라이스 치즈 1장, 대파 약간"],
+            ["떡라면", "든든한 분식 라면", "쫄깃한 떡국 떡을 함께 넣어 끓여 식사로도 든든한 떡라면", "tteokbokki", "noodle", "봉지라면 1개, 떡국 떡 1줌, 물 550ml, 달걀 1개, 대파 약간"],
+            ["달고나", "추억의 설탕 간식", "국자에 설탕을 녹여 소다를 넣고 부풀려 모양을 찍어 먹는 간식", "hotteok", "baking", "백설탕 2큰술, 식소다 1꼬집, 국자, 누르개"],
+            ["가래떡 구이", "겉바속쫄 겨울 간식", "프라이팬에 노릇하게 구운 가래떡을 조청이나 꿀에 찍어 먹는 간식", "tteokbokki", "baking", "가래떡 2줄, 식용유 약간, 꿀 또는 조청 2큰술, 콩고물 약간"],
+            ["인절미 토스트", "고소달콤 카페 간식", "식빵 사이에 쫄깃한 인절미 떡과 콩고물, 연유를 넣어 구운 토스트", "gyeranppang", "baking", "식빵 2장, 인절미 4조각, 콩고물 2큰술, 연유 1큰술, 버터 1조각"],
+            ["마시멜로 스모어 딥", "달콤바삭 오븐 간식", "초콜릿 위에 마시멜로를 덮어 구운 뒤 크래커에 찍어 먹는 디저트", "cocoa", "baking", "다크초콜릿 100g, 마시멜로 10개, 통밀 크래커 1봉지"],
+            ["시나몬 애플파이", "향긋한 겨울 베이킹", "달콤하게 졸인 사과와 계피 향이 어우러진 바삭한 수제 파이", "hotteok", "baking", "식빵 4장, 사과 1개, 설탕 2큰술, 시나몬 파우더 1/2작은술, 버터 1큰술"],
+            ["허니버터 브레드", "달콤촉촉 빵 간식", "두꺼운 식빵에 꿀과 버터를 발라 굽고 생크림을 올린 겨울 간식", "gyeranppang", "baking", "통식빵 1조각, 버터 2큰술, 꿀 2큰술, 생크림, 시나몬 가루"],
+            ["프렌치 토스트", "부드러운 아침 간식", "달걀과 우유에 적신 식빵을 버터에 노릇하게 구워 설탕을 뿌린 토스트", "gyeranppang", "baking", "식빵 2장, 달걀 2개, 우유 4큰술, 버터 1큰술, 설탕 또는 메이플시럽"],
+            ["콘치즈", "고소달콤 철판 간식", "달콤한 옥수수 알갱이에 마요네즈와 모짜렐라 치즈를 듬뿍 올려 구운 간식", "gyeranppang", "baking", "스위트콘 1캔, 마요네즈 2큰술, 설탕 1작은술, 모짜렐라 치즈 1컵, 버터 약간"],
+            ["감자전", "바삭고소 겨울 전", "강판에 간 감자를 노릇하게 부쳐 간장에 찍어 먹는 고소한 전", "hotteok", "baking", "감자 3개, 소금 1/2작은술, 식용유 넉넉히, 초간장"],
+            ["김치전", "매콤바삭 인기 전", "잘 익은 김치를 송송 썰어 바삭하게 부쳐낸 비 오는 날·눈 오는 날 전", "hotteok", "baking", "신김치 1컵, 부침가루 1컵, 물 3/4컵, 김칫국물 3큰술, 식용유"],
+            ["고구마 맛탕", "바삭달콤 영양 간식", "노릇하게 튀긴 고구마에 달콤한 설탕 시럽을 입힌 바삭한 맛탕", "sweetpotato", "baking", "고구마 2개, 설탕 3큰술, 식용유 넉넉히, 검은깨 약간"],
+            ["고구마 치즈볼", "쫀득고소 간식", "으깬 고구마 속에 모짜렐라 치즈를 넣고 동그랗게 빚어 구운 간식", "sweetpotato", "baking", "찐 고구마 2개, 찹쌀가루 3큰술, 모짜렐라 치즈, 꿀 1큰술"],
+            ["고구마 빠스", "바삭한 설탕 코팅", "겉은 사탕처럼 바삭하고 속은 촉촉한 중화풍 고구마 디저트", "sweetpotato", "baking", "고구마 2개, 설탕 4큰술, 물 2큰술, 식용유"],
+            ["고구마 스프", "부드러운 겨울 스프", "달콤한 고구마와 우유, 버터를 끓여 부드럽게 갈아낸 따뜻한 스프", "sweetpotato", "stew", "찐 고구마 2개, 우유 300ml, 버터 1큰술, 소금 1꼬집"],
+            ["단호박 죽", "달콤하고 부드러운 죽", "노란 단호박을 푹 쪄서 찹쌀가루와 함께 쑤어낸 영양 만점 죽", "patjuk", "patjuk", "단호박 1/2통, 찹쌀가루 3큰술, 물 400ml, 소금 1/2작은술, 설탕 1큰술"],
+            ["전복죽", "고소한 보양 죽", "참기름에 볶은 전복과 불린 쌀을 푹 끓여낸 든든한 겨울 보양식", "patjuk", "patjuk", "전복 2마리, 불린 쌀 1컵, 참기름 1.5큰술, 물 800ml, 국간장 1큰술"],
+            ["야채죽", "속이 편안한 죽", "당근, 애호박, 버섯을 잘게 다져 넣고 부드럽게 끓인 따뜻한 죽", "patjuk", "patjuk", "불린 쌀 1컵, 당근·애호박·표고버섯 약간씩, 참기름 1큰술, 물 800ml"],
+            ["소고기 야채죽", "영양 가득 한 그릇", "다진 소고기와 채소를 볶아 쌀과 함께 푹 끓인 든든한 죽", "patjuk", "patjuk", "다진 소고기 80g, 불린 쌀 1컵, 당근·애호박 약간, 참기름, 물 800ml"],
+            ["흑임자 죽", "고소하고 진한 전통죽", "검은깨를 곱게 갈아 찹쌀과 함께 쑤어낸 고소한 겨울 별미 죽", "patjuk", "patjuk", "흑임자(검은깨) 1/2컵, 찹쌀가루 1/2컵, 물 600ml, 소금, 꿀"],
+            ["잣죽", "은은하고 고소한 죽", "고소한 잣을 곱게 갈아 쌀과 함께 끓여낸 부드러운 전통 죽", "patjuk", "patjuk", "잣 1/2컵, 불린 쌀 1/2컵, 물 500ml, 소금 약간"],
+            ["밀푀유 나베", "화려한 겨울 전골", "배추와 깻잎, 소고기를 겹겹이 쌓아 육수에 끓여 먹는 따뜻한 전골", "manduguk", "stew", "알배추 1/2통, 깻잎 15장, 샤브샤브용 소고기 250g, 숙주 1봉지, 멸치다시마 육수 800ml"],
+            ["소고기 샤브샤브", "담백따뜻 국물 요리", "끓는 육수에 신선한 채소와 얇은 소고기를 살짝 익혀 먹는 요리", "manduguk", "stew", "샤브샤브용 소고기 250g, 청경채·배추·버섯 모둠, 육수 1L, 칠리·땅콩소스"],
+            ["만두전골", "얼큰푸짐 전골", "속이 꽉 찬 만두와 버섯, 배추를 넣고 보글보글 끓인 겨울 전골", "manduguk", "stew", "냉동 만두 8개, 배추 4장, 느타리버섯 1줌, 대파 1대, 사골육수 800ml, 다대기 1큰술"],
+            ["김치찜", "밥도둑 겨울 찜요리", "묵은지와 돼지고기를 푹 쪄내어 찢어 먹는 깊은 맛의 겨울 요리", "patjuk", "stew", "묵은지 1/2포기, 돼지고기 목살 300g, 양파 1/2개, 대파 1대, 고춧가루 1큰술, 물 400ml"],
+            ["닭볶음탕", "매콤달콤 밥반찬", "닭고기와 감자, 당근을 매콤달콤한 양념에 자작하게 끓인 요리", "tteokbokki", "stew", "닭볶음탕용 닭 600g, 감자 2개, 당근 1/2개, 고추장 2큰술, 간장 4큰술, 설탕 2큰술"],
+            ["갈비탕", "진하고 깊은 보양탕", "소갈비를 푹 고아 맑고 진한 국물에 당면을 넣어 먹는 겨울 보양식", "manduguk", "stew", "소갈비 500g, 무 1토막, 대파 1대, 불린 당면 1줌, 국간장 2큰술, 물 1.5L"],
+            ["설렁탕 (소면 사리)", "뽀얀 사골 국물", "진한 사골 육수에 소면과 대파를 듬뿍 넣어 먹는 따뜻한 겨울 국밥", "manduguk", "stew", "시판 사골곰탕 1팩, 소면 1줌, 대파 1/2대, 소금, 후추, 깍두기"],
+            ["감자탕", "구수얼큰 뼈해장국", "돼지 등뼈와 우거지, 감자를 들깨가루와 함께 푹 끓인 겨울 별미", "patjuk", "stew", "돼지 등뼈 600g, 감자 2개, 삶은 우거지 150g, 된장 2큰술, 고춧가루 2큰술, 들깨가루 3큰술"],
+            ["추어탕", "원기 회복 보양탕", "곱게 간 미꾸라지에 우거지와 들깨가루를 넣고 끓인 구수한 탕", "patjuk", "stew", "추어탕 밀키트 200g, 우거지 150g, 된장 2큰술, 들깨가루 2큰술, 부추 약간"],
+            ["콩비지찌개", "고소담백 겨울 찌개", "곱게 간 콩비지와 신김치, 돼지고기를 넣고 끓인 고소한 찌개", "patjuk", "stew", "콩비지 300g, 신김치 1컵, 돼지고기 100g, 새우젓 1큰술, 대파 1/2대, 물 300ml"],
+            ["궁중 떡볶이", "달콤짭짤 간장 떡볶이", "고추장 대신 간장 양념에 소고기와 채소를 넣어 볶은 담백한 떡볶이", "tteokbokki", "tteokbokki", "가래떡 300g, 소고기 100g, 양파 1/2개, 표고버섯 2개, 간장 3큰술, 설탕 1.5큰술, 참기름"],
+            ["로제 떡볶이", "부드럽고 매콤한 떡볶이", "매콤한 떡볶이 소스에 우유와 생크림, 치즈를 넣은 인기 분식", "tteokbokki", "tteokbokki", "떡볶이 떡 250g, 우유 200ml, 고추장 1.5큰술, 고춧가루 1큰술, 슬라이스 치즈 1장, 비엔나 소시지"],
+            ["기름 떡볶이", "바삭쫄깃 통인시장 스타일", "국물 없이 고춧가루와 간장 양념으로 기름에 달달 볶아낸 떡볶이", "tteokbokki", "tteokbokki", "밀떡 250g, 고춧가루 1.5큰술, 간장 1큰술, 설탕 1큰술, 식용유 2큰술, 참기름 1큰술"],
+            ["짜장 떡볶이", "달콤고소 아이들 인기 메뉴", "춘장 소스를 넣어 달콤하고 진한 맛이 매력적인 짜장 떡볶이", "tteokbokki", "tteokbokki", "떡볶이 떡 250g, 어묵 2장, 짜장 분말 3큰술, 설탕 1큰술, 양배추 1줌, 물 350ml"],
+            ["소떡소떡", "휴게소 대표 간식", "소시지와 떡을 번갈아 끼워 노릇하게 구운 뒤 달콤매콤 소스를 바른 간식", "tteokbokki", "tteokbokki", "떡볶이 떡 8개, 비엔나 소시지 8개, 케첩 1큰술, 고추장 1/2큰술, 올리고당 1큰술"],
+            ["어묵 꼬치 볶음", "단짠단짠 밥반찬", "사각어묵을 간장과 올리고당 양념에 윤기 나게 볶아낸 국민 반찬", "eomuk", "eomuk", "사각어묵 3장, 양파 1/4개, 간장 2큰술, 올리고당 1.5큰술, 다진 마늘 1/2큰술, 통깨"],
+            ["물떡 (부산 어묵)", "쫄깃한 가래떡 어묵", "따끈한 어묵 국물에 가래떡 꼬치를 푹 익혀 양념간장에 찍어 먹는 별미", "eomuk", "eomuk", "가래떡 꼬치 3개, 사각어묵 2장, 멸치다시마 육수 600ml, 양념간장"],
+            ["유부 주머니 전골", "귀여운 겨울 전골", "당면과 채소를 채운 유부 주머니를 어묵탕 육수에 끓인 요리", "eomuk", "eomuk", "유부 주머니 4개, 사각어묵 2장, 쑥갓 약간, 우동 육수 600ml"],
+            ["오징어 뭇국", "시원칼칼 국물", "오징어와 무를 넣고 칼칼하고 시원하게 끓인 겨울철 인기 국물", "manduguk", "stew", "오징어 1마리, 무 150g, 대파 1/2대, 고춧가루 1큰술, 국간장 1.5큰술, 물 700ml"],
+            ["굴국밥", "바다의 우유 겨울 별미", "제철 맞은 싱싱한 생굴과 무, 부추를 넣고 시원하게 끓인 국밥", "manduguk", "stew", "생굴 150g, 무 100g, 부추 1줌, 달걀 1개, 멸치육수 600ml, 새우젓 1/2큰술"],
+            ["꼬막 비빔밥", "제철 꼬막 요리", "겨울에 살이 꽉 찬 꼬막을 삶아 매콤달콤 양념장에 비벼 먹는 밥", "patjuk", "patjuk", "삶은 꼬막살 150g, 밥 1공기, 부추 1줌, 간장 2큰술, 고춧가루 1큰술, 참기름 1큰술"],
+            ["매생이 굴국", "부드럽고 향긋한 겨울국", "겨울 제철 매생이와 굴을 넣고 끓여 부드럽게 넘어가는 건강 국", "manduguk", "stew", "매생이 100g, 생굴 100g, 참기름 1큰술, 국간장 1큰술, 멸치육수 600ml"],
+            ["동태찌개", "얼큰시원 겨울 생선찌개", "동태와 무, 두부, 미나리를 넣고 얼큰하게 끓인 겨울철 대표 찌개", "patjuk", "stew", "동태 1마리 토막, 무 150g, 두부 1/2모, 고춧가루 2큰술, 된장 1/2큰술, 물 700ml"],
+            ["알탕", "톡톡 터지는 얼큰 찌개", "명란과 곤이, 콩나물을 넣고 칼칼하게 끓여낸 겨울철 별미 탕", "patjuk", "stew", "명란·곤이 200g, 콩나물 100g, 무 100g, 고춧가루 2큰술, 다진 마늘 1큰술, 물 700ml"],
+            ["배추된장국", "달큰한 알배추 국", "겨울철에 더욱 달고 아삭한 알배추를 넣고 끓인 구수한 된장국", "manduguk", "stew", "알배추 5장, 된장 2큰술, 멸치육수 700ml, 다진 마늘 1/2큰술, 대파 1/2대"],
+            ["크림 스튜", "따뜻한 일본식 스튜", "닭고기와 감자, 당근, 브로콜리를 넣고 부드러운 크림 소스로 끓인 스튜", "manduguk", "stew", "닭가슴살 150g, 감자 1개, 당근 1/3개, 브로콜리 약간, 우유 300ml, 버터 2큰술, 밀가루 2큰술"],
+            ["토마토 비프 스튜", "진하고 따뜻한 서양식 스튜", "소고기와 채소를 토마토 소스에 뭉근하게 끓여 빵과 함께 먹는 요리", "patjuk", "stew", "소고기 200g, 토마토 홀 1캔, 감자 1개, 당근 1/2개, 양파 1/2개, 월계수잎 1장"],
+            ["양송이 크림 스프", "고소한 식전 스프", "버터에 볶은 양송이버섯과 우유를 끓여 만든 부드러운 겨울 스프", "cocoa", "stew", "양송이버섯 5개, 양파 1/4개, 우유 300ml, 버터 1.5큰술, 밀가루 1.5큰술, 소금·후추"],
+            ["옥수수 스프", "달콤고소 컵스프 스타일", "달콤한 옥수수 크림과 우유를 끓여 크루통을 띄워 먹는 따뜻한 스프", "yujacha", "stew", "스위트콘 1컵, 우유 300ml, 버터 1큰술, 밀가루 1큰술, 소금 1꼬집"],
+            ["프렌치 어니언 스프", "치즈가 듬뿍 올라간 스프", "캐러멜라이징한 양파를 푹 끓인 뒤 바게트와 치즈를 올려 구운 스프", "gyeranppang", "stew", "양파 2개, 버터 2큰술, 치킨스톡 육수 500ml, 바게트 2조각, 모짜렐라 치즈"],
+            ["군만두", "겉바속촉 겨울 간식", "프라이팬에 바삭하게 구워 초간장에 찍어 먹는 따끈한 군만두", "manduguk", "baking", "냉동 만두 8개, 식용유 2큰술, 물 3큰술, 초간장"],
+            ["찐만두", "촉촉한 겨울 간식", "찜기에서 김을 쏘여 촉촉하고 부드럽게 쪄낸 고기·김치 찐만두", "hoppang", "hoppang", "냉동 만두 8개, 찜기용 물 200ml, 간장 식초 소스"],
+            ["비빔만두", "매콤새콤 분식 메뉴", "바삭하게 구운 납작만두에 매콤새콤한 야채무침을 곁들여 먹는 별미", "manduguk", "tteokbokki", "납작만두 6장, 양배추·당근 채 썬 것 1컵, 고추장 1.5큰술, 식초 1큰술, 설탕 1큰술"],
+            ["회오리 감자", "바삭짭짤 길거리 간식", "감자를 회오리 모양으로 썰어 튀긴 뒤 치즈 시즈닝을 뿌린 간식", "sweetpotato", "baking", "감자 2개, 나무꼬치 2개, 식용유, 체다치즈 시즈닝 가루"],
+            ["치즈 스틱", "쭉 늘어나는 고소 간식", "바삭한 튀김옷 속에 고소한 스트링 치즈가 가득한 인기 간식", "gyeranppang", "baking", "스트링 치즈 4개, 만두피 4장, 식용유, 케첩"],
+            ["핫도그", "케첩·설탕 듬뿍 간식", "소시지에 반죽을 입혀 바삭하게 튀긴 뒤 설탕과 케첩을 뿌린 간식", "gyeranppang", "baking", "프랑크 소시지 3개, 핫케이크 가루 150g, 우유 100ml, 빵가루, 설탕, 케첩"],
+            ["꽈배기 도넛", "쫄깃달콤 시장 간식", "꽈배기 모양으로 꼬아 튀긴 반죽에 설탕과 시나몬 가루를 묻힌 간식", "hotteok", "baking", "강력분 200g, 따뜻한 우유 100ml, 드라이이스트 4g, 설탕, 버터, 식용유"],
+            ["찹쌀 도넛", "쫀득한 팥 도넛", "찹쌀 반죽 속에 달콤한 팥앙금을 넣고 노릇하게 튀겨 설탕을 묻힌 간식", "hoppang", "baking", "찹쌀가루 200g, 뜨거운 물 120ml, 단팥앙금 150g, 설탕, 식용유"],
+            ["단팥죽", "달콤한 디저트 죽", "진하게 끓인 단팥에 쫄깃한 새알심과 밤 조림을 올린 달콤한 디저트", "patjuk", "patjuk", "통단팥 캔 1개, 물 200ml, 찹쌀떡 4조각, 소금 1꼬집, 계피가루 약간"],
+            ["수정과", "알싸달콤 전통 음료", "계피와 생강을 달인 물에 곶감과 잣을 띄워 시원·따뜻하게 마시는 전통차", "yujacha", "yujacha", "계피 30g, 생강 30g, 흑설탕 1/2컵, 물 1.5L, 곶감 2개, 잣 약간"],
+            ["식혜", "달콤한 전통 음료", "엿기름 물에 밥알을 삭혀 달콤하게 끓여낸 우리의 전통 음료", "yujacha", "yujacha", "엿기름 티백 1개, 밥 1공기, 설탕 1/2컵, 물 1.5L, 잣 약간"],
+            ["귤 탕후루", "바삭달콤 겨울 과일 간식", "겨울 대표 과일 귤에 바삭한 설탕 시럽을 얇게 입힌 인기 간식", "yujacha", "baking", "작은 귤 6개, 설탕 100g, 물 50ml, 나무꼬치 2개"],
+            ["딸기 탕후루", "상큼바삭 겨울 간식", "겨울 제철 딸기에 얇고 투명한 설탕 코팅을 입혀 바삭하게 즐기는 간식", "yujacha", "baking", "딸기 8개, 설탕 100g, 물 50ml, 나무꼬치 2개"],
+            ["구운 귤", "달콤함이 두 배", "귤을 에어프라이어나 프라이팬에 구워 신맛은 줄고 단맛이 깊어진 별미", "yujacha", "baking", "귤 4개, 종이호일"],
+            ["곶감 호두말이", "고소달콤 고급 다과", "달콤한 곶감 속에 고소한 호두를 넣고 돌돌 말아 썰어 먹는 겨울 다과", "chestnut", "baking", "곶감 4개, 호두 8알"],
+            ["밤 조림 (보늬밤)", "달콤촉촉 겨울 디저트", "속껍질을 살린 밤을 설탕과 조청에 은근하게 졸여낸 고급 간식", "chestnut", "chestnut", "생밤 300g, 설탕 150g, 간장 1큰술, 물 500ml"],
+            ["카라멜 팝콘", "달콤바삭 영화관 간식", "집에서 영화 보며 즐기는 달콤하고 바삭한 수제 카라멜 팝콘", "chestnut", "baking", "팝콘용 옥수수 1/2컵, 설탕 4큰술, 버터 2큰술, 물 2큰술"],
+            ["뱅쇼 (무알코올)", "유럽식 겨울 온음료", "포도주스에 오렌지, 사과, 시나몬 스틱을 넣고 따뜻하게 끓인 겨울 음료", "cocoa", "yujacha", "포도주스 500ml, 오렌지 1/2개, 사과 1/2개, 시나몬 스틱 1개, 꿀 1큰술"],
+            ["차이 티 라떼", "향긋한 스파이스 밀크티", "진하게 우린 홍차에 따뜻한 우유와 시나몬 향을 더한 겨울 밀크티", "cocoa", "cocoa", "홍차 티백 2개, 우유 200ml, 물 100ml, 설탕 1.5큰술, 시나몬 파우더"],
+            ["말차 라떼", "쌉싸름달콤 따뜻한 라떼", "향긋한 녹차(말차) 가루와 따뜻한 스팀 우유가 어우러진 겨울 음료", "cocoa", "cocoa", "말차 파우더 1.5작은술, 따뜻한 물 30ml, 따뜻한 우유 200ml, 꿀 1큰술"]
+        ];
+
+        const recipes = [
+            ...coreRecipes.map(r => ({
+                ...r,
+                photoUrl: photoLibrary[r.photoKey] || photoLibrary.default,
+                completedSteps: []
+            })),
+            ...extraWinterFoods.map((item, index) => {
+                const [name, tag, desc, iconKey, photoKey, ingredients] = item;
+                return {
+                    id: 16 + index,
+                    name,
+                    tag,
+                    desc,
+                    iconKey,
+                    photoKey,
+                    photoUrl: photoLibrary[photoKey] || photoLibrary.default,
+                    ingredients,
+                    steps: [
+                        `준비한 재료(${ingredients.split(',')[0]} 등)를 깨끗이 손질하여 알맞은 크기로 준비합니다.`,
+                        `냄비나 팬을 예열한 뒤 주재료를 넣고 중불에서 정성껏 조리합니다.`,
+                        `양념이나 육수, 부재료를 넣고 맛이 잘 어우러지도록 은근하게 익혀줍니다.`,
+                        `접시나 컵에 먹음직스럽게 담아 따뜻할 때 맛있게 즐깁니다.`
+                    ],
+                    completedSteps: []
+                };
+            })
+        ];
+
+        let currentRecipeId = null;
+        let isEditMode = false;
+
+        // ==========================================
+        // 2. 화면 전환 및 내비게이션
+        // ==========================================
+        function navigateTo(screenName) {
+            const screens = ['home', 'list', 'detail', 'cook'];
+            screens.forEach(s => {
+                document.getElementById(`screen-${s}`).classList.add('hidden');
+            });
+
+            document.getElementById(`screen-${screenName}`).classList.remove('hidden');
+
+            const header = document.getElementById('app-header');
+            if (screenName === 'home' || screenName === 'cook') {
+                header.classList.add('hidden');
+            } else {
+                header.classList.remove('hidden');
+                document.getElementById('header-title').textContent = 
+                    screenName === 'list' ? '겨울 음식 레시피' : '레시피 만들기';
+            }
+
+            if (screenName === 'list') {
+                const currentQuery = document.getElementById('search-input').value;
+                renderFoodList(currentQuery);
+            }
+            closeMoreMenu();
+        }
+
+        function toggleDrawer(open) {
+            const drawer = document.getElementById('drawer-menu');
+            const backdrop = document.getElementById('drawer-backdrop');
+            if (open) {
+                backdrop.classList.remove('hidden');
+                drawer.classList.remove('-translate-x-full');
+            } else {
+                backdrop.classList.add('hidden');
+                drawer.classList.add('-translate-x-full');
+            }
+        }
+
+        // ==========================================
+        // 3. 검색 입력창 & 목록 항목 렌더링
+        // ==========================================
+        function handleSearch(query) {
+            const clearBtn = document.getElementById('clear-search-btn');
+            if (query.trim().length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            renderFoodList(query);
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            input.value = '';
+            handleSearch('');
+            input.focus();
+        }
+
+        function renderFoodList(filterQuery = '') {
+            const container = document.getElementById('food-list-container');
+            const countBadge = document.getElementById('recipe-count-badge');
+            const trimmed = filterQuery.trim().toLowerCase();
+
+            const filtered = recipes.filter(item => 
+                item.name.toLowerCase().includes(trimmed) || 
+                item.tag.toLowerCase().includes(trimmed) ||
+                item.desc.toLowerCase().includes(trimmed)
+            );
+
+            countBadge.textContent = trimmed ? `검색 ${filtered.length}개` : `총 ${filtered.length}개`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 px-4 bg-white rounded-3xl border-2 border-dashed border-[#D2B48C]">
+                        <p class="text-3xl mb-2">❄️</p>
+                        <p class="font-bold text-[#5C3A21] mb-1">'${filterQuery}' 레시피가 아직 없어요</p>
+                        <p class="text-xs text-[#8B5A2B] mb-4">직접 새로운 겨울 음식 레시피를 추가해 볼까요?</p>
+                        <button onclick="openAddModal('${filterQuery.replace(/'/g, "\\'")}')" class="px-4 py-2 bg-[#8B5A2B] text-white text-xs font-bold rounded-xl shadow hover:bg-[#6F4E37]">
+                            + '${filterQuery}' 레시피 만들기
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => {
+                const total = item.steps.length;
+                const done = item.completedSteps.length;
+                const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+
+                return `
+                <div class="bg-white hover:bg-[#FCF9F4] border-2 border-[#E6D5C1] hover:border-[#8B5A2B] rounded-2xl p-3.5 flex items-center gap-3 shadow-sm transition-all">
+                    <!-- 음식 아이콘 (클릭 시 상세 보기) -->
+                    <div onclick="openRecipeDetail(${item.id})" class="w-14 h-14 bg-[#FAF6F0] rounded-2xl border border-[#E6D5C1] flex items-center justify-center shrink-0 cursor-pointer">
+                        ${foodIcons[item.iconKey] || foodIcons.default}
+                    </div>
+                    
+                    <!-- 음식 정보 (클릭 시 상세 보기) -->
+                    <div onclick="openRecipeDetail(${item.id})" class="flex-1 min-w-0 cursor-pointer">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-[#8B5A2B]">#${item.id}</span>
+                            <h3 class="font-title text-lg text-[#4A3525] truncate">${item.name}</h3>
+                        </div>
+                        <p class="text-xs text-[#6F4E37] truncate mt-0.5">${item.desc}</p>
+                        
+                        <!-- 미니 진행률 표시 -->
+                        <div class="mt-2 flex items-center gap-2">
+                            <div class="flex-1 h-1.5 bg-[#EFE5D8] rounded-full overflow-hidden">
+                                <div class="h-full bg-[#8B5A2B] rounded-full" style="width: ${percent}%"></div>
+                            </div>
+                            <span class="text-[10px] font-bold text-[#8B5A2B]">${percent === 100 ? '완성!' : percent + '%'}</span>
+                        </div>
+                    </div>
+
+                    <!-- 바로 가상 요리하기 퀵 버튼 -->
+                    <button onclick="quickStartCook(${item.id})" class="px-3 py-2.5 bg-[#FFF3E0] hover:bg-[#D96B27] text-[#B84E14] hover:text-white border border-[#F59E0B] rounded-xl font-bold text-xs shrink-0 transition flex flex-col items-center gap-0.5 shadow-sm">
+                        <span class="text-base leading-none">🍳</span>
+                        <span>만들기</span>
+                    </button>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 4. 레시피 상세보기 & 진행률 표시
+        // ==========================================
+        function openRecipeDetail(id) {
+            currentRecipeId = id;
+            const recipe = recipes.find(r => r.id === id);
+            if (!recipe) return;
+
+            const photoEl = document.getElementById('detail-photo');
+            photoEl.src = recipe.photoUrl || photoLibrary.default;
+            photoEl.alt = `${recipe.name} 실제 음식 이미지`;
+            photoEl.onerror = function() {
+                this.onerror = null;
+                this.src = `https://placehold.co/600x400/FAF6F0/5C3A21?text=${encodeURIComponent(recipe.name)}`;
+            };
+
+            document.getElementById('detail-icon').innerHTML = foodIcons[recipe.iconKey] || foodIcons.default;
+            document.getElementById('detail-tag').textContent = recipe.tag;
+            document.getElementById('detail-title').textContent = recipe.name;
+            document.getElementById('detail-desc').textContent = recipe.desc;
+            document.getElementById('detail-ingredients').textContent = recipe.ingredients;
+
+            renderStepsAndProgress(recipe);
+            navigateTo('detail');
+        }
+
+        function renderStepsAndProgress(recipe) {
+            const total = recipe.steps.length;
+            const doneCount = recipe.completedSteps.length;
+            const percent = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
+            document.getElementById('progress-text').textContent = `${percent}% (${doneCount}/${total}단계)`;
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+
+            const statusMsg = document.getElementById('progress-status-msg');
+            if (percent === 100) {
+                statusMsg.textContent = "🎉 우와! 맛있는 겨울 음식이 완성되었습니다!";
+                statusMsg.classList.add('font-bold');
+            } else if (percent > 0) {
+                statusMsg.textContent = "잘하고 있어요! 다음 단계도 차근차근 따라 해보세요.";
+                statusMsg.classList.remove('font-bold');
+            } else {
+                statusMsg.textContent = "위 '가상으로 직접 만들기'를 누르거나 아래 순서를 체크해 보세요!";
+                statusMsg.classList.remove('font-bold');
+            }
+
+            const stepsContainer = document.getElementById('detail-steps');
+            stepsContainer.innerHTML = recipe.steps.map((stepText, idx) => {
+                const isDone = recipe.completedSteps.includes(idx);
+                return `
+                <div onclick="toggleStep(${idx})" class="p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-start gap-3 ${isDone ? 'bg-[#FAF6F0] border-[#8B5A2B]' : 'bg-white border-[#E6D5C1] hover:border-[#C19A6B]'}">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 font-bold text-xs ${isDone ? 'bg-[#8B5A2B] text-white' : 'bg-[#EFE5D8] text-[#6F4E37]'}">
+                        ${isDone ? '✓' : idx + 1}
+                    </div>
+                    <p class="text-sm leading-relaxed ${isDone ? 'line-through text-[#8B5A2B]' : 'text-[#4A3525]'}">
+                        ${stepText}
+                    </p>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function toggleStep(stepIndex) {
+            const recipe = recipes.find(r => r.id === currentRecipeId);
+            if (!recipe) return;
+
+            const pos = recipe.completedSteps.indexOf(stepIndex);
+            if (pos === -1) {
+                recipe.completedSteps.push(stepIndex);
+            } else {
+                recipe.completedSteps.splice(pos, 1);
+            }
+
+            renderStepsAndProgress(recipe);
+        }
+
+        function resetProgress() {
+            const recipe = recipes.find(r => r.id === currentRecipeId);
+            if (!recipe) return;
+            recipe.completedSteps = [];
+            renderStepsAndProgress(recipe);
+            closeMoreMenu();
+            showToast("요리 진행률이 초기화되었습니다.");
+        }
+
+        // ==========================================
+        // ★ 5. 간편 가상 요리 시뮬레이터 로직 ★
+        // ==========================================
+        let cookState = {
+            step: 1,          // 1: 재료 넣기, 2: 섞기/반죽, 3: 불에 익히기, 4: 완성 & 플레이팅
+            addedItems: [],   // 넣은 재료 목록
+            tapCount: 0,      // 현재 단계 터치 횟수
+            targetTaps: 3,    // 목표 터치 횟수
+            ingredientsList: [], // 해당 음식의 핵심 재료 3가지
+            toolEmoji: "🍲",  // 음식 종류에 맞는 조리도구
+            toolName: "냄비"
+        };
+
+        // 목록에서 바로 만들기 클릭 시
+        function quickStartCook(id) {
+            currentRecipeId = id;
+            startVirtualCooking();
+        }
+
+        // 음식 종류에 따라 조리 도구와 핵심 재료 3개를 자동 추출
+        function getCookingSetup(recipe) {
+            const key = recipe.iconKey;
+            let toolEmoji = "🍲";
+            let toolName = "따뜻한 냄비";
+
+            if (key === "bungeoppang" || key === "hotteok" || key === "gyeranppang") {
+                toolEmoji = "🍳";
+                toolName = "달군 팬";
+            } else if (key === "cocoa" || key === "yujacha") {
+                toolEmoji = "☕";
+                toolName = "따뜻한 머그컵";
+            } else if (key === "hoppang") {
+                toolEmoji = "♨️";
+                toolName = "모락모락 찜기";
+            } else if (key === "sweetpotato" || key === "chestnut") {
+                toolEmoji = "🔥";
+                toolName = "군고구마 화로";
+            }
+
+            // 재료 문자열에서 쉼표 기준으로 최대 3개 핵심 재료 추출
+            const rawParts = recipe.ingredients
+                .split(',')
+                .map(s => s.trim().split(' ')[0].replace(/\(.*\)/g, ''))
+                .filter(s => s.length > 0);
+
+            const picked = [];
+            for (let p of rawParts) {
+                if (!picked.includes(p)) picked.push(p);
+                if (picked.length === 3) break;
+            }
+            while (picked.length < 3) {
+                const defaults = ["정성 한 스푼", "따뜻한 물", "맛있는 양념"];
+                picked.push(defaults[picked.length]);
+            }
+
+            return { toolEmoji, toolName, ingredientsList: picked };
+        }
+
+        function startVirtualCooking() {
+            const recipe = recipes.find(r => r.id === currentRecipeId);
+            if (!recipe) return;
+
+            const setup = getCookingSetup(recipe);
+            cookState = {
+                step: 1,
+                addedItems: [],
+                tapCount: 0,
+                targetTaps: 3,
+                ingredientsList: setup.ingredientsList,
+                toolEmoji: setup.toolEmoji,
+                toolName: setup.toolName
+            };
+
+            document.getElementById('cook-header-name').textContent = `${recipe.name} 만들기`;
+            navigateTo('cook');
+            renderVirtualCookUI();
+        }
+
+        function resetVirtualCook() {
+            startVirtualCooking();
+            showToast("처음부터 다시 요리를 시작합니다!");
+        }
+
+        // 스테이지(중앙 원형 조리대) 직접 터치 시에도 간편 동작 지원
+        function handleStageTap() {
+            if (cookState.step === 2 || cookState.step === 3) {
+                performCookTap();
+            } else if (cookState.step === 1) {
+                // 아직 안 넣은 첫 번째 재료 자동 투입
+                const nextIng = cookState.ingredientsList.find(i => !cookState.addedItems.includes(i));
+                if (nextIng) addVirtualIngredient(nextIng);
+            }
+        }
+
+        // 1단계: 재료 버튼 클릭 시 냄비/팬에 넣기
+        function addVirtualIngredient(ingName) {
+            if (cookState.step !== 1) return;
+            if (!cookState.addedItems.includes(ingName)) {
+                cookState.addedItems.push(ingName);
+                triggerStageBounce();
+            }
+
+            if (cookState.addedItems.length >= 3) {
+                setTimeout(() => {
+                    cookState.step = 2;
+                    cookState.tapCount = 0;
+                    renderVirtualCookUI();
+                }, 400);
+            } else {
+                renderVirtualCookUI();
+            }
+        }
+
+        // 2~3단계: 톡톡 저어주기 / 노릇하게 익히기
+        function performCookTap() {
+            if (cookState.step !== 2 && cookState.step !== 3) return;
+            cookState.tapCount++;
+            triggerStageBounce();
+
+            if (cookState.tapCount >= cookState.targetTaps) {
+                setTimeout(() => {
+                    cookState.step++;
+                    cookState.tapCount = 0;
+
+                    // 4단계(완성) 도달 시 원본 레시피 진행률도 100%로 자동 반영!
+                    if (cookState.step === 4) {
+                        const recipe = recipes.find(r => r.id === currentRecipeId);
+                        if (recipe) {
+                            recipe.completedSteps = recipe.steps.map((_, idx) => idx);
+                        }
+                    }
+                    renderVirtualCookUI();
+                }, 350);
+            } else {
+                renderVirtualCookUI();
+            }
+        }
+
+        function triggerStageBounce() {
+            const box = document.getElementById('cook-stage-box');
+            box.classList.remove('animate-cook');
+            void box.offsetWidth; // 리플로우 트리거
+            box.classList.add('animate-cook');
+        }
+
+        function eatVirtualFood() {
+            const recipe = recipes.find(r => r.id === currentRecipeId);
+            triggerStageBounce();
+            showToast(`😋 냠냠! 직접 만든 따뜻한 ${recipe ? recipe.name : '겨울 음식'} 정말 맛있어요!`);
+        }
+
+        // 가상 요리 화면 UI 업데이트
+        function renderVirtualCookUI() {
+            const recipe = recipes.find(r => r.id === currentRecipeId);
+            if (!recipe) return;
+
+            const stepBadge = document.getElementById('cook-step-badge');
+            const percentBadge = document.getElementById('cook-percent-badge');
+            const progressFill = document.getElementById('cook-progress-fill');
+            const instTitle = document.getElementById('cook-instruction-title');
+            const instDesc = document.getElementById('cook-instruction-desc');
+            const visualCenter = document.getElementById('cook-visual-center');
+            const steamEl = document.getElementById('cook-steam');
+            const fireBar = document.getElementById('cook-fire-bar');
+            const tapCounter = document.getElementById('cook-tap-counter');
+            const completeCard = document.getElementById('cook-complete-card');
+            const controlsArea = document.getElementById('cook-controls-area');
+            const actionBtns = document.getElementById('cook-action-buttons');
+            const controlLabel = document.getElementById('cook-control-label');
+
+            // 진행도 퍼센트 계산
+            let percent = 0;
+            if (cookState.step === 1) percent = cookState.addedItems.length * 10;
+            else if (cookState.step === 2) percent = 35 + cookState.tapCount * 10;
+            else if (cookState.step === 3) percent = 65 + cookState.tapCount * 10;
+            else percent = 100;
+
+            stepBadge.textContent = `STEP ${cookState.step} / 4`;
+            percentBadge.textContent = `${percent}% 완성`;
+            progressFill.style.width = `${percent}%`;
+
+            // 단계별 화면 분기
+            if (cookState.step === 1) {
+                completeCard.classList.add('hidden');
+                controlsArea.classList.remove('hidden');
+                steamEl.classList.add('hidden');
+                fireBar.classList.add('hidden');
+
+                instTitle.textContent = `1단계: ${cookState.toolName}에 재료 넣기`;
+                instDesc.textContent = `아래 3가지 핵심 재료를 터치해서 모두 넣어주세요!`;
+
+                const addedBadges = cookState.addedItems.length > 0
+                    ? `<div class="flex flex-wrap justify-center gap-1 mt-2 max-w-[170px]">
+                        ${cookState.addedItems.map(i => `<span class="text-[11px] bg-[#EFE5D8] text-[#5C3A21] font-bold px-2 py-0.5 rounded-full">✨ ${i}</span>`).join('')}
+                       </div>`
+                    : `<p class="text-xs text-[#A68A73] mt-2">재료가 비어 있어요</p>`;
+
+                visualCenter.innerHTML = `
+                    <span class="text-6xl drop-shadow-sm">${cookState.toolEmoji}</span>
+                    ${addedBadges}
+                `;
+
+                controlLabel.textContent = "👇 재료를 터치해서 넣어보세요 (3개)";
+                actionBtns.className = "grid grid-cols-3 gap-2";
+                actionBtns.innerHTML = cookState.ingredientsList.map(ing => {
+                    const isAdded = cookState.addedItems.includes(ing);
+                    return `
+                    <button onclick="addVirtualIngredient('${ing.replace(/'/g, "\\'")}')" ${isAdded ? 'disabled' : ''} 
+                        class="py-3 px-2 rounded-2xl font-bold text-xs border-2 transition flex flex-col items-center gap-1 ${isAdded ? 'bg-[#EFE5D8] border-[#C19A6B] text-[#A68A73] opacity-60' : 'bg-[#FAF6F0] hover:bg-[#8B5A2B] text-[#5C3A21] hover:text-white border-[#8B5A2B] shadow-sm active:scale-95'}">
+                        <span class="text-lg">${isAdded ? '✅' : '🥣'}</span>
+                        <span class="truncate w-full text-center">${ing}</span>
+                    </button>
+                    `;
+                }).join('');
+
+            } else if (cookState.step === 2) {
+                completeCard.classList.add('hidden');
+                controlsArea.classList.remove('hidden');
+                steamEl.classList.add('hidden');
+                fireBar.classList.remove('hidden');
+                tapCounter.textContent = `골고루 섞기 ${cookState.tapCount} / ${cookState.targetTaps}회`;
+
+                instTitle.textContent = "2단계: 정성껏 섞고 다듬기";
+                instDesc.textContent = "재료가 잘 어우러지도록 버튼을 3번 톡톡 눌러주세요!";
+
+                visualCenter.innerHTML = `
+                    <div class="relative">
+                        <span class="text-6xl">${cookState.toolEmoji}</span>
+                        <span class="text-3xl absolute -top-2 -right-3">🥄</span>
+                    </div>
+                    <p class="text-xs font-bold text-[#8B5A2B] mt-2">보글보글 섞는 중...</p>
+                `;
+
+                controlLabel.textContent = "👇 버튼을 3번 눌러 재료를 섞어주세요!";
+                actionBtns.className = "grid grid-cols-1";
+                actionBtns.innerHTML = `
+                    <button onclick="performCookTap()" class="w-full py-3.5 bg-[#8B5A2B] hover:bg-[#6F4E37] active:scale-95 text-white font-title text-lg rounded-2xl shadow-md transition">
+                        🥄 톡톡! 재료 섞어주기 (${cookState.tapCount}/${cookState.targetTaps})
+                    </button>
+                `;
+
+            } else if (cookState.step === 3) {
+                completeCard.classList.add('hidden');
+                controlsArea.classList.remove('hidden');
+                steamEl.classList.remove('hidden');
+                fireBar.classList.remove('hidden');
+                tapCounter.textContent = `따뜻하게 조리 ${cookState.tapCount} / ${cookState.targetTaps}회`;
+
+                instTitle.textContent = "3단계: 따뜻하게 익히기";
+                instDesc.textContent = "맛있는 냄새가 나도록 불 조절 버튼을 3번 눌러주세요!";
+
+                visualCenter.innerHTML = `
+                    <div class="w-20 h-20 flex items-center justify-center scale-125">
+                        ${foodIcons[recipe.iconKey] || foodIcons.default}
+                    </div>
+                    <p class="text-xs font-bold text-[#D96B27] mt-2">노릇노릇 맛있게 익는 중!</p>
+                `;
+
+                controlLabel.textContent = "👇 버튼을 3번 눌러 맛있게 익혀주세요!";
+                actionBtns.className = "grid grid-cols-1";
+                actionBtns.innerHTML = `
+                    <button onclick="performCookTap()" class="w-full py-3.5 bg-[#D96B27] hover:bg-[#B84E14] active:scale-95 text-white font-title text-lg rounded-2xl shadow-md transition">
+                        🔥 보글보글! 맛있게 익히기 (${cookState.tapCount}/${cookState.targetTaps})
+                    </button>
+                `;
+
+            } else {
+                // 4단계: 최종 완성!
+                steamEl.classList.remove('hidden');
+                fireBar.classList.add('hidden');
+                controlsArea.classList.add('hidden');
+                completeCard.classList.remove('hidden');
+
+                instTitle.textContent = `4단계: ${recipe.name} 완성!`;
+                instDesc.textContent = "김이 모락모락 나는 맛있는 겨울 음식이 만들어졌어요!";
+                document.getElementById('cook-complete-msg').textContent = `내가 직접 고른 '${recipe.name}' 요리를 성공적으로 마쳤습니다!`;
+
+                visualCenter.innerHTML = `
+                    <div class="w-28 h-28 rounded-2xl overflow-hidden border-2 border-[#8B5A2B] shadow-md mb-1">
+                        <img src="${recipe.photoUrl || photoLibrary.default}" alt="${recipe.name}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/300x300/FAF6F0/5C3A21?text=${encodeURIComponent(recipe.name)}'">
+                    </div>
+                    <span class="font-title text-base text-[#5C3A21]">✨ ${recipe.name} ✨</span>
+                `;
+            }
+        }
+
+        // ==========================================
+        // 6. 더보기 메뉴 & 수정하기 모달
+        // ==========================================
+        function toggleMoreMenu() {
+            const dropdown = document.getElementById('more-dropdown');
+            dropdown.classList.toggle('hidden');
+        }
+
+        function closeMoreMenu() {
+            const dropdown = document.getElementById('more-dropdown');
+            if (dropdown) dropdown.classList.add('hidden');
+        }
+
+        function openEditModal() {
+            closeMoreMenu();
+            const recipe = recipes.find(r => r.id === currentRecipeId);
+            if (!recipe) return;
+
+            isEditMode = true;
+            document.getElementById('modal-title').textContent = "겨울 음식 레시피 수정하기";
+            document.getElementById('form-name').value = recipe.name;
+            document.getElementById('form-desc').value = recipe.desc;
+            document.getElementById('form-ingredients').value = recipe.ingredients;
+            document.getElementById('form-steps').value = recipe.steps.join('\n');
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+
+        function openAddModal(prefillName = '') {
+            isEditMode = false;
+            document.getElementById('modal-title').textContent = "새 겨울 음식 레시피 추가";
+            document.getElementById('form-name').value = prefillName;
+            document.getElementById('form-desc').value = "";
+            document.getElementById('form-ingredients').value = "";
+            document.getElementById('form-steps').value = "";
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        }
+
+        function saveRecipe(event) {
+            event.preventDefault();
+
+            const name = document.getElementById('form-name').value.trim();
+            const desc = document.getElementById('form-desc').value.trim();
+            const ingredients = document.getElementById('form-ingredients').value.trim();
+            const stepsRaw = document.getElementById('form-steps').value.trim();
+            const steps = stepsRaw.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+
+            if (steps.length === 0) {
+                showToast("만드는 순서를 1단계 이상 입력해 주세요!");
+                return;
+            }
+
+            if (isEditMode) {
+                const recipe = recipes.find(r => r.id === currentRecipeId);
+                if (recipe) {
+                    recipe.name = name;
+                    recipe.desc = desc;
+                    recipe.ingredients = ingredients;
+                    recipe.steps = steps;
+                    recipe.completedSteps = [];
+                    closeEditModal();
+                    openRecipeDetail(recipe.id);
+                    showToast("레시피가 성공적으로 수정되었습니다!");
+                }
+            } else {
+                const newId = recipes.length > 0 ? Math.max(...recipes.map(r => r.id)) + 1 : 1;
+                recipes.push({
+                    id: newId,
+                    name: name,
+                    tag: "나만의 겨울 레시피",
+                    desc: desc,
+                    iconKey: "default",
+                    photoKey: "default",
+                    photoUrl: photoLibrary.default,
+                    ingredients: ingredients,
+                    steps: steps,
+                    completedSteps: []
+                });
+                closeEditModal();
+                navigateTo('list');
+                showToast(`'${name}' 레시피가 추가되었습니다!`);
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast-msg');
+            toast.textContent = message;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2500);
+        }
+
+        window.addEventListener('click', function(e) {
+            const btn = document.getElementById('more-menu-btn');
+            const dropdown = document.getElementById('more-dropdown');
+            if (btn && dropdown && !btn.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        window.onload = function() {
+            renderFoodList();
+        };
+    </script>
+</body>
+</html>
