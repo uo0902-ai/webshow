@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>목도리 뜨기 - 크리스마스 에디션</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      /* 포근한 크리스마스 밤 배경 */
+      background-color: #0f291e;
+      background-image: 
+        radial-gradient(circle at 20% 20%, rgba(220, 38, 38, 0.15) 0%, transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(234, 179, 8, 0.12) 0%, transparent 40%),
+        radial-gradient(#fef08a 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px;
+    }
+    .font-game {
+      font-family: 'Jua', sans-serif;
+    }
+    /* 크리스마스 지팡이 사탕(Candy Cane) 테두리 효과 */
+    .candy-cane-border {
+      background: repeating-linear-gradient(
+        45deg,
+        #dc2626,
+        #dc2626 12px,
+        #ffffff 12px,
+        #ffffff 24px,
+        #15803d 24px,
+        #15803d 36px,
+        #ffffff 36px,
+        #ffffff 48px
+      );
+      padding: 6px;
+    }
+    /* 반짝이는 크리스마스 전구 애니메이션 */
+    @keyframes twinkle {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .bulb-red { animation: twinkle 1.6s infinite ease-in-out; }
+    .bulb-gold { animation: twinkle 1.6s infinite ease-in-out 0.5s; }
+    .bulb-green { animation: twinkle 1.6s infinite ease-in-out 1.0s; }
+
+    /* 눈 내리는 애니메이션 */
+    @keyframes snowfall {
+      0% { transform: translateY(-10px) translateX(0); opacity: 0; }
+      20% { opacity: 0.95; }
+      100% { transform: translateY(380px) translateX(18px); opacity: 0.2; }
+    }
+    .snowflake {
+      position: absolute;
+      color: white;
+      user-select: none;
+      pointer-events: none;
+      animation: snowfall linear infinite;
+    }
+
+    /* 목도리 부드러운 성장 트랜지션 */
+    #scarf-tail, #my-scarf-body {
+      transition: height 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    #scarf-tassels, #my-scarf-tassels {
+      transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* 토스트 팝업 애니메이션 */
+    @keyframes slideUpToast {
+      0% { transform: translate(-50%, 100%); opacity: 0; }
+      15% { transform: translate(-50%, 0); opacity: 1; }
+      85% { transform: translate(-50%, 0); opacity: 1; }
+      100% { transform: translate(-50%, 100%); opacity: 0; }
+    }
+    .toast-active {
+      animation: slideUpToast 3.5s ease-in-out forwards;
+    }
+
+    /* 화면 흔들림(시각적 진동) 애니메이션 */
+    @keyframes phoneShake {
+      0%, 100% { transform: translateX(0); }
+      15%, 45%, 75% { transform: translateX(-6px) rotate(-0.5deg); }
+      30%, 60%, 90% { transform: translateX(6px) rotate(0.5deg); }
+    }
+    .vibrate-effect {
+      animation: phoneShake 0.5s ease-in-out;
+    }
+
+    /* 커스텀 스크롤바 (무한 길어지는 목도리 감상용) */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 10px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #dc2626;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-3 sm:p-6 text-slate-800">
+
+  <!-- 스마트폰 프레임 컨테이너 (크리스마스 지팡이 사탕 테두리) -->
+  <div id="phone-frame" class="w-full max-w-md candy-cane-border rounded-[2.6rem] shadow-[0_20px_50px_rgba(0,0,0,0.5)] relative">
+    <div class="w-full h-full bg-[#fffdf9] rounded-[2.2rem] overflow-hidden flex flex-col relative">
+      
+      <!-- 상단 크리스마스 전구 장식 & 앱 헤더 -->
+      <div class="bg-gradient-to-r from-red-800 via-red-700 to-red-800 text-white pt-3 pb-3.5 px-5 relative overflow-hidden">
+        <!-- 상단 전구 줄 -->
+        <div class="flex justify-around items-center mb-2 px-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047] bulb-gold"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] bulb-green"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-300 shadow-[0_0_8px_#fda4af] bulb-red"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047] bulb-gold"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] bulb-green"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-300 shadow-[0_0_8px_#fda4af] bulb-red"></span>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl drop-shadow">🎅</span>
+            <div>
+              <h1 class="font-game text-2xl tracking-wide text-amber-100 drop-shadow-sm leading-none">목도리 뜨기</h1>
+              <span class="text-[10px] text-amber-200/90 font-bold tracking-wider">MERRY CHRISTMAS EDITION</span>
+            </div>
+          </div>
+          <!-- 날짜 선택 (달력) -->
+          <label class="flex items-center gap-1.5 bg-red-950/60 hover:bg-red-950 transition px-3 py-1.5 rounded-xl cursor-pointer border border-amber-300/40 shadow-inner">
+            <span class="text-xs font-bold text-amber-200">🎄</span>
+            <input type="date" id="date-picker" class="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer w-[105px]">
+          </label>
+        </div>
+
+        <!-- 메뉴 전환 네비게이션 탭 (타이머 홈 vs 내 목도리 vs 글로벌 랭킹) -->
+        <div class="grid grid-cols-3 gap-1.5 mt-3.5 bg-red-950/50 p-1 rounded-xl border border-red-400/20">
+          <button id="nav-timer-btn" onclick="switchView('timer')" class="py-1.5 px-2 rounded-lg font-game text-xs sm:text-sm bg-amber-400 text-red-950 shadow-sm transition flex items-center justify-center gap-1">
+            <span>⏱️</span>
+            <span>타이머</span>
+          </button>
+          <button id="nav-scarf-btn" onclick="switchView('scarf')" class="py-1.5 px-2 rounded-lg font-game text-xs sm:text-sm text-amber-100 hover:bg-white/10 transition flex items-center justify-center gap-1">
+            <span>🧣</span>
+            <span>내 목도리</span>
+          </button>
+          <button id="nav-rank-btn" onclick="switchView('rank')" class="py-1.5 px-2 rounded-lg font-game text-xs sm:text-sm text-amber-100 hover:bg-white/10 transition flex items-center justify-center gap-1">
+            <span>🏆</span>
+            <span>글로벌 랭킹</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 1: 공부 타이머 & 눈사람 화면                          -->
+      <!-- ========================================================= -->
+      <div id="view-timer" class="flex-1 flex flex-col">
+        <!-- 요일 탭 (월 | 화 | 수 | 목 | 금 | 토 | 일) -->
+        <div class="grid grid-cols-7 border-b-2 border-red-100 bg-amber-50/70" id="day-tabs">
+          <button data-day="1" class="day-tab py-2 text-sm font-bold border-r border-red-100 transition hover:bg-red-100/60">월</button>
+          <button data-day="2" class="day-tab py-2 text-sm font-bold border-r border-red-100 transition hover:bg-red-100/60">화</button>
+          <button data-day="3" class="day-tab py-2 text-sm font-bold border-r border-red-100 transition hover:bg-red-100/60">수</button>
+          <button data-day="4" class="day-tab py-2 text-sm font-bold border-r border-red-100 transition hover:bg-red-100/60">목</button>
+          <button data-day="5" class="day-tab py-2 text-sm font-bold border-r border-red-100 transition hover:bg-red-100/60">금</button>
+          <button data-day="6" class="day-tab py-2 text-sm font-bold border-r border-red-100 text-blue-600 transition hover:bg-red-100/60">토</button>
+          <button data-day="0" class="day-tab py-2 text-sm font-bold text-red-600 transition hover:bg-red-100/60">일</button>
+        </div>
+
+        <!-- 메인 화면 영역 -->
+        <div class="p-4 flex-1 flex flex-col gap-3 bg-gradient-to-b from-red-50/40 via-[#fffdf9] to-emerald-50/60">
+          
+          <!-- 타이머 & 시작/일시정지 컨트롤 박스 -->
+          <div class="bg-white rounded-2xl p-3.5 border-2 border-amber-300/80 shadow-sm relative">
+            <div class="flex items-center justify-between mb-1">
+              <span id="selected-date-label" class="text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">오늘의 공부</span>
+              <span id="hour-badge" class="text-xs font-extrabold text-red-700 bg-red-100 px-2.5 py-0.5 rounded-full">누적 0시간 달성</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 mt-2">
+              <!-- 디지털 타이머 표시 -->
+              <div class="flex-1 bg-[#14281d] text-white rounded-xl py-2.5 px-4 text-center border-2 border-emerald-800 shadow-inner">
+                <div id="timer-display" class="font-game text-3xl sm:text-4xl tracking-wider text-amber-300">00:00:00</div>
+                <div id="timer-subtext" class="text-[11px] text-emerald-200/80 mt-0.5">1시간마다 목도리가 2cm씩 무한 성장!</div>
+              </div>
+
+              <!-- 시작 / 일시정지 버튼 -->
+              <button id="toggle-btn" class="h-full py-3.5 px-5 rounded-xl font-game text-xl text-white bg-emerald-700 hover:bg-emerald-600 active:scale-95 transition shadow-md border-b-4 border-emerald-950 flex flex-col items-center justify-center min-w-[84px]">
+                <span id="toggle-icon" class="text-lg leading-none mb-0.5">▶</span>
+                <span id="toggle-text">시작</span>
+              </button>
+            </div>
+
+            <!-- 규칙 상태 요약 바 -->
+            <div class="mt-2.5 pt-2 border-t border-amber-100 flex items-center justify-between text-xs">
+              <div class="flex items-center gap-1.5 font-bold text-slate-700">
+                <span>📏 오늘 목도리 길이:</span>
+                <span id="scarf-length-text" class="text-red-600 font-black text-sm">10 cm</span>
+                <span class="text-[11px] text-slate-400">(기본 10cm)</span>
+              </div>
+              <button id="reset-btn" class="text-slate-400 hover:text-red-600 font-medium underline">초기화</button>
+            </div>
+          </div>
+
+          <!-- [추가] 목도리 종류/색깔 팔레트 선택기 -->
+          <div class="bg-white rounded-2xl px-3 py-2 border border-amber-200 shadow-sm flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-red-800 whitespace-nowrap flex items-center gap-1">
+              <span>🎨</span>
+              <span>목도리 디자인:</span>
+            </span>
+            <div id="scarf-style-picker" class="flex items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar">
+              <!-- JS로 8종 버튼 동적 생성 -->
+            </div>
+          </div>
+
+          <!-- 눈사람 & 한도 없이 길어지는 목도리 그래픽 캔버스 (스크롤 가능) -->
+          <div id="snowman-scroll-box" class="relative w-full h-[315px] bg-gradient-to-b from-[#0f172a] via-[#1e3a8a] to-[#3b82f6] rounded-3xl border-2 border-amber-300 overflow-y-auto overflow-x-hidden custom-scroll shadow-inner">
+            <!-- 눈 내리는 배경 컨테이너 -->
+            <div id="snow-container" class="sticky top-0 left-0 w-full h-0 pointer-events-none z-20"></div>
+
+            <!-- 레벨/목도리 길이 말풍선 -->
+            <div class="sticky top-3 left-3 z-20 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-3 py-1 ml-3 mt-3 rounded-full border border-red-200 shadow-md text-xs font-bold text-red-700">
+              <span>🎁</span>
+              <span id="status-bubble">공부를 시작해 목도리를 떠주세요!</span>
+            </div>
+
+            <!-- SVG 눈사람 & 무제한 성장 목도리 일러스트 (좌우 여백 없이 꽉 차게 확장) -->
+            <div class="w-full flex justify-center -mt-6">
+              <svg id="snowman-svg" viewBox="-35 0 370 320" preserveAspectRatio="xMidYMin slice" class="w-full z-10 overflow-visible">
+                <defs>
+                  <!-- 눈밭 입체 그라데이션 (현실감 있는 설원 표현) -->
+                  <linearGradient id="snow-surface-grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ffffff"/>
+                    <stop offset="12%" stop-color="#f1f5f9"/>
+                    <stop offset="45%" stop-color="#e2e8f0"/>
+                    <stop offset="100%" stop-color="#cbd5e1"/>
+                  </linearGradient>
+                  <!-- 눈밭 결 패턴 (무한 확장용) -->
+                  <pattern id="snow-texture-pattern" width="120" height="80" patternUnits="userSpaceOnUse">
+                    <path d="M 15 20 Q 35 14 55 20" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M 70 55 Q 92 49 112 55" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>
+                    <circle cx="30" cy="60" r="1.5" fill="#ffffff" opacity="0.9"/>
+                    <circle cx="95" cy="25" r="2" fill="#ffffff" opacity="0.85"/>
+                    <circle cx="62" cy="40" r="1.2" fill="#94a3b8" opacity="0.4"/>
+                  </pattern>
+                  <!-- 목도리 패턴 컨테이너 (JS에서 선택된 테마로 동적 업데이트) -->
+                  <pattern id="scarf-stripes" width="24" height="24" patternUnits="userSpaceOnUse">
+                    <rect width="24" height="10" fill="#dc2626"/>
+                    <rect y="10" width="24" height="2" fill="#facc15"/>
+                    <rect y="12" width="24" height="10" fill="#15803d"/>
+                    <rect y="22" width="24" height="2" fill="#facc15"/>
+                  </pattern>
+                </defs>
+
+                <!-- 밤하늘 반짝이는 별 & 초승달 -->
+                <circle cx="42" cy="44" r="14" fill="#fef08a" opacity="0.95"/>
+                <circle cx="49" cy="39" r="12" fill="#0f172a"/>
+                <text x="242" y="42" fill="#fde047" font-size="14">✦</text>
+                <text x="95" y="34" fill="#fef08a" font-size="10">✦</text>
+                <text x="268" y="80" fill="#fde047" font-size="11">✦</text>
+                <text x="198" y="28" fill="#fef08a" font-size="9">✦</text>
+
+                <!-- [풍성해진 배경 1] 왼쪽 풍성한 대형 크리스마스 트리 & 사탕 지팡이 -->
+                <g transform="translate(8, 128)">
+                  <!-- 트리 기둥 -->
+                  <rect x="27" y="112" width="12" height="22" rx="2" fill="#78350f"/>
+                  <!-- 4단 풍성한 잎 -->
+                  <polygon points="33,12 10,48 56,48" fill="#16a34a" stroke="#14532d" stroke-width="1.2"/>
+                  <polygon points="33,32 6,72 60,72" fill="#15803d" stroke="#14532d" stroke-width="1.2"/>
+                  <polygon points="33,54 2,96 64,96" fill="#166534" stroke="#14532d" stroke-width="1.2"/>
+                  <polygon points="33,76 -2,118 68,118" fill="#14532d" stroke="#052e16" stroke-width="1.2"/>
+                  <!-- 꼭대기 왕별 -->
+                  <polygon points="33,2 36,9 43,9 37,14 39,21 33,17 27,21 29,14 23,9 30,9" fill="#facc15" stroke="#ca8a04" stroke-width="1"/>
+                  <!-- 트리 전구 & 오너먼트 -->
+                  <circle cx="25" cy="40" r="3" fill="#ef4444"/>
+                  <circle cx="42" cy="44" r="3" fill="#fde047"/>
+                  <circle cx="20" cy="64" r="3.2" fill="#38bdf8"/>
+                  <circle cx="45" cy="66" r="3" fill="#f43f5e"/>
+                  <circle cx="16" cy="88" r="3.2" fill="#facc15"/>
+                  <circle cx="34" cy="85" r="3" fill="#a855f7"/>
+                  <circle cx="50" cy="90" r="3.2" fill="#ef4444"/>
+                  <circle cx="22" cy="108" r="3" fill="#38bdf8"/>
+                  <circle cx="44" cy="109" r="3" fill="#fde047"/>
+                </g>
+
+                <!-- 왼쪽 지팡이 사탕 (Candy Cane) -->
+                <g transform="translate(76, 224) rotate(-12)">
+                  <path d="M 6 34 L 6 10 A 6 6 0 0 1 18 10 L 18 15" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+                  <path d="M 6 34 L 6 10 A 6 6 0 0 1 18 10 L 18 15" fill="none" stroke="#dc2626" stroke-width="6" stroke-dasharray="4 4" stroke-linecap="round"/>
+                </g>
+
+                <!-- [풍성해진 배경 2] 오른쪽 따뜻한 크리스마스 가로등 & 선물 상자 더미 -->
+                <g transform="translate(248, 136)">
+                  <!-- 가로등 기둥 -->
+                  <rect x="14" y="34" width="4" height="92" fill="#1e293b"/>
+                  <rect x="10" y="120" width="12" height="8" rx="2" fill="#0f172a"/>
+                  <!-- 가로등 갓 & 따뜻한 불빛 -->
+                  <circle cx="16" cy="24" r="16" fill="#fef08a" opacity="0.35"/>
+                  <polygon points="8,16 24,16 21,32 11,32" fill="#fef08a" stroke="#b45309" stroke-width="1.5"/>
+                  <polygon points="6,16 16,8 26,16" fill="#991b1b"/>
+                  <!-- 빨간 리본 장식 -->
+                  <circle cx="16" cy="46" r="3.5" fill="#dc2626"/>
+                  <path d="M 16 46 L 11 54 M 16 46 L 21 54" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+                </g>
+
+                <!-- 오른쪽 선물 상자 더미 & 작은 눈사람 친구 -->
+                <g transform="translate(212, 228)">
+                  <!-- 큰 초록 선물 상자 -->
+                  <rect x="18" y="12" width="34" height="28" rx="3" fill="#15803d" stroke="#052e16" stroke-width="1.5"/>
+                  <rect x="32" y="12" width="6" height="28" fill="#ef4444"/>
+                  <rect x="18" y="23" width="34" height="6" fill="#ef4444"/>
+                  <path d="M 35 12 Q 27 2 31 12 Q 43 2 35 12" fill="none" stroke="#ef4444" stroke-width="2.5"/>
+                  <!-- 앞쪽 빨간 선물 상자 -->
+                  <rect x="0" y="20" width="26" height="22" rx="3" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>
+                  <rect x="10" y="20" width="5" height="22" fill="#facc15"/>
+                  <rect x="0" y="28" width="26" height="5" fill="#facc15"/>
+                  <path d="M 12.5 20 Q 6 12 9.5 20 Q 19 12 12.5 20" fill="none" stroke="#facc15" stroke-width="2"/>
+                </g>
+
+                <!-- [수정 1 & 2] 양옆 빈 공간 없이 좌우 끝까지 꽉 차고 아래로 끝없이 이어지는 현실 눈밭 언덕 -->
+                <path id="snow-ground" d="M -120 264 Q -40 250 30 262 Q 95 248 150 262 Q 215 248 280 262 Q 345 250 420 264 L 420 600 L -120 600 Z" fill="url(#snow-surface-grad)" stroke="#cbd5e1" stroke-width="2"/>
+                <rect id="snow-texture-layer" x="-120" y="262" width="540" height="338" fill="url(#snow-texture-pattern)" pointer-events="none"/>
+                
+                <!-- 눈밭 위 입체 굴곡선 (좌우 넓게 확장) -->
+                <path d="M -25 285 Q 0 278 25 285" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+                <path d="M 38 282 Q 62 275 86 282" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+                <path d="M 212 288 Q 238 280 264 288" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+                <path d="M 282 284 Q 308 277 334 284" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+
+                <!-- 나뭇가지 왼팔 -->
+                <g stroke="#78350f" stroke-width="3.5" stroke-linecap="round">
+                  <line x1="92" y1="185" x2="48" y2="162" />
+                  <line x1="62" y1="169" x2="52" y2="152" />
+                  <line x1="58" y1="167" x2="42" y2="173" />
+                </g>
+
+                <!-- 나뭇가지 오른팔 -->
+                <g stroke="#78350f" stroke-width="3.5" stroke-linecap="round">
+                  <line x1="208" y1="185" x2="252" y2="162" />
+                  <line x1="238" y1="169" x2="248" y2="152" />
+                  <line x1="242" y1="167" x2="258" y2="173" />
+                </g>
+
+                <!-- 눈사람 몸통 (아래 큰 원) -->
+                <circle cx="150" cy="212" r="62" fill="#ffffff" stroke="#334155" stroke-width="2.5"/>
+                
+                <!-- 몸통 단추 3개 -->
+                <circle cx="144" cy="192" r="4.2" fill="#b91c1c" stroke="#7f1d1d" stroke-width="1"/>
+                <circle cx="144" cy="212" r="4.2" fill="#15803d" stroke="#14532d" stroke-width="1"/>
+                <circle cx="144" cy="232" r="4.2" fill="#b91c1c" stroke="#7f1d1d" stroke-width="1"/>
+
+                <!-- 눈사람 머리 (위 원) -->
+                <circle cx="150" cy="118" r="44" fill="#ffffff" stroke="#334155" stroke-width="2.5"/>
+
+                <!-- 발그레한 볼터치 -->
+                <ellipse cx="127" cy="120" rx="5" ry="3" fill="#fda4af" opacity="0.75"/>
+                <ellipse cx="174" cy="120" rx="5" ry="3" fill="#fda4af" opacity="0.75"/>
+
+                <!-- 눈사람 눈 -->
+                <circle cx="135" cy="108" r="4" fill="#0f172a"/>
+                <circle cx="166" cy="108" r="4" fill="#0f172a"/>
+                <circle cx="136.5" cy="106.5" r="1.3" fill="#ffffff"/>
+                <circle cx="167.5" cy="106.5" r="1.3" fill="#ffffff"/>
+
+                <!-- 당근 코 -->
+                <polygon points="150,115 150,123 124,121" fill="#f97316" stroke="#c2410c" stroke-width="1.5" stroke-linejoin="round"/>
+                <line x1="143" y1="117" x2="143" y2="121" stroke="#c2410c" stroke-width="1"/>
+                <line x1="137" y1="118" x2="137" y2="121" stroke="#c2410c" stroke-width="1"/>
+
+                <!-- 점선 미소 입 -->
+                <circle cx="134" cy="131" r="2" fill="#1e293b"/>
+                <circle cx="142" cy="135" r="2" fill="#1e293b"/>
+                <circle cx="150" cy="136" r="2" fill="#1e293b"/>
+                <circle cx="158" cy="135" r="2" fill="#1e293b"/>
+                <circle cx="166" cy="131" r="2" fill="#1e293b"/>
+
+                <!-- 산타 모자 -->
+                <path d="M 112 90 Q 150 38 208 74 Q 186 85 184 92 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="2" stroke-linejoin="round"/>
+                <rect x="108" y="84" width="80" height="14" rx="7" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+                <circle cx="212" cy="76" r="7" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+
+                <!-- 목에 감긴 부분 -->
+                <rect id="scarf-neck" x="112" y="150" width="76" height="18" rx="9" fill="url(#scarf-stripes)" stroke="#14532d" stroke-width="2"/>
+
+                <!-- 아래로 늘어지는 목도리 자락 (눈밭 위를 따라 무한 성장!) -->
+                <rect id="scarf-tail" x="160" y="162" width="24" height="42" rx="4" fill="url(#scarf-stripes)" stroke="#14532d" stroke-width="2"/>
+
+                <!-- 목도리 끝 술(프린지) -->
+                <g id="scarf-tassels" transform="translate(0, 0)" stroke="#ca8a04" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="164" y1="204" x2="164" y2="214"/>
+                  <line x1="169" y1="204" x2="169" y2="214"/>
+                  <line x1="175" y1="204" x2="175" y2="214"/>
+                  <line x1="180" y1="204" x2="180" y2="214"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 시연/테스트용 빠른 시간 추가 버튼 -->
+          <div class="bg-red-50 border border-red-200 rounded-2xl p-2.5 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-red-800">🎅 산타의 시간 마법:</span>
+            <div class="flex gap-1.5">
+              <button onclick="addSimulatedTime(600)" class="px-2.5 py-1.5 bg-white hover:bg-amber-50 text-red-800 border border-red-300 rounded-lg text-xs font-bold transition active:scale-95">
+                +10분
+              </button>
+              <button onclick="addSimulatedTime(3600)" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-sm transition active:scale-95">
+                +1시간 (+2cm)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 2: 나의 목도리 길이(내 목도리만) 전용 메뉴 화면        -->
+      <!-- ========================================================= -->
+      <div id="view-scarf" class="hidden flex-1 flex flex-col p-4 bg-gradient-to-b from-red-50/60 via-[#fffdf9] to-emerald-50/70">
+        
+        <!-- 기준 선택 토글 (선택한 날짜 목도리 vs 전체 누적 내 목도리) -->
+        <div class="bg-white p-3 rounded-2xl border-2 border-amber-300 shadow-sm mb-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-game text-base text-red-800 flex items-center gap-1.5">
+              <span>🧣</span>
+              <span id="my-scarf-style-name">크리스마스 클래식 목도리</span>
+            </span>
+            <div class="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs font-bold">
+              <button id="mode-day-btn" onclick="setScarfViewMode('day')" class="px-2.5 py-1 rounded-md bg-red-600 text-white transition">선택 날짜</button>
+              <button id="mode-total-btn" onclick="setScarfViewMode('total')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">전체 누적</button>
+            </div>
+          </div>
+
+          <!-- 목도리 길이 대형 수치 카드 -->
+          <div class="bg-gradient-to-r from-red-700 via-red-600 to-emerald-800 text-white rounded-xl p-3.5 flex items-center justify-between shadow-inner">
+            <div>
+              <div id="my-scarf-subtitle" class="text-[11px] text-amber-200 font-bold">2026-12-09 뜨개질 기록</div>
+              <div class="font-game text-3xl text-white mt-0.5 tracking-wide">
+                <span id="my-scarf-cm">10</span> <span class="text-lg text-amber-300">cm</span>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-emerald-100">달성 시간</div>
+              <div id="my-scarf-hours" class="font-game text-xl text-amber-300">0시간</div>
+              <div id="my-scarf-compare" class="text-[10px] text-white/90 mt-0.5 bg-black/25 px-2 py-0.5 rounded-full">기본 길이 시작!</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 오직 '내 목도리'만 크게 확대해서 길이를 체감하는 스크롤 뷰어 -->
+        <div class="relative flex-1 min-h-[330px] bg-gradient-to-b from-[#0f172a] via-[#1e293b] to-[#0f291e] rounded-3xl border-2 border-amber-300 overflow-y-auto custom-scroll p-4 flex flex-col items-center shadow-inner">
+          <div class="sticky top-0 z-20 w-full flex justify-between items-center text-[11px] font-bold text-amber-200 bg-slate-900/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-amber-400/30 mb-3">
+            <span>📏 실제 비율 눈금자 (1칸 = 1시간 / +2cm)</span>
+            <span>아래로 스크롤 ↕</span>
+          </div>
+
+          <!-- 목도리 단독 렌더링 SVG (눈사람 없이 목도리와 눈금자만 표시) -->
+          <svg id="my-scarf-svg" viewBox="0 0 260 260" class="w-full max-w-[250px] overflow-visible">
+            <defs>
+              <pattern id="big-scarf-pattern" width="64" height="32" patternUnits="userSpaceOnUse">
+                <rect width="64" height="14" fill="#dc2626"/>
+                <rect y="14" width="64" height="2" fill="#facc15"/>
+                <rect y="16" width="64" height="14" fill="#15803d"/>
+                <rect y="30" width="64" height="2" fill="#facc15"/>
+              </pattern>
+            </defs>
+
+            <!-- 왼쪽 cm 눈금자 그룹 (JS로 동적 생성) -->
+            <g id="scarf-ruler-marks"></g>
+
+            <!-- 목도리 상단 매듭/고리 장식 -->
+            <rect id="my-scarf-header" x="88" y="10" width="84" height="22" rx="11" fill="#b91c1c" stroke="#fef08a" stroke-width="2"/>
+            <text x="130" y="25" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="bold">❄ HANDMADE ❄</text>
+
+            <!-- 내 목도리 본체 (무한 길이 확장) -->
+            <rect id="my-scarf-body" x="98" y="28" width="64" height="100" rx="6" fill="url(#big-scarf-pattern)" stroke="#fef08a" stroke-width="2.5"/>
+
+            <!-- 목도리 하단 수술(프린지) -->
+            <g id="my-scarf-tassels" transform="translate(0, 0)" stroke="#facc15" stroke-width="3" stroke-linecap="round">
+              <line x1="104" y1="128" x2="104" y2="148"/>
+              <line x1="114" y1="128" x2="114" y2="148"/>
+              <line x1="125" y1="128" x2="125" y2="148"/>
+              <line x1="135" y1="128" x2="135" y2="148"/>
+              <line x1="146" y1="128" x2="146" y2="148"/>
+              <line x1="156" y1="128" x2="156" y2="148"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 3: 글로벌 랭킹 (전 세계에서 가장 긴 목도리 순위)       -->
+      <!-- ========================================================= -->
+      <div id="view-rank" class="hidden flex-1 flex flex-col p-4 bg-gradient-to-b from-amber-50/70 via-[#fffdf9] to-red-50/60">
+        
+        <!-- 내 닉네임 설정 & 글로벌 내 순위 하이라이트 카드 -->
+        <div class="bg-gradient-to-br from-red-800 via-red-700 to-emerald-900 text-white rounded-2xl p-3.5 shadow-md border-2 border-amber-300 mb-3">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-1.5 flex-1">
+              <span class="text-sm">🎅</span>
+              <input
+                type="text"
+                id="user-nickname-input"
+                maxlength="12"
+                placeholder="내 닉네임 입력"
+                class="bg-black/25 text-white placeholder-amber-200/60 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-amber-300/40 focus:outline-none focus:border-amber-300 w-full max-w-[140px]"
+              />
+              <button onclick="saveNickname()" class="px-2.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-red-950 font-bold text-xs rounded-lg transition shrink-0">
+                저장
+              </button>
+            </div>
+            <span class="text-[11px] font-bold bg-black/30 text-amber-200 px-2.5 py-1 rounded-full">🌍 실시간 순위</span>
+          </div>
+
+          <div class="bg-black/25 rounded-xl p-2.5 flex items-center justify-between border border-white/10">
+            <div class="flex items-center gap-2.5">
+              <div id="my-global-rank-badge" class="w-10 h-10 rounded-xl bg-amber-400 text-red-950 font-game text-lg flex items-center justify-center shadow">
+                -위
+              </div>
+              <div>
+                <div class="text-[11px] text-amber-200 font-bold">나의 누적 목도리 기록</div>
+                <div id="my-global-name-display" class="font-bold text-sm text-white">열공산타 (나)</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div id="my-global-cm" class="font-game text-2xl text-amber-300 leading-none">10 cm</div>
+              <div id="my-global-hours" class="text-[11px] text-emerald-200 mt-1">총 0시간 공부</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 랭킹 리스트 헤더 -->
+        <div class="flex items-center justify-between px-1 mb-2">
+          <span class="font-game text-sm text-red-900 flex items-center gap-1">
+            <span>👑</span>
+            <span>세계 최장 목도리 TOP 랭커</span>
+          </span>
+          <span class="text-[11px] text-slate-500 font-medium">누적 길이(cm) 기준</span>
+        </div>
+
+        <!-- 랭킹 스크롤 목록 -->
+        <div id="global-ranking-list" class="flex-1 min-h-[280px] max-h-[340px] overflow-y-auto custom-scroll space-y-2 pr-1">
+          <!-- JS로 랭킹 카드 동적 생성 -->
+        </div>
+      </div>
+
+      <!-- 토스트 안내 메시지 (1시간 지날 때마다 화면 하단에 등장) -->
+      <div id="toast-message" class="hidden absolute bottom-6 left-1/2 -translate-x-1/2 w-[88%] bg-gradient-to-r from-red-700 to-emerald-800 text-white px-4 py-3.5 rounded-2xl shadow-xl border-2 border-amber-300 flex items-center justify-center gap-2.5 z-50">
+        <span class="text-xl">🎄</span>
+        <span id="toast-text" class="font-game text-base sm:text-lg tracking-wide">1시간이 지났습니다! 목도리 +2cm</span>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // 상태 관리 객체 (날짜별 공부 시간 저장)
+    let studyRecords = JSON.parse(localStorage.getItem('scarfStudyRecords') || '{}');
+    let currentScarfStyleId = localStorage.getItem('selectedScarfStyle') || 'classic';
+    let userNickname = localStorage.getItem('scarfUserNickname') || '열공산타';
+    let currentDateStr = '';
+    let isRunning = false;
+    let timerInterval = null;
+    let toastTimeout = null;
+    let currentView = 'timer'; // 'timer' | 'scarf' | 'rank'
+    let scarfViewMode = 'day'; // 'day' (선택 날짜) 또는 'total' (전체 누적)
+
+    // 글로벌 랭킹 경쟁자 데이터 (전 세계 유저 시뮬레이션)
+    const GLOBAL_RIVALS = [
+      { id: 'r1', name: '루돌프코빨개', country: '🇫🇮 핀란드', hours: 84, styleId: 'santa' },
+      { id: 'r2', name: '북극성공부왕', country: '🇳🇴 노르웨이', hours: 62, styleId: 'frozen' },
+      { id: 'r3', name: '크리스마스요정', country: '🇨🇦 캐나다', hours: 48, styleId: 'classic' },
+      { id: 'r4', name: '수능만점산타', country: '🇰🇷 대한민국', hours: 35, styleId: 'gold' },
+      { id: 'r5', name: '진저쿠키장인', country: '🇩🇪 독일', hours: 24, styleId: 'gingerbread' },
+      { id: 'r6', name: '오로라헌터', country: '🇮🇸 아이슬란드', hours: 16, styleId: 'aurora' },
+      { id: 'r7', name: '캔디케인러버', country: '🇺🇸 미국', hours: 9, styleId: 'candycane' },
+      { id: 'r8', name: '미드나잇올빼미', country: '🇯🇵 일본', hours: 4, styleId: 'midnight' },
+      { id: 'r9', name: '아기눈사람', country: '🇬🇧 영국', hours: 1, styleId: 'frozen' }
+    ];
+
+    // 8가지 다채로운 목도리 디자인 테마 정의
+    const SCARF_STYLES = [
+      {
+        id: 'classic',
+        name: '크리스마스 클래식',
+        swatch: 'linear-gradient(135deg, #dc2626 50%, #15803d 50%)',
+        c1: '#dc2626', c2: '#15803d', stripe: '#facc15', border: '#14532d', tassel: '#ca8a04', bigTassel: '#facc15'
+      },
+      {
+        id: 'santa',
+        name: '산타 벨벳 레드',
+        swatch: 'linear-gradient(135deg, #b91c1c 50%, #ffffff 50%)',
+        c1: '#b91c1c', c2: '#dc2626', stripe: '#ffffff', border: '#7f1d1d', tassel: '#ffffff', bigTassel: '#ffffff'
+      },
+      {
+        id: 'candycane',
+        name: '달콤 캔디 케인',
+        swatch: 'linear-gradient(135deg, #ef4444 50%, #f8fafc 50%)',
+        c1: '#ef4444', c2: '#ffffff', stripe: '#fca5a5', border: '#b91c1c', tassel: '#ef4444', bigTassel: '#fca5a5'
+      },
+      {
+        id: 'frozen',
+        name: '겨울왕국 아이스',
+        swatch: 'linear-gradient(135deg, #0284c7 50%, #bae6fd 50%)',
+        c1: '#0284c7', c2: '#7dd3fc', stripe: '#ffffff', border: '#0c4a6e', tassel: '#e0f2fe', bigTassel: '#bae6fd'
+      },
+      {
+        id: 'gingerbread',
+        name: '진저브레드 쿠키',
+        swatch: 'linear-gradient(135deg, #92400e 50%, #d97706 50%)',
+        c1: '#92400e', c2: '#b45309', stripe: '#fef3c7', border: '#451a03', tassel: '#fde68a', bigTassel: '#fde68a'
+      },
+      {
+        id: 'gold',
+        name: '로열 골드 트윙클',
+        swatch: 'linear-gradient(135deg, #eab308 50%, #fef08a 50%)',
+        c1: '#ca8a04', c2: '#eab308', stripe: '#ffffff', border: '#713f12', tassel: '#fef08a', bigTassel: '#fef08a'
+      },
+      {
+        id: 'midnight',
+        name: '눈송이 미드나잇',
+        swatch: 'linear-gradient(135deg, #1e1b4b 50%, #4338ca 50%)',
+        c1: '#1e1b4b', c2: '#3730a3', stripe: '#fde047', border: '#0f172a', tassel: '#fde047', bigTassel: '#fde047'
+      },
+      {
+        id: 'aurora',
+        name: '파스텔 오로라',
+        swatch: 'linear-gradient(135deg, #db2777 50%, #9333ea 50%)',
+        c1: '#db2777', c2: '#9333ea', stripe: '#fbcfe8', border: '#701a75', tassel: '#f5d0fe', bigTassel: '#f5d0fe'
+      }
+    ];
+
+    // DOM 요소 참조
+    const datePicker = document.getElementById('date-picker');
+    const dayTabs = document.querySelectorAll('.day-tab');
+    const selectedDateLabel = document.getElementById('selected-date-label');
+    const hourBadge = document.getElementById('hour-badge');
+    const timerDisplay = document.getElementById('timer-display');
+    const toggleBtn = document.getElementById('toggle-btn');
+    const toggleIcon = document.getElementById('toggle-icon');
+    const toggleText = document.getElementById('toggle-text');
+    const resetBtn = document.getElementById('reset-btn');
+    const scarfLengthText = document.getElementById('scarf-length-text');
+    const statusBubble = document.getElementById('status-bubble');
+    const scarfTail = document.getElementById('scarf-tail');
+    const scarfTassels = document.getElementById('scarf-tassels');
+    const snowmanSvg = document.getElementById('snowman-svg');
+    const snowGround = document.getElementById('snow-ground');
+    const snowTextureLayer = document.getElementById('snow-texture-layer');
+    const toastMessage = document.getElementById('toast-message');
+    const toastText = document.getElementById('toast-text');
+    const phoneFrame = document.getElementById('phone-frame');
+
+    // 목도리 디자인 팔레트 초기화 및 적용 함수
+    function initScarfStylePicker() {
+      const picker = document.getElementById('scarf-style-picker');
+      picker.innerHTML = SCARF_STYLES.map(style => {
+        const isSelected = style.id === currentScarfStyleId;
+        return `
+          <button
+            onclick="selectScarfStyle('${style.id}')"
+            title="${style.name}"
+            class="w-6 h-6 rounded-full shrink-0 transition-transform ${isSelected ? 'ring-2 ring-offset-2 ring-red-600 scale-110' : 'opacity-80 hover:opacity-100 hover:scale-105 border border-slate-300'}"
+            style="background: ${style.swatch};"
+          ></button>
+        `;
+      }).join('');
+      applyScarfStyle();
+    }
+
+    window.selectScarfStyle = function(styleId) {
+      currentScarfStyleId = styleId;
+      localStorage.setItem('selectedScarfStyle', styleId);
+      initScarfStylePicker();
+      const style = SCARF_STYLES.find(s => s.id === styleId);
+      if (style) {
+        showToast(`🧣 '${style.name}' 디자인으로 변경했어요!`);
+      }
+      if (currentView === 'scarf') {
+        renderMyScarfView();
+      } else if (currentView === 'rank') {
+        renderGlobalRankingView();
+      }
+    };
+
+    // 닉네임 저장 함수
+    window.saveNickname = function() {
+      const input = document.getElementById('user-nickname-input');
+      const trimmed = input.value.trim();
+      if (!trimmed) {
+        showToast('닉네임을 한 글자 이상 입력해주세요!');
+        return;
+      }
+      userNickname = trimmed;
+      localStorage.setItem('scarfUserNickname', userNickname);
+      showToast(`🎅 닉네임이 '${userNickname}'(으)로 등록되었어요!`);
+      renderGlobalRankingView();
+    };
+
+    function applyScarfStyle() {
+      const style = SCARF_STYLES.find(s => s.id === currentScarfStyleId) || SCARF_STYLES[0];
+
+      // 1. 눈사람 목도리 패턴 색상 변경
+      const smallPattern = document.getElementById('scarf-stripes');
+      if (smallPattern) {
+        smallPattern.innerHTML = `
+          <rect width="24" height="10" fill="${style.c1}"/>
+          <rect y="10" width="24" height="2" fill="${style.stripe}"/>
+          <rect y="12" width="24" height="10" fill="${style.c2}"/>
+          <rect y="22" width="24" height="2" fill="${style.stripe}"/>
+        `;
+      }
+      const scarfNeck = document.getElementById('scarf-neck');
+      if (scarfNeck) scarfNeck.setAttribute('stroke', style.border);
+      if (scarfTail) scarfTail.setAttribute('stroke', style.border);
+      if (scarfTassels) scarfTassels.setAttribute('stroke', style.tassel);
+
+      // 2. 내 목도리 단독 화면 패턴 색상 변경
+      const bigPattern = document.getElementById('big-scarf-pattern');
+      if (bigPattern) {
+        bigPattern.innerHTML = `
+          <rect width="64" height="14" fill="${style.c1}"/>
+          <rect y="14" width="64" height="2" fill="${style.stripe}"/>
+          <rect y="16" width="64" height="14" fill="${style.c2}"/>
+          <rect y="30" width="64" height="2" fill="${style.stripe}"/>
+        `;
+      }
+      const myScarfHeader = document.getElementById('my-scarf-header');
+      const myScarfBody = document.getElementById('my-scarf-body');
+      const myScarfTassels = document.getElementById('my-scarf-tassels');
+      const myScarfStyleName = document.getElementById('my-scarf-style-name');
+
+      if (myScarfHeader) myScarfHeader.setAttribute('fill', style.c1);
+      if (myScarfBody) myScarfBody.setAttribute('stroke', style.bigTassel);
+      if (myScarfTassels) myScarfTassels.setAttribute('stroke', style.bigTassel);
+      if (myScarfStyleName) myScarfStyleName.textContent = `${style.name} 목도리`;
+    }
+
+    // 메뉴 전환 함수 (공부 타이머 <-> 내 목도리 보기 <-> 글로벌 랭킹)
+    window.switchView = function(viewName) {
+      currentView = viewName;
+      const viewTimer = document.getElementById('view-timer');
+      const viewScarf = document.getElementById('view-scarf');
+      const viewRank = document.getElementById('view-rank');
+      const navTimerBtn = document.getElementById('nav-timer-btn');
+      const navScarfBtn = document.getElementById('nav-scarf-btn');
+      const navRankBtn = document.getElementById('nav-rank-btn');
+
+      const activeClass = 'py-1.5 px-2 rounded-lg font-game text-xs sm:text-sm bg-amber-400 text-red-950 shadow-sm transition flex items-center justify-center gap-1';
+      const inactiveClass = 'py-1.5 px-2 rounded-lg font-game text-xs sm:text-sm text-amber-100 hover:bg-white/10 transition flex items-center justify-center gap-1';
+
+      viewTimer.classList.add('hidden');
+      viewScarf.classList.add('hidden');
+      viewRank.classList.add('hidden');
+
+      navTimerBtn.className = inactiveClass;
+      navScarfBtn.className = inactiveClass;
+      navRankBtn.className = inactiveClass;
+
+      if (viewName === 'timer') {
+        viewTimer.classList.remove('hidden');
+        navTimerBtn.className = activeClass;
+      } else if (viewName === 'scarf') {
+        viewScarf.classList.remove('hidden');
+        navScarfBtn.className = activeClass;
+        renderMyScarfView();
+      } else if (viewName === 'rank') {
+        viewRank.classList.remove('hidden');
+        navRankBtn.className = activeClass;
+        renderGlobalRankingView();
+      }
+    };
+
+    // 글로벌 랭킹 렌더링 함수
+    function renderGlobalRankingView() {
+      const nickInput = document.getElementById('user-nickname-input');
+      if (nickInput && document.activeElement !== nickInput) {
+        nickInput.value = userNickname;
+      }
+
+      const totalSeconds = Object.values(studyRecords).reduce((acc, cur) => acc + cur, 0);
+      const myHours = Math.floor(totalSeconds / 3600);
+      const myCm = 10 + (myHours * 2);
+
+      // 내 기록과 글로벌 라이벌 통합 정렬
+      const allPlayers = [
+        ...GLOBAL_RIVALS.map(r => ({
+          ...r,
+          cm: 10 + (r.hours * 2),
+          isMe: false
+        })),
+        {
+          id: 'me',
+          name: userNickname,
+          country: '🇰🇷 대한민국 (나)',
+          hours: myHours,
+          cm: myCm,
+          styleId: currentScarfStyleId,
+          isMe: true
+        }
+      ].sort((a, b) => b.cm - a.cm || b.hours - a.hours);
+
+      const myRankIndex = allPlayers.findIndex(p => p.isMe);
+      const myRank = myRankIndex + 1;
+
+      document.getElementById('my-global-rank-badge').textContent = `${myRank}위`;
+      document.getElementById('my-global-name-display').textContent = `${userNickname} (나)`;
+      document.getElementById('my-global-cm').textContent = `${myCm} cm`;
+      document.getElementById('my-global-hours').textContent = `총 ${myHours}시간 달성`;
+
+      const listContainer = document.getElementById('global-ranking-list');
+      listContainer.innerHTML = allPlayers.map((player, idx) => {
+        const rank = idx + 1;
+        const style = SCARF_STYLES.find(s => s.id === player.styleId) || SCARF_STYLES[0];
+        let medal = `<span class="font-game text-sm text-slate-500 w-7 text-center">${rank}</span>`;
+        if (rank === 1) medal = `<span class="text-xl w-7 text-center">🥇</span>`;
+        else if (rank === 2) medal = `<span class="text-xl w-7 text-center">🥈</span>`;
+        else if (rank === 3) medal = `<span class="text-xl w-7 text-center">🥉</span>`;
+
+        const cardStyle = player.isMe
+          ? 'bg-amber-100/90 border-2 border-red-500 shadow-sm'
+          : 'bg-white border border-slate-200';
+
+        // 목도리 길이 비율 바 (최대 1위 기준 퍼센트)
+        const maxCm = allPlayers[0].cm || 10;
+        const widthPercent = Math.max(12, Math.round((player.cm / maxCm) * 100));
+
+        return `
+          <div class="${cardStyle} rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              ${medal}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-xs sm:text-sm text-slate-800 truncate">${player.name}</span>
+                  ${player.isMe ? '<span class="text-[10px] bg-red-600 text-white px-1.5 py-0.2 rounded font-bold shrink-0">ME</span>' : ''}
+                </div>
+                <div class="text-[10px] text-slate-500">${player.country} · ${player.hours}시간</div>
+                <!-- 미니 목도리 길이 게이지 -->
+                <div class="w-full h-2 bg-slate-100 rounded-full mt-1 overflow-hidden border border-slate-200/70">
+                  <div class="h-full rounded-full" style="width: ${widthPercent}%; background: ${style.swatch};"></div>
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-game text-base text-red-700">${player.cm} cm</div>
+              <div class="text-[10px] text-slate-400">${style.name}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 내 목도리 메뉴의 기준 모드 전환 ('day' | 'total')
+    window.setScarfViewMode = function(mode) {
+      scarfViewMode = mode;
+      const dayBtn = document.getElementById('mode-day-btn');
+      const totalBtn = document.getElementById('mode-total-btn');
+      if (mode === 'day') {
+        dayBtn.className = 'px-2.5 py-1 rounded-md bg-red-600 text-white transition';
+        totalBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+      } else {
+        totalBtn.className = 'px-2.5 py-1 rounded-md bg-emerald-700 text-white transition';
+        dayBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+      }
+      renderMyScarfView();
+    };
+
+    // 내 목도리 전용 화면 렌더링 (한도 없이 길어지는 목도리 단독 표시)
+    function renderMyScarfView() {
+      let targetSeconds = 0;
+      const subtitleEl = document.getElementById('my-scarf-subtitle');
+
+      if (scarfViewMode === 'day') {
+        targetSeconds = studyRecords[currentDateStr] || 0;
+        subtitleEl.textContent = `${currentDateStr} 뜨개질 기록`;
+      } else {
+        targetSeconds = Object.values(studyRecords).reduce((acc, cur) => acc + cur, 0);
+        const activeDays = Object.values(studyRecords).filter(s => s > 0).length;
+        subtitleEl.textContent = `총 ${activeDays}일 동안 뜬 누적 목도리`;
+      }
+
+      const completedHours = Math.floor(targetSeconds / 3600);
+      const lengthCm = 10 + (completedHours * 2);
+
+      document.getElementById('my-scarf-cm').textContent = lengthCm;
+      document.getElementById('my-scarf-hours').textContent = `${completedHours}시간`;
+
+      // 길이에 따른 재미있는 비유 문구
+      const compareEl = document.getElementById('my-scarf-compare');
+      if (lengthCm < 20) compareEl.textContent = '귀여운 미니 머플러 크기!';
+      else if (lengthCm < 40) compareEl.textContent = '30cm 자보다 길어요!';
+      else if (lengthCm < 100) compareEl.textContent = '어린이 키만큼 자랐어요!';
+      else if (lengthCm < 180) compareEl.textContent = '어른 키만 한 롱 목도리!';
+      else compareEl.textContent = '전설의 산타 초장거리 목도리!';
+
+      // 단독 목도리 SVG 높이 계산 (기본 100px + 시간당 22px, 한도 제한 없음!)
+      const extraPx = completedHours * 22;
+      const bodyHeight = 100 + extraPx;
+      const totalSvgHeight = bodyHeight + 75;
+
+      const myScarfSvg = document.getElementById('my-scarf-svg');
+      const myScarfBody = document.getElementById('my-scarf-body');
+      const myScarfTassels = document.getElementById('my-scarf-tassels');
+      const rulerMarks = document.getElementById('scarf-ruler-marks');
+
+      myScarfSvg.setAttribute('viewBox', `0 0 260 ${totalSvgHeight}`);
+      myScarfBody.setAttribute('height', bodyHeight);
+      myScarfTassels.setAttribute('transform', `translate(0, ${extraPx})`);
+
+      // 왼쪽 눈금자(10cm 기본 + 시간당 +2cm 표시) 동적 생성
+      let rulerHtml = `<line x1="68" y1="28" x2="68" y2="${28 + bodyHeight}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+      // 시작점 (0cm -> 10cm 기본)
+      rulerHtml += `
+        <line x1="60" y1="28" x2="76" y2="28" stroke="#facc15" stroke-width="2"/>
+        <text x="54" y="32" text-anchor="end" fill="#fde047" font-size="10" font-weight="bold">시작</text>
+        <line x1="60" y1="128" x2="76" y2="128" stroke="#34d399" stroke-width="2"/>
+        <text x="54" y="132" text-anchor="end" fill="#6ee7b7" font-size="10" font-weight="bold">10cm</text>
+      `;
+
+      for (let h = 1; h <= completedHours; h++) {
+        const yPos = 128 + (h * 22);
+        const cmVal = 10 + (h * 2);
+        rulerHtml += `
+          <line x1="62" y1="${yPos}" x2="76" y2="${yPos}" stroke="#f87171" stroke-width="1.5"/>
+          <text x="54" y="${yPos + 4}" text-anchor="end" fill="#fca5a5" font-size="10" font-weight="bold">${cmVal}cm</text>
+          <text x="176" y="${yPos - 6}" fill="#fde047" font-size="9" opacity="0.85">+${h}h</text>
+        `;
+      }
+      rulerMarks.innerHTML = rulerHtml;
+    }
+
+    // 진동 알림 실행 함수
+    function triggerVibration() {
+      if ('vibrate' in navigator) {
+        try {
+          navigator.vibrate([250, 100, 250]);
+        } catch (e) {
+          console.warn('진동 기능을 실행할 수 없습니다:', e);
+        }
+      }
+      if (phoneFrame) {
+        phoneFrame.classList.remove('vibrate-effect');
+        void phoneFrame.offsetWidth;
+        phoneFrame.classList.add('vibrate-effect');
+      }
+    }
+
+    // 오늘 날짜 문자열 반환
+    function getTodayString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // 초(seconds)를 HH:MM:SS 포맷으로 변환
+    function formatTime(totalSeconds) {
+      const hrs = Math.floor(totalSeconds / 3600);
+      const mins = Math.floor((totalSeconds % 3600) / 60);
+      const secs = totalSeconds % 60;
+      return [
+        String(hrs).padStart(2, '0'),
+        String(mins).padStart(2, '0'),
+        String(secs).padStart(2, '0')
+      ].join(':');
+    }
+
+    // 토스트 안내 메시지 띄우기
+    function showToast(message) {
+      toastText.textContent = message;
+      toastMessage.classList.remove('hidden', 'toast-active');
+      void toastMessage.offsetWidth;
+      toastMessage.classList.add('toast-active');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastMessage.classList.add('hidden');
+        toastMessage.classList.remove('toast-active');
+      }, 3500);
+    }
+
+    // 화면 UI 업데이트 (눈사람 목도리 길이 제한 해제 적용!)
+    function updateUI() {
+      const seconds = studyRecords[currentDateStr] || 0;
+      const completedHours = Math.floor(seconds / 3600);
+
+      timerDisplay.textContent = formatTime(seconds);
+      hourBadge.textContent = `누적 ${completedHours}시간 달성`;
+
+      // 공부 시간이 1시간이 될 때마다 목도리가 2cm씩 늘어남 (기본 10cm)
+      const currentLengthCm = 10 + (completedHours * 2);
+      scarfLengthText.textContent = `${currentLengthCm} cm`;
+
+      // 눈사람 목도리 길이 한도 제거! 시간당 16px씩 제한 없이 계속 아래로 길어짐
+      const extraHeight = completedHours * 16;
+      const newTailHeight = 42 + extraHeight;
+      scarfTail.setAttribute('height', newTailHeight);
+      scarfTassels.setAttribute('transform', `translate(0, ${extraHeight})`);
+
+      // [수정 1 & 2] 목도리가 아무리 길어져도 아래의 현실 눈밭이 좌우/하단 빈 공간 없이 무한 동적 확장!
+      const requiredSvgHeight = Math.max(320, 235 + newTailHeight);
+      const groundBottomY = requiredSvgHeight + 80;
+      snowmanSvg.setAttribute('viewBox', `-35 0 370 ${requiredSvgHeight}`);
+      if (snowGround) {
+        snowGround.setAttribute('d', `M -120 264 Q -40 250 30 262 Q 95 248 150 262 Q 215 248 280 262 Q 345 250 420 264 L 420 ${groundBottomY} L -120 ${groundBottomY} Z`);
+      }
+      if (snowTextureLayer) {
+        snowTextureLayer.setAttribute('height', groundBottomY - 262);
+      }
+
+      // 상태 말풍선 메시지
+      if (completedHours === 0 && seconds === 0) {
+        statusBubble.textContent = '공부를 시작해 목도리를 떠주세요!';
+      } else if (completedHours === 0) {
+        const remainMins = 60 - Math.floor(seconds / 60);
+        statusBubble.textContent = `다음 목도리 성장까지 ${remainMins}분 남았어요!`;
+      } else {
+        statusBubble.textContent = `와! 목도리가 ${currentLengthCm}cm나 자랐어요!`;
+      }
+
+      // 요일 탭 하이라이트 동기화
+      const dateObj = new Date(currentDateStr + 'T00:00:00');
+      const dayOfWeek = dateObj.getDay();
+      const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+      selectedDateLabel.textContent = `${currentDateStr} (${dayNames[dayOfWeek]}요일)`;
+
+      dayTabs.forEach(tab => {
+        const tabDay = Number(tab.dataset.day);
+        if (tabDay === dayOfWeek) {
+          tab.classList.add('bg-red-600', 'text-white');
+          tab.classList.remove('text-blue-600', 'text-red-600');
+        } else {
+          tab.classList.remove('bg-red-600', 'text-white');
+          if (tabDay === 6) tab.classList.add('text-blue-600');
+          if (tabDay === 0) tab.classList.add('text-red-600');
+        }
+      });
+
+      // 현재 열린 보조 탭이 있다면 함께 갱신
+      if (currentView === 'scarf') {
+        renderMyScarfView();
+      } else if (currentView === 'rank') {
+        renderGlobalRankingView();
+      }
+    }
+
+    // 시간 증가 및 1시간 경과 시 토스트 알림 + 진동
+    function incrementSeconds(amount) {
+      const prevSeconds = studyRecords[currentDateStr] || 0;
+      const prevHours = Math.floor(prevSeconds / 3600);
+
+      const newSeconds = prevSeconds + amount;
+      const newHours = Math.floor(newSeconds / 3600);
+
+      studyRecords[currentDateStr] = newSeconds;
+      localStorage.setItem('scarfStudyRecords', JSON.stringify(studyRecords));
+
+      if (newHours > prevHours) {
+        showToast(`${newHours}시간 달성! 목도리가 +2cm 길어졌어요!`);
+        triggerVibration();
+      }
+
+      updateUI();
+    }
+
+    // 타이머 시작/일시정지 토글
+    function toggleTimer() {
+      if (isRunning) {
+        clearInterval(timerInterval);
+        isRunning = false;
+        toggleIcon.textContent = '▶';
+        toggleText.textContent = '시작';
+        toggleBtn.classList.remove('bg-amber-500', 'hover:bg-amber-400', 'border-amber-700');
+        toggleBtn.classList.add('bg-emerald-700', 'hover:bg-emerald-600', 'border-emerald-950');
+      } else {
+        isRunning = true;
+        toggleIcon.textContent = '⏸';
+        toggleText.textContent = '정지';
+        toggleBtn.classList.remove('bg-emerald-700', 'hover:bg-emerald-600', 'border-emerald-950');
+        toggleBtn.classList.add('bg-amber-500', 'hover:bg-amber-400', 'border-amber-700');
+
+        timerInterval = setInterval(() => {
+          incrementSeconds(1);
+        }, 1000);
+      }
+    }
+
+    // 빠른 테스트용 시간 추가 함수
+    window.addSimulatedTime = function(sec) {
+      incrementSeconds(sec);
+    };
+
+    // 날짜 변경 핸들러
+    function setDate(newDateStr) {
+      if (!newDateStr) return;
+      if (isRunning) toggleTimer();
+      currentDateStr = newDateStr;
+      datePicker.value = currentDateStr;
+      updateUI();
+    }
+
+    // 달력 입력 이벤트
+    datePicker.addEventListener('change', (e) => {
+      setDate(e.target.value);
+    });
+
+    // 상단 요일 탭 클릭 시 해당 주(Week)의 선택 요일 날짜로 이동
+    dayTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const targetDay = Number(tab.dataset.day);
+        const currentObj = new Date(currentDateStr + 'T00:00:00');
+        const currentDay = currentObj.getDay();
+
+        const currentMondayOffset = currentDay === 0 ? -6 : 1 - currentDay;
+        const targetMondayOffset = targetDay === 0 ? -6 : 1 - targetDay;
+        const diffDays = currentMondayOffset - targetMondayOffset;
+
+        currentObj.setDate(currentObj.getDate() + diffDays);
+        const y = currentObj.getFullYear();
+        const m = String(currentObj.getMonth() + 1).padStart(2, '0');
+        const d = String(currentObj.getDate()).padStart(2, '0');
+        setDate(`${y}-${m}-${d}`);
+      });
+    });
+
+    // 시작 버튼 클릭
+    toggleBtn.addEventListener('click', toggleTimer);
+
+    // 초기화 버튼 클릭
+    resetBtn.addEventListener('click', () => {
+      if (isRunning) toggleTimer();
+      studyRecords[currentDateStr] = 0;
+      localStorage.setItem('scarfStudyRecords', JSON.stringify(studyRecords));
+      updateUI();
+      showToast('오늘의 공부 기록이 초기화되었습니다.');
+    });
+
+    // 배경 눈송이 생성
+    function createSnowflakes() {
+      const container = document.getElementById('snow-container');
+      const flakes = ['❄', '❅', '✨', '•'];
+      for (let i = 0; i < 22; i++) {
+        const span = document.createElement('span');
+        span.className = 'snowflake';
+        span.textContent = flakes[i % flakes.length];
+        span.style.left = `${Math.random() * 100}%`;
+        span.style.fontSize = `${Math.random() * 10 + 10}px`;
+        span.style.animationDuration = `${Math.random() * 4 + 4}s`;
+        span.style.animationDelay = `${Math.random() * 4}s`;
+        container.appendChild(span);
+      }
+    }
+
+    // 앱 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      initScarfStylePicker();
+      createSnowflakes();
+      setDate(getTodayString());
+    });
+  </script>
+</body>
+</html>

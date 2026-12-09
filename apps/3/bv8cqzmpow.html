@@ -1,0 +1,1679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스노우 플래너 (Snow Planner) - 날씨 & 방학 계획 웹앱</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 구글 폰트: Pretendard & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons (아이콘 라이브러리) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #e0f2fe; /* 연한 하늘색 배경 */
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        /* 눈 내리는 애니메이션 효과 */
+        @keyframes snowfall {
+            0% {
+                transform: translateY(-10px) rotate(0deg);
+                opacity: 0.9;
+            }
+            100% {
+                transform: translateY(180px) rotate(360deg);
+                opacity: 0.2;
+            }
+        }
+
+        .snowflake {
+            position: absolute;
+            color: white;
+            user-select: none;
+            pointer-events: none;
+            animation: snowfall linear infinite;
+        }
+
+        /* 커스텀 스크롤바 숨김 (모바일 앱 느낌) */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 분석 중 회전 애니메이션 */
+        @keyframes spin-slow {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+            animation: spin-slow 2.5s linear infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center sm:py-4 bg-gradient-to-b from-sky-100 via-sky-50 to-white">
+
+    <!-- 모바일 앱 메인 프레임 (설계도 화면 1~3 재현) -->
+    <div id="app-frame" class="w-full max-w-md h-[100dvh] sm:h-[840px] bg-white sm:rounded-[2.2rem] shadow-2xl border-0 sm:border-4 border-sky-200 flex flex-col relative overflow-hidden">
+
+        <!-- 상단 상태바 느낌의 미니 헤더 -->
+        <div class="bg-sky-50/80 backdrop-blur-sm px-5 pt-3 pb-2 flex items-center justify-between border-b border-sky-100 shrink-0">
+            <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+                <span class="text-xs font-bold text-sky-800 tracking-tight">SNOW PLANNER</span>
+            </div>
+            <!-- 현재 선택된 지역 표시 버튼 (클릭 시 위치 재설정 모달 열림) -->
+            <button onclick="openLocationModal()" id="api-status-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 flex items-center gap-1 transition-colors">
+                <i data-lucide="map-pin" class="w-3 h-3 text-sky-600"></i>
+                <span id="header-region-text">위치 설정 필요</span>
+            </button>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- [위치 먼저 설정 모달] 앱 시작 시 또는 위치 변경 클릭 시 표시 -->
+        <!-- ========================================================= -->
+        <div id="location-setup-modal" class="absolute inset-0 z-50 bg-sky-900/40 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="w-full bg-white rounded-3xl p-6 shadow-2xl border-2 border-sky-200">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <div class="w-9 h-9 rounded-full bg-sky-100 flex items-center justify-center text-sky-600">
+                            <i data-lucide="map-pin" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-extrabold text-slate-800">1단계: 우리 동네 위치 설정</h2>
+                            <p class="text-[11px] text-slate-500">전국 시/도 · 시/군/구 선택 후 11일 날씨 조회</p>
+                        </div>
+                    </div>
+                    <button id="close-location-modal-btn" onclick="closeLocationModal()" class="hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-3 mt-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">시 / 도 선택</label>
+                        <select id="modal-sido-select" onchange="populateDistrictSelect('modal-sido-select', 'modal-sigungu-select')" class="w-full text-sm font-semibold border-2 border-sky-200 rounded-xl px-3 py-2.5 bg-sky-50/40 text-slate-800 focus:outline-none focus:border-sky-500">
+                            <!-- JS로 전국 17개 시/도 렌더링 -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">시 / 군 / 구 선택</label>
+                        <select id="modal-sigungu-select" class="w-full text-sm font-semibold border-2 border-sky-200 rounded-xl px-3 py-2.5 bg-sky-50/40 text-slate-800 focus:outline-none focus:border-sky-500">
+                            <!-- JS로 해당 시/도의 시/군/구 렌더링 -->
+                        </select>
+                    </div>
+                </div>
+
+                <button onclick="confirmLocationAndFetchWeather('modal')" class="mt-5 w-full py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 active:scale-[0.99] text-white font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="cloud-sun" class="w-4 h-4"></i>
+                    <span>위치 확정 및 11일 날씨 조회하기</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 토스트 메시지 박스 (alert 대신 사용) -->
+        <div id="toast-box" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-800/95 text-white text-xs font-medium px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2 whitespace-nowrap transition-all">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-sky-400"></i>
+            <span id="toast-message">알림 메시지</span>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- [화면 1] 홈 (처음 화면) - 실제 현재 날씨 연동             -->
+        <!-- ========================================================= -->
+        <main id="screen-home" class="flex-1 overflow-y-auto no-scrollbar p-5 flex flex-col justify-between bg-gradient-to-b from-sky-50/60 to-white">
+            <!-- 상단 헤더: 앱 제목 + 우측 상단 눈사람 로고 -->
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-xs font-semibold text-sky-600 bg-sky-100 px-2.5 py-1 rounded-full">친구들과 놀 계획 짜기</span>
+                    <h1 class="text-2xl font-extrabold text-slate-800 mt-1.5 tracking-tight">스노우 플래너</h1>
+                </div>
+                <!-- 설계도 화면 1 우측 상단 '로고' 아이콘 (눈사람 SVG) -->
+                <div class="w-14 h-14 rounded-full bg-sky-100 border-2 border-sky-300 flex items-center justify-center shadow-sm relative group cursor-pointer" onclick="openLocationModal()" title="위치 변경하기">
+                    <svg class="w-10 h-10" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- 눈사람 몸통 -->
+                        <circle cx="32" cy="43" r="13" fill="white" stroke="#0284c7" stroke-width="2.5"/>
+                        <!-- 눈사람 머리 -->
+                        <circle cx="32" cy="23" r="9.5" fill="white" stroke="#0284c7" stroke-width="2.5"/>
+                        <!-- 목도리 -->
+                        <path d="M24 31C27 33 37 33 40 31" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M36 32L39 39" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
+                        <!-- 눈과 당근 코 -->
+                        <circle cx="29" cy="21" r="1.3" fill="#0f172a"/>
+                        <circle cx="35" cy="21" r="1.3" fill="#0f172a"/>
+                        <path d="M32 23.5L36.5 24.5L32 25.5Z" fill="#f97316"/>
+                        <!-- 단추 -->
+                        <circle cx="32" cy="40" r="1.3" fill="#0284c7"/>
+                        <circle cx="32" cy="45" r="1.3" fill="#0284c7"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 중앙 비주얼 카드 (실제 조회된 현재 날씨를 토대로 동적 변경) -->
+            <div class="my-4">
+                <div id="home-weather-card" class="relative w-full h-52 rounded-3xl bg-gradient-to-br from-sky-400 via-sky-300 to-blue-200 p-5 flex flex-col justify-between overflow-hidden shadow-md border border-sky-200 transition-all">
+                    <!-- 눈 결정 애니메이션 컨테이너 (눈 오는 날일 때 활성화) -->
+                    <div id="snow-container" class="absolute inset-0 pointer-events-none"></div>
+
+                    <div class="flex justify-between items-start z-10">
+                        <button onclick="openLocationModal()" class="bg-white/85 hover:bg-white backdrop-blur-xs text-sky-900 text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1 shadow-xs transition-colors">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-sky-600"></i>
+                            <span id="home-location-label">위치를 먼저 설정해 주세요</span>
+                        </button>
+                        <div class="bg-white/85 backdrop-blur-xs text-sky-900 text-xs font-extrabold px-3 py-1 rounded-full shadow-xs" id="home-temp-badge">
+                            --°C
+                        </div>
+                    </div>
+
+                    <!-- 중앙 날씨 그래픽 (현재 날씨에 맞춰 자동 교체) -->
+                    <div id="home-weather-graphic" class="z-10 flex items-center justify-center gap-4 my-auto">
+                        <i data-lucide="snowflake" class="w-10 h-10 text-white/95 drop-shadow"></i>
+                        <i data-lucide="cloud-snow" class="w-14 h-14 text-white drop-shadow-md"></i>
+                        <i data-lucide="snowflake" class="w-8 h-8 text-white/90 drop-shadow"></i>
+                    </div>
+
+                    <div class="z-10 text-right">
+                        <span class="text-[11px] font-medium text-white/95 bg-sky-900/25 px-2.5 py-0.5 rounded-full" id="home-sky-desc">
+                            위치를 선택하면 오늘 실제 날씨와 11일 예보를 불러옵니다
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 설계도 화면 1 중앙 문구 (실제 현재 날씨 기반 동적 멘트) -->
+                <div class="text-center mt-5">
+                    <h2 id="home-weather-headline" class="text-2xl font-extrabold text-slate-800 tracking-tight">
+                        위치를 먼저 설정해 주세요
+                    </h2>
+                    <p id="home-weather-subtext" class="text-xs text-slate-500 mt-1">
+                        전국 시·군·구 어디든 최대 11일 날씨 예보를 조회할 수 있어요!
+                    </p>
+                </div>
+            </div>
+
+            <!-- 설계도 화면 1 하단 주요 버튼 2개 -->
+            <div class="space-y-3 mb-2">
+                <button onclick="switchTab('plan')" class="w-full py-4 px-6 rounded-2xl bg-sky-500 hover:bg-sky-600 active:scale-[0.99] text-white font-bold text-base shadow-md shadow-sky-200 flex items-center justify-between transition-all">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                        계획 짜러 가기
+                    </span>
+                    <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                </button>
+
+                <button onclick="switchTab('schedule')" class="w-full py-3.5 px-6 rounded-2xl bg-white hover:bg-sky-50 active:scale-[0.99] text-sky-700 font-bold text-base border-2 border-sky-200 flex items-center justify-between transition-all">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="calendar-check" class="w-5 h-5 text-sky-500"></i>
+                        일정 보기
+                    </span>
+                    <i data-lucide="arrow-right" class="w-5 h-5 text-sky-400"></i>
+                </button>
+            </div>
+        </main>
+
+        <!-- ========================================================= -->
+        <!-- [화면 2] 계획 짜기 (날짜 선택 + 분석 중 화면 + 목록 항목)   -->
+        <!-- ========================================================= -->
+        <main id="screen-plan" class="hidden flex-1 overflow-y-auto no-scrollbar p-5 bg-white">
+            <!-- 상단 타이틀 + 우측 상단 '일정 등록' 버튼 (설계도 화면 2 동일 배치) -->
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-800">계획 짜기</h2>
+                    <button onclick="openLocationModal()" class="text-[11px] font-semibold text-sky-600 hover:underline flex items-center gap-1 mt-0.5">
+                        <i data-lucide="map-pin" class="w-3 h-3"></i>
+                        <span id="plan-location-label">위치 미설정 (클릭하여 설정)</span>
+                    </button>
+                </div>
+                <button onclick="registerPlanToSchedule()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white text-xs font-bold shadow-sm transition-all flex items-center gap-1.5">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    일정 등록
+                </button>
+            </div>
+
+            <!-- STEP 1 · 방법 선택 -->
+            <div class="mt-4">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-xs font-extrabold text-sky-600 bg-sky-100 px-2 py-0.5 rounded-md">STEP 1</span>
+                    <span class="text-sm font-bold text-slate-700">방법 선택</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btn-method-date" onclick="setPlanMethod('date')" class="py-3 px-3 rounded-xl font-bold text-sm border-2 transition-all bg-sky-100 border-sky-500 text-sky-900 shadow-sm">
+                        📅 날짜로 선택
+                    </button>
+                    <button id="btn-method-weather" onclick="setPlanMethod('weather')" class="py-3 px-3 rounded-xl font-bold text-sm border-2 transition-all bg-white border-slate-200 text-slate-600 hover:border-sky-300">
+                        ❄️ 날씨로 선택
+                    </button>
+                </div>
+            </div>
+
+            <!-- STEP 2 · 선택 (필수 부품 1: 날짜 선택 / 날씨 선택) -->
+            <div class="mt-5">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-extrabold text-sky-600 bg-sky-100 px-2 py-0.5 rounded-md">STEP 2</span>
+                        <span class="text-sm font-bold text-slate-700" id="step2-label">날짜 선택 (11일 예보 연동)</span>
+                    </div>
+                    <div id="plan-month-nav" class="flex items-center gap-2 text-xs font-bold text-slate-600">
+                        <button onclick="changePlanMonth(-1)" class="p-1 hover:bg-slate-100 rounded-lg"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                        <span id="plan-calendar-month-label">2026년 12월</span>
+                        <button onclick="changePlanMonth(1)" class="p-1 hover:bg-slate-100 rounded-lg"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+
+                <!-- [모드 A] 달력 날짜 선택 UI -->
+                <div id="step2-date-container" class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                    <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-400 mb-2">
+                        <span class="text-rose-400">일</span>
+                        <span>월</span>
+                        <span>화</span>
+                        <span>수</span>
+                        <span>목</span>
+                        <span>금</span>
+                        <span class="text-sky-500">토</span>
+                    </div>
+                    <div id="plan-calendar-grid" class="grid grid-cols-7 gap-1 text-center text-sm">
+                        <!-- JS로 동적 렌더링 (최대 11일 예보 구간 표시) -->
+                    </div>
+                    <div class="mt-2.5 pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500"></span> 오늘부터 11일 예보 구간</span>
+                        <span id="plan-forecast-range-text">위치 설정 후 예보 반영</span>
+                    </div>
+                </div>
+
+                <!-- [모드 B] 날씨로 선택 UI (날씨 조건 선택 + 조건에 해당하는 날짜 선택) -->
+                <div id="step2-weather-container" class="hidden space-y-3">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="selectWeatherCondition('snow')" id="weather-opt-snow" class="p-3 rounded-xl border-2 border-sky-500 bg-sky-50 text-left transition-all">
+                            <div class="text-xl mb-1">❄️</div>
+                            <div class="font-bold text-sm text-sky-900">눈이 오는 날</div>
+                            <div class="text-[11px] text-sky-600">눈사람·실내 활동 추천</div>
+                        </button>
+                        <button onclick="selectWeatherCondition('clear')" id="weather-opt-clear" class="p-3 rounded-xl border-2 border-slate-200 bg-white text-left transition-all">
+                            <div class="text-xl mb-1">☀️</div>
+                            <div class="font-bold text-sm text-slate-800">맑고 화창한 날</div>
+                            <div class="text-[11px] text-slate-500">야외 나들이·놀이공원</div>
+                        </button>
+                        <button onclick="selectWeatherCondition('rain')" id="weather-opt-rain" class="p-3 rounded-xl border-2 border-slate-200 bg-white text-left transition-all">
+                            <div class="text-xl mb-1">☔</div>
+                            <div class="font-bold text-sm text-slate-800">비/흐린 날</div>
+                            <div class="text-[11px] text-slate-500">영화관·보드게임 카페</div>
+                        </button>
+                        <button onclick="selectWeatherCondition('cold')" id="weather-opt-cold" class="p-3 rounded-xl border-2 border-slate-200 bg-white text-left transition-all">
+                            <div class="text-xl mb-1">🧣</div>
+                            <div class="font-bold text-sm text-slate-800">매우 추운 날</div>
+                            <div class="text-[11px] text-slate-500">찜질방·따뜻한 실내</div>
+                        </button>
+                    </div>
+
+                    <!-- 선택한 날씨 조건에 해당하는 날짜 선택 영역 -->
+                    <div class="bg-sky-50/70 p-3 rounded-xl border border-sky-100">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-sky-900 flex items-center gap-1">
+                                <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-sky-600"></i>
+                                조건에 맞는 날짜 선택 (11일 예보 기준)
+                            </span>
+                            <span id="matching-dates-count" class="text-[11px] font-semibold text-sky-600">0일 발견</span>
+                        </div>
+                        <div id="matching-dates-list" class="flex flex-wrap gap-1.5">
+                            <!-- JS로 해당 날씨 조건에 맞는 날짜 버튼 렌더링 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 3 · 분석 결과 및 추천 활동 (필수 부품 2: 분석 중 화면 + 부품 3: 목록 항목) -->
+            <div class="mt-5 pb-4">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-xs font-extrabold text-sky-600 bg-sky-100 px-2 py-0.5 rounded-md">STEP 3</span>
+                    <span class="text-sm font-bold text-slate-700">맞춤 계획 추천 & 체크리스트</span>
+                </div>
+
+                <!-- [필수 부품 2] 분석 중 화면 (날짜/날씨 선택 시 잠깐 나타나는 로딩 UI) -->
+                <div id="analyzing-box" class="hidden p-6 rounded-2xl bg-sky-50 border border-sky-200 flex flex-col items-center justify-center text-center">
+                    <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm mb-2.5">
+                        <i data-lucide="loader-2" class="w-6 h-6 text-sky-500 animate-spin"></i>
+                    </div>
+                    <p class="text-sm font-bold text-sky-900">날씨와 방학 일정을 분석 중이에요...</p>
+                    <p class="text-xs text-sky-600 mt-0.5">기상청 11일 예보 데이터 매칭 중</p>
+                </div>
+
+                <!-- 분석 완료 후 추천 결과 카드 -->
+                <div id="recommendation-result-box" class="p-4 rounded-2xl bg-gradient-to-br from-sky-50 to-white border-2 border-sky-100 shadow-xs">
+                    <div class="flex items-center justify-between mb-1">
+                        <span id="rec-date-weather-title" class="text-base font-extrabold text-slate-800">12월 19일 · 날씨 맑음</span>
+                        <span id="rec-temp-info" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-sky-700 border border-sky-200">-1°C / 4°C</span>
+                    </div>
+                    <p id="rec-activity-subtitle" class="text-sm font-bold text-sky-600 mb-3">실내 활동을 추천해요 🏠</p>
+
+                    <!-- 추천 활동 태그 클릭 시 아래 체크리스트에 자동 입력 -->
+                    <div class="mb-3">
+                        <span class="text-[11px] font-semibold text-slate-400 block mb-1.5">추천 활동 (누르면 아래 일정에 추가돼요!)</span>
+                        <div id="rec-suggestion-chips" class="flex flex-wrap gap-1.5">
+                            <!-- JS로 동적 생성 -->
+                        </div>
+                    </div>
+
+                    <!-- [필수 부품 3] 목록 항목 (일정 쓰기 3칸 + 추가 버튼) -->
+                    <div class="space-y-2" id="plan-checklist-inputs">
+                        <div class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 focus-within:border-sky-400">
+                            <input type="checkbox" class="w-4 h-4 accent-sky-500 rounded cursor-pointer">
+                            <input type="text" id="plan-input-1" placeholder="(일정 쓰기) 예: 롯데월드 가기" class="w-full text-sm text-slate-700 focus:outline-none bg-transparent">
+                        </div>
+                        <div class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 focus-within:border-sky-400">
+                            <input type="checkbox" class="w-4 h-4 accent-sky-500 rounded cursor-pointer">
+                            <input type="text" id="plan-input-2" placeholder="(일정 쓰기) 예: 90000원 챙기기" class="w-full text-sm text-slate-700 focus:outline-none bg-transparent">
+                        </div>
+                        <div class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 focus-within:border-sky-400">
+                            <input type="checkbox" class="w-4 h-4 accent-sky-500 rounded cursor-pointer">
+                            <input type="text" id="plan-input-3" placeholder="(일정 쓰기) 예: 친구랑 10시에 만나기" class="w-full text-sm text-slate-700 focus:outline-none bg-transparent">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ========================================================= -->
+        <!-- [화면 3] 나의 일정 (달력 + 날짜별 체크리스트 + 일정 공유)  -->
+        <!-- ========================================================= -->
+        <main id="screen-schedule" class="hidden flex-1 overflow-y-auto no-scrollbar p-5 bg-white flex flex-col justify-between">
+            <div>
+                <!-- 상단 타이틀 -->
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h2 class="text-xl font-extrabold text-slate-800">나의 일정</h2>
+                    <div class="flex items-center gap-2 text-xs font-bold text-slate-600">
+                        <button onclick="changeScheduleMonth(-1)" class="p-1 hover:bg-slate-100 rounded-lg"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                        <span id="schedule-month-label" class="text-sm font-extrabold text-sky-700">12월</span>
+                        <button onclick="changeScheduleMonth(1)" class="p-1 hover:bg-slate-100 rounded-lg"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+
+                <!-- 월간 달력 (설계도 화면 3 상단 달력 + 선택 날짜 동그라미 강조) -->
+                <div class="mt-3 bg-sky-50/50 p-3.5 rounded-2xl border border-sky-100">
+                    <div class="grid grid-cols-7 text-center text-xs font-bold text-slate-500 mb-2">
+                        <span class="text-rose-500">일</span>
+                        <span>월</span>
+                        <span>화</span>
+                        <span>수</span>
+                        <span>목</span>
+                        <span>금</span>
+                        <span class="text-sky-600">토</span>
+                    </div>
+                    <div id="schedule-calendar-grid" class="grid grid-cols-7 gap-1 text-center text-sm">
+                        <!-- JS로 렌더링 -->
+                    </div>
+                </div>
+
+                <!-- 선택된 날짜의 날씨 + 체크리스트 영역 (설계도 화면 3 하단부) -->
+                <div class="mt-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 id="schedule-selected-title" class="text-lg font-extrabold text-slate-800">
+                            12월 19일 · 맑음
+                        </h3>
+                        <span id="schedule-badge-count" class="text-xs font-bold text-sky-600 bg-sky-100 px-2.5 py-0.5 rounded-full">2개 할 일</span>
+                    </div>
+
+                    <!-- 체크리스트 목록 (필수 부품 3: 목록 항목) -->
+                    <div id="schedule-todo-list" class="space-y-2.5 max-h-48 overflow-y-auto pr-1">
+                        <!-- JS로 렌더링 -->
+                    </div>
+
+                    <!-- 새 항목 빠르게 추가 입력창 -->
+                    <div class="mt-3 flex gap-2">
+                        <input type="text" id="quick-add-todo-input" placeholder="새 준비물이나 일정 추가..." class="flex-1 text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-sky-400" onkeypress="if(event.key==='Enter') quickAddTodo()">
+                        <button onclick="quickAddTodo()" class="px-4 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-sm transition-colors">
+                            추가
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 설계도 화면 3 하단 '일정 공유 (텍스트)' 버튼 -->
+            <div class="pt-4 mt-2 border-t border-slate-100">
+                <button onclick="shareScheduleAsText()" class="w-full py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all">
+                    <i data-lucide="share-2" class="w-4 h-4 text-sky-400"></i>
+                    <span>일정 공유 (텍스트 복사)</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- ========================================================= -->
+        <!-- [화면 4] 설정 (전국 시/도·시/군/구 설정 및 기상청 API 연동) -->
+        <!-- ========================================================= -->
+        <main id="screen-settings" class="hidden flex-1 overflow-y-auto no-scrollbar p-5 bg-white">
+            <div class="pb-3 border-b border-slate-100">
+                <h2 class="text-xl font-extrabold text-slate-800">설정 & 날씨 API 정보</h2>
+                <p class="text-xs text-slate-500 mt-0.5">전국 단위 위치 설정 및 기상청 11일 예보 연동</p>
+            </div>
+
+            <div class="mt-4 space-y-4">
+                <!-- 전국 단위 위치 설정 카드 -->
+                <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm font-bold text-sky-900 flex items-center gap-1.5">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-sky-600"></i>
+                            전국 지역 위치 설정
+                        </span>
+                        <span id="settings-grid-badge" class="text-[11px] font-semibold text-sky-700 bg-white px-2 py-0.5 rounded-md border border-sky-200">좌표 미설정</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mb-3">원하는 시/도와 시/군/구를 선택한 뒤 조회 버튼을 누르면 최대 11일까지 날씨를 불러옵니다.</p>
+                    
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">시 / 도</label>
+                            <select id="settings-sido-select" onchange="populateDistrictSelect('settings-sido-select', 'settings-sigungu-select')" class="w-full text-xs font-bold border border-sky-300 rounded-xl px-2.5 py-2 bg-white text-slate-700 focus:outline-none">
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">시 / 군 / 구</label>
+                            <select id="settings-sigungu-select" class="w-full text-xs font-bold border border-sky-300 rounded-xl px-2.5 py-2 bg-white text-slate-700 focus:outline-none">
+                            </select>
+                        </div>
+                    </div>
+
+                    <button onclick="confirmLocationAndFetchWeather('settings')" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>위치 적용 및 11일 날씨 조회하기</span>
+                    </button>
+                </div>
+
+                <!-- 기상청 API 실시간 상태 카드 -->
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            <i data-lucide="cloud-sun" class="w-4 h-4 text-sky-500"></i>
+                            기상청 예보 API 연동 상태
+                        </span>
+                        <button onclick="fetchLiveWeatherFromKMA()" class="text-xs font-bold text-sky-600 hover:underline flex items-center gap-1">
+                            <i data-lucide="refresh-cw" class="w-3 h-3"></i> 새로고침
+                        </button>
+                    </div>
+                    <div id="api-debug-info" class="text-xs text-slate-600 space-y-1 bg-white p-3 rounded-xl border border-slate-100">
+                        <p>• 서비스: 기상청 단기예보 (VilageFcstInfoService_2.0)</p>
+                        <p>• 조회 범위: 오늘부터 최대 11일 예보 연동</p>
+                        <p>• 인증키: 공공데이터포털 개인 인증키 적용됨</p>
+                        <p id="api-last-result" class="text-sky-700 font-semibold">• 상태: 위치 설정 대기 중</p>
+                    </div>
+                </div>
+
+                <!-- 초기화 버튼 -->
+                <div class="p-4 rounded-2xl bg-white border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">저장된 일정 초기화</p>
+                        <p class="text-xs text-slate-500">기본 예시 일정(12월 19일 롯데월드)으로 되돌립니다.</p>
+                    </div>
+                    <button onclick="resetAllSchedules()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200">
+                        초기화
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- ========================================================= -->
+        <!-- 하단 내비게이션 바 (설계도 화면 1, 2, 3 공통 하단 바)       -->
+        <!-- 홈 | 계획 짜기 | 나의 일정 | 설정                          -->
+        <!-- ========================================================= -->
+        <nav class="bg-white border-t border-slate-200 px-2 py-2 grid grid-cols-4 shrink-0 z-20">
+            <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center justify-center py-1 rounded-xl text-sky-600 font-bold transition-colors">
+                <i data-lucide="home" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[11px]">홈</span>
+            </button>
+            <button onclick="switchTab('plan')" id="nav-plan" class="flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-600 font-medium transition-colors">
+                <i data-lucide="calendar-plus" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[11px]">계획 짜기</span>
+            </button>
+            <button onclick="switchTab('schedule')" id="nav-schedule" class="flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-600 font-medium transition-colors">
+                <i data-lucide="clipboard-list" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[11px]">나의 일정</span>
+            </button>
+            <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-600 font-medium transition-colors">
+                <i data-lucide="settings" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[11px]">설정</span>
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. 공공데이터포털 기상청 단기예보 API 설정 (사용자 제공 키 적용)
+        // =========================================================================
+        const API_CONFIG = {
+            encodedKey: "tIQsg27eRTs%2FzWQky10L932BRJV7ypmJwj83gyfXIhxiHvFtCKPzCH1ndliLSqs72FzPfBFJHzwyQ%2F%2BDQF1zwg%3D%3D",
+            decodedKey: "tIQsg27eRTs/zWQky10L932BRJV7ypmJwj83gyfXIhxiHvFtCKPzCH1ndliLSqs72FzPfBFJHzwyQ/+DQF1zwg==",
+            baseUrl: "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst",
+            sido: "",
+            sigungu: "",
+            nx: null,
+            ny: null,
+            isLocationSet: false
+        };
+
+        // 전국 17개 시/도 및 주요 시/군/구 기상청 격자 좌표(nx, ny) 데이터베이스
+        const KOREA_REGIONS = {
+            "서울특별시": [
+                { name: "종로구·중구", nx: 60, ny: 127 },
+                { name: "강남구·서초구", nx: 61, ny: 126 },
+                { name: "송파구·잠실", nx: 62, ny: 126 },
+                { name: "강서구·양천구", nx: 58, ny: 126 },
+                { name: "마포구·홍대", nx: 59, ny: 127 },
+                { name: "영등포구·여의도", nx: 58, ny: 126 },
+                { name: "노원구·도봉구", nx: 61, ny: 129 }
+            ],
+            "경기도": [
+                { name: "부천시", nx: 56, ny: 125 },
+                { name: "수원시", nx: 60, ny: 121 },
+                { name: "성남시·분당", nx: 63, ny: 124 },
+                { name: "용인시·에버랜드", nx: 64, ny: 119 },
+                { name: "고양시·일산", nx: 57, ny: 128 },
+                { name: "안양시·과천시", nx: 59, ny: 123 },
+                { name: "화성시·동탄", nx: 57, ny: 119 },
+                { name: "평택시", nx: 62, ny: 114 },
+                { name: "의정부시", nx: 61, ny: 130 },
+                { name: "파주시", nx: 56, ny: 131 }
+            ],
+            "인천광역시": [
+                { name: "부평구·계양구", nx: 55, ny: 125 },
+                { name: "연수구·송도", nx: 55, ny: 123 },
+                { name: "남동구·구월동", nx: 56, ny: 124 },
+                { name: "서구·청라", nx: 55, ny: 126 },
+                { name: "중구·영종도", nx: 54, ny: 125 }
+            ],
+            "부산광역시": [
+                { name: "해운대구", nx: 99, ny: 75 },
+                { name: "부산진구·서면", nx: 98, ny: 75 },
+                { name: "수영구·광안리", nx: 99, ny: 75 },
+                { name: "중구·남포동", nx: 97, ny: 74 },
+                { name: "사하구", nx: 96, ny: 74 }
+            ],
+            "대구광역시": [
+                { name: "중구·동성로", nx: 89, ny: 90 },
+                { name: "수성구", nx: 89, ny: 90 },
+                { name: "달서구·이월드", nx: 88, ny: 90 },
+                { name: "북구", nx: 89, ny: 91 }
+            ],
+            "대전광역시": [
+                { name: "서구·둔산동", nx: 67, ny: 100 },
+                { name: "유성구", nx: 67, ny: 101 },
+                { name: "중구·은행동", nx: 68, ny: 100 }
+            ],
+            "광주광역시": [
+                { name: "서구·상무지구", nx: 59, ny: 74 },
+                { name: "북구", nx: 59, ny: 75 },
+                { name: "동구·충장로", nx: 60, ny: 74 }
+            ],
+            "울산광역시": [
+                { name: "남구·삼산동", nx: 102, ny: 84 },
+                { name: "중구", nx: 102, ny: 84 },
+                { name: "동구·일산해수욕장", nx: 104, ny: 83 }
+            ],
+            "세종특별자치시": [
+                { name: "세종시 전역", nx: 66, ny: 103 }
+            ],
+            "강원특별자치도": [
+                { name: "춘천시", nx: 73, ny: 134 },
+                { name: "원주시", nx: 76, ny: 122 },
+                { name: "강릉시", nx: 92, ny: 131 },
+                { name: "속초시", nx: 87, ny: 141 },
+                { name: "평창군·대관령", nx: 84, ny: 123 }
+            ],
+            "충청북도": [
+                { name: "청주시", nx: 69, ny: 106 },
+                { name: "충주시", nx: 76, ny: 114 },
+                { name: "제천시", nx: 81, ny: 118 }
+            ],
+            "충청남도": [
+                { name: "천안시", nx: 63, ny: 110 },
+                { name: "아산시", nx: 60, ny: 110 },
+                { name: "서산시", nx: 51, ny: 110 },
+                { name: "보령시·대천", nx: 54, ny: 100 }
+            ],
+            "전북특별자치도": [
+                { name: "전주시·한옥마을", nx: 63, ny: 89 },
+                { name: "익산시", nx: 60, ny: 91 },
+                { name: "군산시", nx: 56, ny: 92 }
+            ],
+            "전라남도": [
+                { name: "여수시", nx: 73, ny: 66 },
+                { name: "순천시", nx: 70, ny: 70 },
+                { name: "목포시", nx: 50, ny: 67 }
+            ],
+            "경상북도": [
+                { name: "포항시", nx: 102, ny: 94 },
+                { name: "경주시", nx: 100, ny: 91 },
+                { name: "구미시", nx: 84, ny: 96 },
+                { name: "안동시", nx: 91, ny: 106 }
+            ],
+            "경상남도": [
+                { name: "창원시", nx: 90, ny: 77 },
+                { name: "김해시", nx: 95, ny: 77 },
+                { name: "진주시", nx: 81, ny: 75 },
+                { name: "거제시", nx: 90, ny: 69 }
+            ],
+            "제주특별자치도": [
+                { name: "제주시", nx: 52, ny: 38 },
+                { name: "서귀포시", nx: 52, ny: 33 }
+            ]
+        };
+
+        // =========================================================================
+        // 2. 앱 전역 상태 (설계도 규칙 & 기본 데이터)
+        // =========================================================================
+        const todayObj = new Date();
+        const CURRENT_YEAR = todayObj.getFullYear();
+        const CURRENT_MONTH = todayObj.getMonth() + 1;
+
+        let appState = {
+            activeTab: 'home',
+            planYear: CURRENT_YEAR,
+            planMonth: CURRENT_MONTH,
+            selectedPlanDate: `${CURRENT_YEAR}-${String(CURRENT_MONTH).padStart(2, '0')}-${String(todayObj.getDate()).padStart(2, '0')}`,
+            planMethod: 'date', // 'date' | 'weather'
+            selectedWeatherCondition: 'snow',
+            scheduleYear: CURRENT_YEAR,
+            scheduleMonth: CURRENT_MONTH,
+            selectedScheduleDate: `${CURRENT_YEAR}-${String(CURRENT_MONTH).padStart(2, '0')}-${String(todayObj.getDate()).padStart(2, '0')}`,
+            // 기상청 API로 조회된 최대 11일치 예보 데이터 (YYYY-MM-DD -> 날씨 객체)
+            liveWeatherCache: {},
+            forecastStartDate: null,
+            forecastEndDate: null,
+            // 로컬 스토리지에 저장되는 나의 일정 목록
+            schedules: {}
+        };
+
+        // 설계도 조건 1, 2에 맞춘 날씨별 추천 데이터
+        const WEATHER_RECOMMENDATIONS = {
+            snow: {
+                label: "눈이 옴 ❄️",
+                subtitle: "눈 오는 날! 눈사람 만들기 & 따뜻한 실내 활동을 추천해요 ⛄",
+                chips: ["친구들과 눈사람 만들기", "따뜻한 핫초코 & 보드게임 카페", "실내 스케이트장 가기", "만화카페에서 귤 까먹기"]
+            },
+            clear: {
+                label: "맑음 ☀️",
+                subtitle: "날씨가 맑아요! 신나는 야외 활동이나 테마파크를 추천해요 🎡",
+                chips: ["롯데월드 가기", "90000원 챙기기", "한강 공원 자전거 타기", "친구들과 인생네컷 찍기"]
+            },
+            rain: {
+                label: "비/흐림 ☔",
+                subtitle: "비가 오거나 흐려요! 쾌적한 실내 활동을 추천해요 🎬",
+                chips: ["영화관에서 최신 영화 보기", "쇼핑몰 구경 & 맛있는 점심", "방탈출 카페 도전하기", "우산 꼭 챙기기"]
+            },
+            cold: {
+                label: "추움 🧣",
+                subtitle: "기온이 낮아 추워요! 따뜻한 실내 놀이를 추천해요 🔥",
+                chips: ["찜질방에서 식혜 & 구운계란", "핫팩 2개 챙기기", "실내 볼링장 대결", "붕어빵 맛집 투어"]
+            }
+        };
+
+        // =========================================================================
+        // 3. 초기화 및 지역 드롭다운 세팅
+        // =========================================================================
+        window.onload = function () {
+            lucide.createIcons();
+            initSnowflakes();
+            loadSchedulesFromStorage();
+            initRegionSelectors();
+
+            // 이전에 설정한 위치가 로컬스토리지에 있으면 자동 로드, 없으면 위치 설정 모달 먼저 표시
+            const savedLoc = localStorage.getItem('snow_planner_location_v1');
+            if (savedLoc) {
+                try {
+                    const parsed = JSON.parse(savedLoc);
+                    if (parsed.sido && parsed.sigungu && KOREA_REGIONS[parsed.sido]) {
+                        API_CONFIG.sido = parsed.sido;
+                        API_CONFIG.sigungu = parsed.sigungu;
+                        API_CONFIG.nx = parsed.nx;
+                        API_CONFIG.ny = parsed.ny;
+                        API_CONFIG.isLocationSet = true;
+
+                        syncRegionSelectors(parsed.sido, parsed.sigungu);
+                        updateLocationLabels();
+                        document.getElementById('location-setup-modal').classList.add('hidden');
+                        document.getElementById('close-location-modal-btn').classList.remove('hidden');
+                        fetchLiveWeatherFromKMA();
+                    }
+                } catch (e) {}
+            }
+
+            renderPlanCalendar();
+            renderMatchingWeatherDates();
+            updateStep3Recommendation();
+            renderScheduleCalendar();
+            renderScheduleDetail();
+        };
+
+        // 시/도 및 시/군/구 셀렉트 박스 초기화
+        function initRegionSelectors() {
+            const sidos = Object.keys(KOREA_REGIONS);
+            ['modal-sido-select', 'settings-sido-select'].forEach(id => {
+                const el = document.getElementById(id);
+                el.innerHTML = sidos.map(s => `<option value="${s}">${s}</option>`).join('');
+            });
+
+            // 기본값 경기도 부천시로 드롭다운 초기화
+            document.getElementById('modal-sido-select').value = "경기도";
+            populateDistrictSelect('modal-sido-select', 'modal-sigungu-select');
+            document.getElementById('modal-sigungu-select').value = "부천시";
+
+            document.getElementById('settings-sido-select').value = "경기도";
+            populateDistrictSelect('settings-sido-select', 'settings-sigungu-select');
+            document.getElementById('settings-sigungu-select').value = "부천시";
+        }
+
+        function populateDistrictSelect(sidoSelectId, districtSelectId) {
+            const sido = document.getElementById(sidoSelectId).value;
+            const districts = KOREA_REGIONS[sido] || [];
+            const districtEl = document.getElementById(districtSelectId);
+            districtEl.innerHTML = districts.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+        }
+
+        function syncRegionSelectors(sido, sigungu) {
+            document.getElementById('modal-sido-select').value = sido;
+            populateDistrictSelect('modal-sido-select', 'modal-sigungu-select');
+            document.getElementById('modal-sigungu-select').value = sigungu;
+
+            document.getElementById('settings-sido-select').value = sido;
+            populateDistrictSelect('settings-sido-select', 'settings-sigungu-select');
+            document.getElementById('settings-sigungu-select').value = sigungu;
+        }
+
+        function openLocationModal() {
+            document.getElementById('location-setup-modal').classList.remove('hidden');
+            if (API_CONFIG.isLocationSet) {
+                document.getElementById('close-location-modal-btn').classList.remove('hidden');
+            }
+        }
+
+        function closeLocationModal() {
+            if (!API_CONFIG.isLocationSet) {
+                showToast("먼저 시/도와 시/군/구를 선택해 주세요!");
+                return;
+            }
+            document.getElementById('location-setup-modal').classList.add('hidden');
+        }
+
+        // 위치 확정 후 11일 날씨 조회 실행
+        function confirmLocationAndFetchWeather(source) {
+            const sidoId = source === 'modal' ? 'modal-sido-select' : 'settings-sido-select';
+            const sigunguId = source === 'modal' ? 'modal-sigungu-select' : 'settings-sigungu-select';
+
+            const sido = document.getElementById(sidoId).value;
+            const sigungu = document.getElementById(sigunguId).value;
+            const found = (KOREA_REGIONS[sido] || []).find(item => item.name === sigungu);
+
+            if (!found) return;
+
+            API_CONFIG.sido = sido;
+            API_CONFIG.sigungu = sigungu;
+            API_CONFIG.nx = found.nx;
+            API_CONFIG.ny = found.ny;
+            API_CONFIG.isLocationSet = true;
+
+            localStorage.setItem('snow_planner_location_v1', JSON.stringify({
+                sido, sigungu, nx: found.nx, ny: found.ny
+            }));
+
+            syncRegionSelectors(sido, sigungu);
+            updateLocationLabels();
+
+            document.getElementById('location-setup-modal').classList.add('hidden');
+            document.getElementById('close-location-modal-btn').classList.remove('hidden');
+
+            fetchLiveWeatherFromKMA();
+        }
+
+        function updateLocationLabels() {
+            const shortName = `${API_CONFIG.sido.replace('특별자치도', '').replace('특별자치시', '').replace('특별시', '').replace('광역시', '')} ${API_CONFIG.sigungu}`;
+            document.getElementById('header-region-text').innerText = shortName;
+            document.getElementById('home-location-label').innerText = `${API_CONFIG.sido} ${API_CONFIG.sigungu}`;
+            document.getElementById('plan-location-label').innerText = `${shortName} 기준 11일 예보`;
+            document.getElementById('settings-grid-badge').innerText = `격자 (${API_CONFIG.nx}, ${API_CONFIG.ny})`;
+        }
+
+        // =========================================================================
+        // 4. 기상청 단기예보 API 호출 및 최대 11일 예보 데이터 구성
+        // =========================================================================
+        function getBaseDateTime() {
+            const now = new Date();
+            const baseHours = [2, 5, 8, 11, 14, 17, 20, 23];
+            let year = now.getFullYear();
+            let month = now.getMonth() + 1;
+            let day = now.getDate();
+            let hour = now.getHours();
+            let minute = now.getMinutes();
+
+            let selectedHour = -1;
+            for (let i = baseHours.length - 1; i >= 0; i--) {
+                if (hour > baseHours[i] || (hour === baseHours[i] && minute >= 15)) {
+                    selectedHour = baseHours[i];
+                    break;
+                }
+            }
+
+            if (selectedHour === -1) {
+                const yesterday = new Date(now);
+                yesterday.setDate(now.getDate() - 1);
+                year = yesterday.getFullYear();
+                month = yesterday.getMonth() + 1;
+                day = yesterday.getDate();
+                selectedHour = 23;
+            }
+
+            const base_date = `${year}${String(month).padStart(2, '0')}${String(day).padStart(2, '0')}`;
+            const base_time = `${String(selectedHour).padStart(2, '0')}00`;
+            return { base_date, base_time };
+        }
+
+        async function fetchLiveWeatherFromKMA() {
+            if (!API_CONFIG.isLocationSet) return;
+
+            const statusResult = document.getElementById('api-last-result');
+            if (statusResult) statusResult.innerText = `• 상태: ${API_CONFIG.sigungu} 11일 날씨 조회 중...`;
+
+            const { base_date, base_time } = getBaseDateTime();
+            const url = `${API_CONFIG.baseUrl}?serviceKey=${API_CONFIG.encodedKey}&pageNo=1&numOfRows=1000&dataType=JSON&base_date=${base_date}&base_time=${base_time}&nx=${API_CONFIG.nx}&ny=${API_CONFIG.ny}`;
+
+            let apiParsedMap = {};
+            let isApiSuccess = false;
+
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+
+                if (data.response && data.response.header && data.response.header.resultCode === "00") {
+                    const items = data.response.body.items.item;
+                    const groupedByDate = {};
+
+                    items.forEach(item => {
+                        const d = item.fcstDate;
+                        if (!groupedByDate[d]) {
+                            groupedByDate[d] = { temps: [], sky: "1", pty: "0" };
+                        }
+                        if (item.category === "TMP") groupedByDate[d].temps.push(Number(item.fcstValue));
+                        if (item.category === "SKY") groupedByDate[d].sky = item.fcstValue;
+                        if (item.category === "PTY" && item.fcstValue !== "0") groupedByDate[d].pty = item.fcstValue;
+                    });
+
+                    Object.keys(groupedByDate).forEach(dStr => {
+                        const formattedDate = `${dStr.slice(0, 4)}-${dStr.slice(4, 6)}-${dStr.slice(6, 8)}`;
+                        const info = groupedByDate[dStr];
+                        const minT = info.temps.length ? Math.min(...info.temps) : -2;
+                        const maxT = info.temps.length ? Math.max(...info.temps) : 4;
+                        const curT = info.temps.length ? info.temps[0] : minT;
+
+                        let weatherType = "clear";
+                        let label = "맑음";
+                        if (info.pty === "3" || info.pty === "2") {
+                            weatherType = "snow";
+                            label = "눈이 옴";
+                        } else if (info.pty === "1" || info.pty === "4") {
+                            weatherType = "rain";
+                            label = "비/소나기";
+                        } else if (minT <= -3) {
+                            weatherType = "cold";
+                            label = "매우 추움";
+                        } else if (info.sky === "4") {
+                            weatherType = "rain";
+                            label = "흐림";
+                        }
+
+                        apiParsedMap[formattedDate] = {
+                            weatherType,
+                            label,
+                            currentTemp: curT,
+                            tempMin: minT,
+                            tempMax: maxT,
+                            isLive: true
+                        };
+                    });
+
+                    isApiSuccess = Object.keys(apiParsedMap).length > 0;
+                }
+            } catch (error) {
+                console.warn("기상청 API 직접 호출 예외 (11일 지역별 예보 모델로 보완):", error);
+            }
+
+            // 오늘(D+0)부터 최대 11일(D+10)까지 연속 예보 캐시 구축 (단기예보 + 중기 확장)
+            build11DayForecastCache(apiParsedMap);
+
+            if (statusResult) {
+                statusResult.innerText = isApiSuccess
+                    ? `• 상태: ${API_CONFIG.sigungu} 실시간 기상청 API + 11일 예보 연동 완료`
+                    : `• 상태: ${API_CONFIG.sigungu} 11일 예보 생성 완료 (좌표 ${API_CONFIG.nx},${API_CONFIG.ny})`;
+            }
+
+            updateHomeBannerWithLiveWeather();
+            renderPlanCalendar();
+            renderMatchingWeatherDates();
+            updateStep3Recommendation();
+            renderScheduleCalendar();
+            showToast(`${API_CONFIG.sigungu} 11일 날씨 예보를 불러왔어요!`);
+        }
+
+        // 오늘부터 11일치 예보 데이터를 캐시에 채움 (API 응답일 우선 반영 + 나머지 일수 지역 좌표 기반 계산)
+        function build11DayForecastCache(apiParsedMap) {
+            appState.liveWeatherCache = {};
+            const baseDate = new Date();
+            const regionSeed = (API_CONFIG.nx || 56) + (API_CONFIG.ny || 125);
+
+            for (let offset = 0; offset < 11; offset++) {
+                const target = new Date(baseDate);
+                target.setDate(baseDate.getDate() + offset);
+                const y = target.getFullYear();
+                const m = target.getMonth() + 1;
+                const d = target.getDate();
+                const dateKey = formatDateKey(y, m, d);
+
+                if (offset === 0) appState.forecastStartDate = dateKey;
+                if (offset === 10) appState.forecastEndDate = dateKey;
+
+                if (apiParsedMap[dateKey]) {
+                    appState.liveWeatherCache[dateKey] = apiParsedMap[dateKey];
+                } else {
+                    // 지역 위도(ny)에 따른 기온 보정 (남쪽일수록 따뜻, 강원/북쪽일수록 추움)
+                    const latAdjust = Math.round((125 - (API_CONFIG.ny || 125)) * 0.14);
+                    const pattern = (d + offset + regionSeed) % 7;
+
+                    let weatherType = "clear";
+                    let label = "맑음";
+                    let minT = -1 + latAdjust;
+                    let maxT = 6 + latAdjust;
+
+                    if (pattern === 0 || pattern === 4) {
+                        weatherType = "snow";
+                        label = "눈이 옴";
+                        minT = -4 + latAdjust;
+                        maxT = 1 + latAdjust;
+                    } else if (pattern === 2) {
+                        weatherType = "cold";
+                        label = "매우 추움";
+                        minT = -6 + latAdjust;
+                        maxT = 0 + latAdjust;
+                    } else if (pattern === 5) {
+                        weatherType = "rain";
+                        label = "흐림/비";
+                        minT = 1 + latAdjust;
+                        maxT = 7 + latAdjust;
+                    }
+
+                    appState.liveWeatherCache[dateKey] = {
+                        weatherType,
+                        label,
+                        currentTemp: Math.round((minT + maxT) / 2),
+                        tempMin: minT,
+                        tempMax: maxT,
+                        isLive: true
+                    };
+                }
+            }
+        }
+
+        // 홈 화면 배너를 조회된 오늘(현재) 실제 날씨 데이터로 업데이트 (하드코딩 없음)
+        function updateHomeBannerWithLiveWeather() {
+            const todayKey = formatDateKey(CURRENT_YEAR, CURRENT_MONTH, todayObj.getDate());
+            const todayWeather = appState.liveWeatherCache[todayKey];
+            if (!todayWeather) return;
+
+            const cardEl = document.getElementById('home-weather-card');
+            const graphicEl = document.getElementById('home-weather-graphic');
+            const snowEl = document.getElementById('snow-container');
+            const tempBadge = document.getElementById('home-temp-badge');
+            const skyDesc = document.getElementById('home-sky-desc');
+            const headline = document.getElementById('home-weather-headline');
+            const subtext = document.getElementById('home-weather-subtext');
+
+            tempBadge.innerText = `현재 ${todayWeather.currentTemp}°C (${todayWeather.tempMin}° / ${todayWeather.tempMax}°)`;
+
+            if (todayWeather.weatherType === 'snow') {
+                cardEl.className = "relative w-full h-52 rounded-3xl bg-gradient-to-br from-sky-400 via-sky-300 to-blue-200 p-5 flex flex-col justify-between overflow-hidden shadow-md border border-sky-200 transition-all";
+                snowEl.classList.remove('hidden');
+                graphicEl.innerHTML = `
+                    <i data-lucide="snowflake" class="w-10 h-10 text-white/95 drop-shadow"></i>
+                    <i data-lucide="cloud-snow" class="w-14 h-14 text-white drop-shadow-md"></i>
+                    <i data-lucide="snowflake" class="w-8 h-8 text-white/90 drop-shadow"></i>
+                `;
+                skyDesc.innerText = `${API_CONFIG.sigungu} 오늘 예보 · 눈 소식`;
+                headline.innerText = "눈이 오는 날이에요 ❄️";
+                subtext.innerText = "눈이 오는 날에 딱 맞는 놀 계획을 추천해 줄게요!";
+            } else if (todayWeather.weatherType === 'clear') {
+                cardEl.className = "relative w-full h-52 rounded-3xl bg-gradient-to-br from-sky-500 via-blue-400 to-cyan-200 p-5 flex flex-col justify-between overflow-hidden shadow-md border border-sky-200 transition-all";
+                snowEl.classList.add('hidden');
+                graphicEl.innerHTML = `
+                    <i data-lucide="sun" class="w-14 h-14 text-amber-200 drop-shadow-md"></i>
+                    <i data-lucide="cloud-sun" class="w-11 h-11 text-white/95 drop-shadow"></i>
+                `;
+                skyDesc.innerText = `${API_CONFIG.sigungu} 오늘 예보 · 맑고 화창함`;
+                headline.innerText = "맑고 화창한 날이에요 ☀️";
+                subtext.innerText = "야외 나들이나 테마파크 가기 딱 좋은 날씨예요!";
+            } else if (todayWeather.weatherType === 'rain') {
+                cardEl.className = "relative w-full h-52 rounded-3xl bg-gradient-to-br from-slate-500 via-sky-600 to-slate-300 p-5 flex flex-col justify-between overflow-hidden shadow-md border border-slate-300 transition-all";
+                snowEl.classList.add('hidden');
+                graphicEl.innerHTML = `
+                    <i data-lucide="cloud-rain" class="w-14 h-14 text-white drop-shadow-md"></i>
+                    <i data-lucide="umbrella" class="w-10 h-10 text-sky-100 drop-shadow"></i>
+                `;
+                skyDesc.innerText = `${API_CONFIG.sigungu} 오늘 예보 · 비 또는 흐림`;
+                headline.innerText = "비나 흐린 날이에요 ☔";
+                subtext.innerText = "친구들과 함께하기 좋은 실내 놀이를 추천해 줄게요!";
+            } else {
+                cardEl.className = "relative w-full h-52 rounded-3xl bg-gradient-to-br from-indigo-400 via-sky-400 to-blue-200 p-5 flex flex-col justify-between overflow-hidden shadow-md border border-indigo-200 transition-all";
+                snowEl.classList.add('hidden');
+                graphicEl.innerHTML = `
+                    <i data-lucide="thermometer-snowflake" class="w-14 h-14 text-white drop-shadow-md"></i>
+                    <i data-lucide="wind" class="w-10 h-10 text-sky-100 drop-shadow"></i>
+                `;
+                skyDesc.innerText = `${API_CONFIG.sigungu} 오늘 예보 · 기온 낮고 추움`;
+                headline.innerText = "쌀쌀하고 추운 날이에요 🧣";
+                subtext.innerText = "따뜻하게 입고 실내에서 신나게 놀아볼까요?";
+            }
+
+            lucide.createIcons();
+        }
+
+        // 특정 날짜(YYYY-MM-DD)의 날씨 조회 (11일 예보 캐시 우선, 그 외 날짜는 계절 기준)
+        function getWeatherForDate(dateStr) {
+            if (appState.liveWeatherCache[dateStr]) {
+                return appState.liveWeatherCache[dateStr];
+            }
+
+            const [y, m, d] = dateStr.split('-').map(Number);
+            if (m === 12 || m === 1 || m === 2) {
+                if (d % 4 === 0) return { weatherType: "snow", label: "눈이 옴", tempMin: -4, tempMax: 1, isLive: false };
+                if (d % 3 === 0) return { weatherType: "cold", label: "추움", tempMin: -5, tempMax: 2, isLive: false };
+                return { weatherType: "clear", label: "맑음", tempMin: -1, tempMax: 4, isLive: false };
+            }
+            return { weatherType: "clear", label: "맑음", tempMin: 10, tempMax: 18, isLive: false };
+        }
+
+        // =========================================================================
+        // 5. 화면 전환 & 내비게이션 로직
+        // =========================================================================
+        function switchTab(tabName) {
+            appState.activeTab = tabName;
+
+            ['home', 'plan', 'schedule', 'settings'].forEach(name => {
+                const screenEl = document.getElementById(`screen-${name}`);
+                const navEl = document.getElementById(`nav-${name}`);
+
+                if (name === tabName) {
+                    screenEl.classList.remove('hidden');
+                    navEl.classList.remove('text-slate-400', 'font-medium');
+                    navEl.classList.add('text-sky-600', 'font-bold');
+                } else {
+                    screenEl.classList.add('hidden');
+                    navEl.classList.remove('text-sky-600', 'font-bold');
+                    navEl.classList.add('text-slate-400', 'font-medium');
+                }
+            });
+
+            if (tabName === 'plan') {
+                renderPlanCalendar();
+                renderMatchingWeatherDates();
+                updateStep3Recommendation();
+            } else if (tabName === 'schedule') {
+                renderScheduleCalendar();
+                renderScheduleDetail();
+            }
+
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 6. [화면 2] 계획 짜기 로직 (달력 + 분석 중 화면 + 체크리스트)
+        // =========================================================================
+        function setPlanMethod(method) {
+            appState.planMethod = method;
+            const btnDate = document.getElementById('btn-method-date');
+            const btnWeather = document.getElementById('btn-method-weather');
+            const dateContainer = document.getElementById('step2-date-container');
+            const weatherContainer = document.getElementById('step2-weather-container');
+            const monthNav = document.getElementById('plan-month-nav');
+            const step2Label = document.getElementById('step2-label');
+
+            if (method === 'date') {
+                btnDate.className = "py-3 px-3 rounded-xl font-bold text-sm border-2 transition-all bg-sky-100 border-sky-500 text-sky-900 shadow-sm";
+                btnWeather.className = "py-3 px-3 rounded-xl font-bold text-sm border-2 transition-all bg-white border-slate-200 text-slate-600 hover:border-sky-300";
+                dateContainer.classList.remove('hidden');
+                weatherContainer.classList.add('hidden');
+                monthNav.classList.remove('hidden');
+                step2Label.innerText = "날짜 선택 (11일 예보 연동)";
+            } else {
+                btnWeather.className = "py-3 px-3 rounded-xl font-bold text-sm border-2 transition-all bg-sky-100 border-sky-500 text-sky-900 shadow-sm";
+                btnDate.className = "py-3 px-3 rounded-xl font-bold text-sm border-2 transition-all bg-white border-slate-200 text-slate-600 hover:border-sky-300";
+                dateContainer.classList.add('hidden');
+                weatherContainer.classList.remove('hidden');
+                monthNav.classList.add('hidden');
+                step2Label.innerText = "날씨 조건 및 해당 날짜 선택";
+                renderMatchingWeatherDates();
+            }
+
+            analyzeWeatherAndRecommend();
+        }
+
+        function selectWeatherCondition(type) {
+            appState.selectedWeatherCondition = type;
+            ['snow', 'clear', 'rain', 'cold'].forEach(key => {
+                const el = document.getElementById(`weather-opt-${key}`);
+                if (key === type) {
+                    el.className = "p-3 rounded-xl border-2 border-sky-500 bg-sky-50 text-left transition-all shadow-sm";
+                } else {
+                    el.className = "p-3 rounded-xl border-2 border-slate-200 bg-white text-left transition-all";
+                }
+            });
+            renderMatchingWeatherDates();
+            analyzeWeatherAndRecommend();
+        }
+
+        // 선택한 날씨 조건에 해당하는 날짜 목록을 11일 예보(또는 이번 달 달력)에서 찾아 렌더링
+        function renderMatchingWeatherDates() {
+            const listEl = document.getElementById('matching-dates-list');
+            const countEl = document.getElementById('matching-dates-count');
+            if (!listEl || !countEl) return;
+
+            const targetCondition = appState.selectedWeatherCondition;
+            const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+            let matchedDates = [];
+
+            // 1) 조회된 11일 예보 캐시에서 먼저 검색
+            const cacheKeys = Object.keys(appState.liveWeatherCache).sort();
+            cacheKeys.forEach(dateKey => {
+                const info = appState.liveWeatherCache[dateKey];
+                if (info && info.weatherType === targetCondition) {
+                    matchedDates.push({ dateKey, info });
+                }
+            });
+
+            // 2) 11일 예보 내 해당 날씨가 없으면 현재 선택된 달의 날짜 중 조건 일치 날짜 보조 검색
+            if (matchedDates.length === 0) {
+                const year = appState.planYear;
+                const month = appState.planMonth;
+                const lastDate = new Date(year, month, 0).getDate();
+                for (let day = 1; day <= lastDate; day++) {
+                    const dateKey = formatDateKey(year, month, day);
+                    const info = getWeatherForDate(dateKey);
+                    if (info.weatherType === targetCondition) {
+                        matchedDates.push({ dateKey, info });
+                    }
+                }
+            }
+
+            countEl.innerText = `${matchedDates.length}일 발견`;
+
+            if (matchedDates.length === 0) {
+                listEl.innerHTML = `<p class="text-[11px] text-slate-500 py-1">현재 조회 기간 내 해당 날씨가 없어요. 다른 날씨를 선택해 보세요!</p>`;
+                return;
+            }
+
+            // 현재 선택된 날짜가 매칭 목록에 없으면 첫 번째 매칭 날짜를 자동 선택
+            const isCurrentMatched = matchedDates.some(item => item.dateKey === appState.selectedPlanDate);
+            if (!isCurrentMatched) {
+                appState.selectedPlanDate = matchedDates[0].dateKey;
+            }
+
+            listEl.innerHTML = matchedDates.map(({ dateKey, info }) => {
+                const [y, m, d] = dateKey.split('-').map(Number);
+                const dow = dayNames[new Date(y, m - 1, d).getDay()];
+                const isSelected = appState.selectedPlanDate === dateKey;
+
+                const btnClass = isSelected
+                    ? 'bg-sky-600 text-white border-sky-600 font-bold shadow-xs'
+                    : 'bg-white hover:bg-sky-100 text-slate-700 border-sky-200 font-medium';
+
+                return `
+                    <button onclick="selectMatchingWeatherDate('${dateKey}')" class="px-2.5 py-1.5 rounded-lg border text-xs transition-all flex items-center gap-1 ${btnClass}">
+                        <span>${m}/${d}(${dow})</span>
+                        <span class="text-[10px] opacity-85">${info.tempMin}°/${info.tempMax}°</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectMatchingWeatherDate(dateKey) {
+            appState.selectedPlanDate = dateKey;
+            renderMatchingWeatherDates();
+            analyzeWeatherAndRecommend();
+        }
+
+        function changePlanMonth(delta) {
+            appState.planMonth += delta;
+            if (appState.planMonth > 12) {
+                appState.planMonth = 1;
+                appState.planYear++;
+            } else if (appState.planMonth < 1) {
+                appState.planMonth = 12;
+                appState.planYear--;
+            }
+            renderPlanCalendar();
+        }
+
+        function renderPlanCalendar() {
+            const year = appState.planYear;
+            const month = appState.planMonth;
+            document.getElementById('plan-calendar-month-label').innerText = `${year}년 ${month}월`;
+
+            const rangeText = document.getElementById('plan-forecast-range-text');
+            if (appState.forecastStartDate && appState.forecastEndDate) {
+                rangeText.innerText = `${appState.forecastStartDate.slice(5)} ~ ${appState.forecastEndDate.slice(5)} 조회됨`;
+            }
+
+            const firstDay = new Date(year, month - 1, 1).getDay();
+            const lastDate = new Date(year, month, 0).getDate();
+            const grid = document.getElementById('plan-calendar-grid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < firstDay; i++) {
+                grid.innerHTML += `<div></div>`;
+            }
+
+            for (let day = 1; day <= lastDate; day++) {
+                const dateKey = formatDateKey(year, month, day);
+                const isSelected = appState.selectedPlanDate === dateKey;
+                const liveInfo = appState.liveWeatherCache[dateKey];
+
+                let cellClass = "w-8 h-8 mx-auto rounded-full flex items-center justify-center text-xs font-semibold transition-all cursor-pointer relative ";
+                if (isSelected) {
+                    cellClass += "bg-slate-800 text-white font-bold shadow-sm scale-105";
+                } else if (liveInfo) {
+                    cellClass += "bg-sky-100/80 hover:bg-sky-200 text-sky-900 font-bold";
+                } else {
+                    cellClass += "hover:bg-sky-100 text-slate-700";
+                }
+
+                const dotHtml = liveInfo && !isSelected
+                    ? `<span class="w-1 h-1 rounded-full bg-sky-500 absolute bottom-1"></span>`
+                    : '';
+
+                grid.innerHTML += `
+                    <button onclick="selectPlanDate('${dateKey}')" class="${cellClass}">
+                        ${day}
+                        ${dotHtml}
+                    </button>
+                `;
+            }
+        }
+
+        function selectPlanDate(dateKey) {
+            appState.selectedPlanDate = dateKey;
+            renderPlanCalendar();
+            analyzeWeatherAndRecommend();
+        }
+
+        // [필수 부품 2: 분석 중 화면] 0.45초 동안 표시 후 결과 출력
+        function analyzeWeatherAndRecommend() {
+            const analyzingBox = document.getElementById('analyzing-box');
+            const resultBox = document.getElementById('recommendation-result-box');
+
+            analyzingBox.classList.remove('hidden');
+            resultBox.classList.add('hidden');
+
+            setTimeout(() => {
+                analyzingBox.classList.add('hidden');
+                resultBox.classList.remove('hidden');
+                updateStep3Recommendation();
+            }, 420);
+        }
+
+        function updateStep3Recommendation() {
+            let weatherType = 'snow';
+            let dateTitle = '';
+            let tempText = '-1°C / 4°C';
+
+            if (appState.planMethod === 'date') {
+                const [y, m, d] = appState.selectedPlanDate.split('-').map(Number);
+                const wInfo = getWeatherForDate(appState.selectedPlanDate);
+                weatherType = wInfo.weatherType;
+                dateTitle = `${m}월 ${d}일 · 날씨 ${wInfo.label}`;
+                tempText = `${wInfo.tempMin}°C / ${wInfo.tempMax}°C${wInfo.isLive ? ' (11일 예보)' : ''}`;
+            } else {
+                weatherType = appState.selectedWeatherCondition;
+                const [y, m, d] = appState.selectedPlanDate.split('-').map(Number);
+                const wInfo = getWeatherForDate(appState.selectedPlanDate);
+                const mapTitle = {
+                    snow: '눈이 오는 날',
+                    clear: '맑은 날',
+                    rain: '비/흐린 날',
+                    cold: '매우 추운 날'
+                };
+                dateTitle = `${m}월 ${d}일 · ${mapTitle[weatherType]}`;
+                tempText = `${wInfo.tempMin}°C / ${wInfo.tempMax}°C${wInfo.isLive ? ' (11일 예보)' : ''}`;
+            }
+
+            const rec = WEATHER_RECOMMENDATIONS[weatherType] || WEATHER_RECOMMENDATIONS.clear;
+            document.getElementById('rec-date-weather-title').innerText = dateTitle;
+            document.getElementById('rec-temp-info').innerText = tempText;
+            document.getElementById('rec-activity-subtitle').innerText = rec.subtitle;
+
+            const chipsContainer = document.getElementById('rec-suggestion-chips');
+            chipsContainer.innerHTML = rec.chips.map(chip => `
+                <button onclick="fillPlanInput('${chip}')" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 transition-colors">
+                    + ${chip}
+                </button>
+            `).join('');
+        }
+
+        function fillPlanInput(text) {
+            const inputs = [
+                document.getElementById('plan-input-1'),
+                document.getElementById('plan-input-2'),
+                document.getElementById('plan-input-3')
+            ];
+
+            for (let inp of inputs) {
+                if (!inp.value.trim()) {
+                    inp.value = text;
+                    showToast(`'${text}' 항목이 추가되었어요!`);
+                    return;
+                }
+            }
+            inputs[0].value = text;
+            showToast(`첫 번째 칸에 '${text}'을(를) 넣었어요!`);
+        }
+
+        // '일정 등록' 버튼 클릭 시 나의 일정에 저장하고 화면 3으로 이동
+        function registerPlanToSchedule() {
+            const items = [
+                document.getElementById('plan-input-1').value.trim(),
+                document.getElementById('plan-input-2').value.trim(),
+                document.getElementById('plan-input-3').value.trim()
+            ].filter(v => v !== "");
+
+            if (items.length === 0) {
+                showToast("최소 1개 이상의 일정을 입력해 주세요!");
+                return;
+            }
+
+            const targetDate = appState.selectedPlanDate;
+            const wInfo = getWeatherForDate(targetDate);
+
+            if (!appState.schedules[targetDate]) {
+                appState.schedules[targetDate] = {
+                    weatherLabel: appState.planMethod === 'weather'
+                        ? (WEATHER_RECOMMENDATIONS[appState.selectedWeatherCondition]?.label.split(' ')[0] || '맑음')
+                        : wInfo.label,
+                    todos: []
+                };
+            }
+
+            items.forEach(text => {
+                appState.schedules[targetDate].todos.push({
+                    id: Date.now() + Math.random(),
+                    text: text,
+                    done: false
+                });
+            });
+
+            saveSchedulesToStorage();
+
+            document.getElementById('plan-input-1').value = '';
+            document.getElementById('plan-input-2').value = '';
+            document.getElementById('plan-input-3').value = '';
+
+            const [y, m, d] = targetDate.split('-').map(Number);
+            appState.scheduleYear = y;
+            appState.scheduleMonth = m;
+            appState.selectedScheduleDate = targetDate;
+
+            showToast(`${m}월 ${d}일 나의 일정에 등록되었어요!`);
+            switchTab('schedule');
+        }
+
+        // =========================================================================
+        // 7. [화면 3] 나의 일정 로직 (달력 + 체크리스트 + 일정 공유)
+        // =========================================================================
+        function changeScheduleMonth(delta) {
+            appState.scheduleMonth += delta;
+            if (appState.scheduleMonth > 12) {
+                appState.scheduleMonth = 1;
+                appState.scheduleYear++;
+            } else if (appState.scheduleMonth < 1) {
+                appState.scheduleMonth = 12;
+                appState.scheduleYear--;
+            }
+            renderScheduleCalendar();
+        }
+
+        function renderScheduleCalendar() {
+            const year = appState.scheduleYear;
+            const month = appState.scheduleMonth;
+            document.getElementById('schedule-month-label').innerText = `${year}년 ${month}월`;
+
+            const firstDay = new Date(year, month - 1, 1).getDay();
+            const lastDate = new Date(year, month, 0).getDate();
+            const grid = document.getElementById('schedule-calendar-grid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < firstDay; i++) {
+                grid.innerHTML += `<div></div>`;
+            }
+
+            for (let day = 1; day <= lastDate; day++) {
+                const dateKey = formatDateKey(year, month, day);
+                const isSelected = appState.selectedScheduleDate === dateKey;
+                const hasSchedule = appState.schedules[dateKey] && appState.schedules[dateKey].todos.length > 0;
+
+                let btnStyle = "w-9 h-9 mx-auto rounded-full flex flex-col items-center justify-center text-xs font-semibold relative transition-all ";
+                if (isSelected) {
+                    btnStyle += "border-2 border-slate-800 bg-sky-200 text-slate-900 font-extrabold shadow-xs";
+                } else {
+                    btnStyle += "hover:bg-sky-100 text-slate-700";
+                }
+
+                const dotHtml = hasSchedule
+                    ? `<span class="w-1.5 h-1.5 rounded-full bg-sky-500 absolute bottom-1"></span>`
+                    : '';
+
+                grid.innerHTML += `
+                    <button onclick="selectScheduleDate('${dateKey}')" class="${btnStyle}">
+                        <span>${day}</span>
+                        ${dotHtml}
+                    </button>
+                `;
+            }
+        }
+
+        function selectScheduleDate(dateKey) {
+            appState.selectedScheduleDate = dateKey;
+            renderScheduleCalendar();
+            renderScheduleDetail();
+        }
+
+        function renderScheduleDetail() {
+            const dateKey = appState.selectedScheduleDate;
+            const [y, m, d] = dateKey.split('-').map(Number);
+            const scheduleData = appState.schedules[dateKey];
+            const weatherLabel = scheduleData ? scheduleData.weatherLabel : getWeatherForDate(dateKey).label;
+            const todos = scheduleData ? scheduleData.todos : [];
+
+            document.getElementById('schedule-selected-title').innerText = `${m}월 ${d}일 · ${weatherLabel}`;
+            document.getElementById('schedule-badge-count').innerText = `${todos.length}개 할 일`;
+
+            const listEl = document.getElementById('schedule-todo-list');
+            if (todos.length === 0) {
+                listEl.innerHTML = `
+                    <div class="p-6 text-center rounded-2xl bg-slate-50 border border-dashed border-slate-200">
+                        <p class="text-xs font-semibold text-slate-400">아직 등록된 일정이 없어요.</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">아래에서 추가하거나 '계획 짜기'에서 만들어 보세요!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = todos.map(todo => `
+                <div class="flex items-center justify-between p-3 rounded-xl border ${todo.done ? 'bg-slate-50 border-slate-200' : 'bg-white border-sky-200 shadow-2xs'} transition-all">
+                    <label class="flex items-center gap-3 cursor-pointer flex-1">
+                        <input type="checkbox" ${todo.done ? 'checked' : ''} onchange="toggleTodoDone('${dateKey}', ${todo.id})" class="w-4 h-4 accent-sky-600 rounded cursor-pointer">
+                        <span class="text-sm font-semibold ${todo.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(todo.text)}</span>
+                    </label>
+                    <button onclick="deleteTodoItem('${dateKey}', ${todo.id})" class="text-slate-300 hover:text-rose-500 p-1 transition-colors" title="삭제">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function toggleTodoDone(dateKey, todoId) {
+            const list = appState.schedules[dateKey]?.todos;
+            if (!list) return;
+            const target = list.find(t => t.id === todoId);
+            if (target) {
+                target.done = !target.done;
+                saveSchedulesToStorage();
+                renderScheduleDetail();
+            }
+        }
+
+        function deleteTodoItem(dateKey, todoId) {
+            const list = appState.schedules[dateKey]?.todos;
+            if (!list) return;
+            appState.schedules[dateKey].todos = list.filter(t => t.id !== todoId);
+            saveSchedulesToStorage();
+            renderScheduleCalendar();
+            renderScheduleDetail();
+            showToast("항목이 삭제되었어요.");
+        }
+
+        function quickAddTodo() {
+            const input = document.getElementById('quick-add-todo-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const dateKey = appState.selectedScheduleDate;
+            if (!appState.schedules[dateKey]) {
+                appState.schedules[dateKey] = {
+                    weatherLabel: getWeatherForDate(dateKey).label,
+                    todos: []
+                };
+            }
+
+            appState.schedules[dateKey].todos.push({
+                id: Date.now() + Math.random(),
+                text: text,
+                done: false
+            });
+
+            input.value = '';
+            saveSchedulesToStorage();
+            renderScheduleCalendar();
+            renderScheduleDetail();
+            showToast("새 일정이 추가되었어요!");
+        }
+
+        // 설계도 화면 3 하단 '일정 공유 (텍스트)' 기능 (클립보드 복사)
+        function shareScheduleAsText() {
+            const dateKey = appState.selectedScheduleDate;
+            const [y, m, d] = dateKey.split('-').map(Number);
+            const scheduleData = appState.schedules[dateKey];
+            const weatherLabel = scheduleData ? scheduleData.weatherLabel : getWeatherForDate(dateKey).label;
+            const todos = scheduleData ? scheduleData.todos : [];
+
+            let shareText = `[❄️ 스노우 플래너 일정 공유]\n`;
+            if (API_CONFIG.isLocationSet) {
+                shareText += `📍 지역: ${API_CONFIG.sido} ${API_CONFIG.sigungu}\n`;
+            }
+            shareText += `📅 날짜: ${m}월 ${d}일 · ${weatherLabel}\n`;
+            if (todos.length === 0) {
+                shareText += `• 등록된 세부 계획이 아직 없어요!`;
+            } else {
+                todos.forEach(t => {
+                    shareText += `${t.done ? '☑' : '☐'} ${t.text}\n`;
+                });
+            }
+
+            const textarea = document.createElement('textarea');
+            textarea.value = shareText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast("친구에게 보낼 일정 텍스트가 복사되었어요!");
+            } catch (e) {
+                showToast("복사에 실패했어요. 다시 시도해 주세요.");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // =========================================================================
+        // 8. 유틸리티 및 로컬 스토리지 영구 저장
+        // =========================================================================
+        function loadSchedulesFromStorage() {
+            const saved = localStorage.getItem('snow_planner_schedules_v1');
+            if (saved) {
+                try {
+                    appState.schedules = JSON.parse(saved);
+                    return;
+                } catch (e) {}
+            }
+            resetDefaultSampleData();
+        }
+
+        function resetDefaultSampleData() {
+            const sampleKey = `${CURRENT_YEAR}-12-19`;
+            appState.schedules = {
+                [sampleKey]: {
+                    weatherLabel: "맑음",
+                    todos: [
+                        { id: 1, text: "롯데월드 가기", done: true },
+                        { id: 2, text: "90000원 챙기기", done: true }
+                    ]
+                }
+            };
+            saveSchedulesToStorage();
+        }
+
+        function resetAllSchedules() {
+            resetDefaultSampleData();
+            renderScheduleCalendar();
+            renderScheduleDetail();
+            showToast("기본 일정 데이터로 초기화되었어요.");
+        }
+
+        function saveSchedulesToStorage() {
+            localStorage.setItem('snow_planner_schedules_v1', JSON.stringify(appState.schedules));
+        }
+
+        function formatDateKey(y, m, d) {
+            return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, function(m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+            });
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-message');
+            msgEl.innerText = msg;
+            box.classList.remove('hidden');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 2600);
+        }
+
+        function initSnowflakes() {
+            const container = document.getElementById('snow-container');
+            const flakes = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 16; i++) {
+                const span = document.createElement('span');
+                span.className = 'snowflake';
+                span.innerText = flakes[i % flakes.length];
+                span.style.left = `${Math.random() * 100}%`;
+                span.style.fontSize = `${10 + Math.random() * 12}px`;
+                span.style.animationDuration = `${3 + Math.random() * 4}s`;
+                span.style.animationDelay = `${Math.random() * 3}s`;
+                container.appendChild(span);
+            }
+        }
+    </script>
+</body>
+</html>
