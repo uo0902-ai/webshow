@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>추위 방어자 - 추위에서 벗어나는 방법</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js 로드 (배경음악 및 효과음 합성용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts (Noto Sans KR & Black Han Sans) -->
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 50%, #fed7aa 100%);
+            min-height: 100vh;
+        }
+        .title-font {
+            font-family: 'Black Han Sans', sans-serif;
+        }
+        /* 카드 등장 애니메이션 */
+        @keyframes popIn {
+            0% { transform: scale(0.9) translateY(10px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 불꽃 흔들림 애니메이션 */
+        @keyframes flicker {
+            0%, 100% { transform: scale(1) rotate(-2deg); }
+            50% { transform: scale(1.08) rotate(2deg); }
+        }
+        .animate-flame {
+            display: inline-block;
+            animation: flicker 1.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-orange-200 selection:text-orange-900 pb-12">
+
+    <!-- 메인 컨테이너 -->
+    <div class="max-w-lg mx-auto px-4 pt-6 sm:pt-10">
+        
+        <!-- 헤더 영역 (로고 & 앱 이름 & 소개) -->
+        <header class="bg-white/90 backdrop-blur-md rounded-3xl p-6 shadow-lg border border-orange-100 text-center mb-6 relative overflow-hidden">
+            <div class="absolute -top-6 -right-6 w-24 h-24 bg-orange-200/50 rounded-full blur-xl"></div>
+            <div class="absolute -bottom-6 -left-6 w-24 h-24 bg-amber-200/50 rounded-full blur-xl"></div>
+            
+            <!-- 우측 상단 배경음악 & 효과음 컨트롤러 -->
+            <div class="flex justify-end items-center gap-1.5 mb-2 relative z-10">
+                <button id="bgm-toggle-btn" onclick="toggleBGM()" class="text-xs font-bold px-2.5 py-1.5 rounded-full bg-orange-100 text-orange-700 hover:bg-orange-200 transition-all flex items-center gap-1 shadow-sm" title="배경음악 켜기/끄기">
+                    <span id="bgm-icon">🔇</span>
+                    <span id="bgm-text">배경음악 OFF</span>
+                </button>
+                <button id="sfx-toggle-btn" onclick="toggleSFX()" class="text-xs font-bold px-2.5 py-1.5 rounded-full bg-amber-100 text-amber-800 hover:bg-amber-200 transition-all flex items-center gap-1 shadow-sm" title="효과음 켜기/끄기">
+                    <span id="sfx-icon">🔊</span>
+                    <span class="hidden sm:inline">효과음</span>
+                </button>
+            </div>
+
+            <!-- 설계도 스케치 기반 로고 (방패 + 불꽃) -->
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-md mb-3 relative">
+                <svg class="w-10 h-10 animate-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="rgba(255,255,255,0.15)"/>
+                    <path d="M12 16c1.66 0 3-1.34 3-3 0-1.5-1.5-3-3-4.5-1.5 1.5-3 3-3 4.5 0 1.66 1.34 3 3 3z" fill="#fde047" stroke="#fef08a"/>
+                </svg>
+                <span class="absolute -bottom-1 -right-1 bg-yellow-400 text-red-900 text-[10px] font-black px-1.5 py-0.5 rounded-full shadow-sm border border-white">HOT!</span>
+            </div>
+
+            <h1 class="title-font text-3xl sm:text-4xl text-orange-600 tracking-wide mb-2">추위 방어자</h1>
+            <p class="text-sm sm:text-base text-slate-600 font-medium">
+                추위에서 벗어나는 여러 가지 방법을 알게 해주는 앱
+            </p>
+        </header>
+
+        <!-- 탭 메뉴 (기능 전환: 랜덤 뽑기 vs 전체 모음 리스트) -->
+        <nav class="grid grid-cols-2 gap-2 bg-orange-200/60 p-1.5 rounded-2xl mb-6">
+            <button id="tab-random" onclick="switchTab('random')" class="py-2.5 px-4 rounded-xl font-bold text-sm sm:text-base transition-all bg-white text-orange-600 shadow-sm flex items-center justify-center gap-2">
+                <span>🎲</span> 랜덤 뽑기
+            </button>
+            <button id="tab-list" onclick="switchTab('list')" class="py-2.5 px-4 rounded-xl font-bold text-sm sm:text-base transition-all text-slate-600 hover:text-orange-700 flex items-center justify-center gap-2">
+                <span>📋</span> 전체 모음 리스트
+            </button>
+        </nav>
+
+        <!-- [뷰 1] 랜덤 뽑기 & 설정 화면 -->
+        <main id="view-random" class="space-y-6">
+            
+            <!-- 기능 3: 뽑을 방법 개수 및 카테고리 설정 패널 -->
+            <section class="bg-white/95 rounded-3xl p-5 shadow-md border border-orange-100">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-slate-700 flex items-center gap-1.5 text-sm sm:text-base">
+                        <span>⚙️</span> 뽑기 설정
+                    </h2>
+                    <span id="setting-badge" class="text-xs font-bold bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">
+                        한 번에 1개 뽑기
+                    </span>
+                </div>
+
+                <!-- 개수 조절 버튼 -->
+                <div class="mb-4">
+                    <label class="block text-xs font-semibold text-slate-500 mb-2">뽑을 방법 개수 선택</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="setPickCount(1)" data-count="1" class="count-btn py-2 rounded-xl font-bold text-sm border-2 border-orange-500 bg-orange-50 text-orange-600 transition-all">1개</button>
+                        <button onclick="setPickCount(2)" data-count="2" class="count-btn py-2 rounded-xl font-bold text-sm border-2 border-slate-200 text-slate-600 hover:border-orange-300 transition-all">2개</button>
+                        <button onclick="setPickCount(3)" data-count="3" class="count-btn py-2 rounded-xl font-bold text-sm border-2 border-slate-200 text-slate-600 hover:border-orange-300 transition-all">3개</button>
+                        <button onclick="setPickCount(5)" data-count="5" class="count-btn py-2 rounded-xl font-bold text-sm border-2 border-slate-200 text-slate-600 hover:border-orange-300 transition-all">5개</button>
+                    </div>
+                </div>
+
+                <!-- 상황(카테고리) 필터 설정 -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-2">상황별 필터 (선택)</label>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="setCategoryFilter('전체')" data-cat="전체" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-500 text-white transition-all">전체</button>
+                        <button onclick="setCategoryFilter('실내/교실')" data-cat="실내/교실" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-orange-100 transition-all">🏫 실내/교실</button>
+                        <button onclick="setCategoryFilter('야외활동')" data-cat="야외활동" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-orange-100 transition-all">❄️ 야외활동</button>
+                        <button onclick="setCategoryFilter('음식/음료')" data-cat="음식/음료" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-orange-100 transition-all">☕ 음식/음료</button>
+                        <button onclick="setCategoryFilter('신체활동')" data-cat="신체활동" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-orange-100 transition-all">🏃 신체활동</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 기능 1: 랜덤 뽑기 실행 버튼 -->
+            <button id="draw-btn" onclick="drawMethods()" class="w-full py-4 px-6 rounded-3xl bg-gradient-to-r from-orange-500 via-amber-500 to-red-500 hover:from-orange-600 hover:to-red-600 active:scale-[0.98] text-white font-black text-lg sm:text-xl shadow-lg shadow-orange-500/30 transition-all flex items-center justify-center gap-3 cursor-pointer">
+                <span class="text-2xl">🔥</span>
+                <span>추위 방어 방법 랜덤 뽑기!</span>
+            </button>
+
+            <!-- 뽑기 결과 출력 영역 -->
+            <div id="random-results" class="space-y-3">
+                <!-- 초기 안내 카드 -->
+                <div class="bg-white/70 border-2 border-dashed border-orange-300 rounded-3xl p-8 text-center">
+                    <div class="text-4xl mb-2">🧣</div>
+                    <p class="font-bold text-slate-700 mb-1">아직 뽑은 방법이 없어요!</p>
+                    <p class="text-xs sm:text-sm text-slate-500">위의 주황색 버튼을 눌러 오늘의 추위 방어법을 확인해보세요.</p>
+                </div>
+            </div>
+        </main>
+
+        <!-- [뷰 2] 기능 2: 방법 전체 모음 리스트 화면 -->
+        <section id="view-list" class="hidden space-y-4">
+            <!-- 검색 및 리스트 필터 -->
+            <div class="bg-white/95 rounded-3xl p-4 shadow-md border border-orange-100 space-y-3">
+                <div class="relative">
+                    <input type="text" id="search-input" oninput="renderAllList()" placeholder="방어 방법 검색 (예: 핫팩, 목도리, 스트레칭...)" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 border border-transparent focus:border-orange-400 focus:bg-white focus:outline-none text-sm transition-all">
+                    <span class="absolute left-3.5 top-2.5 text-slate-400">🔍</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+                    <span>총 <strong id="total-count" class="text-orange-600">0</strong>개의 추위 방어법이 있습니다.</span>
+                    <button onclick="openAddModal()" class="text-orange-600 font-bold hover:underline flex items-center gap-1">
+                        <span>+ 나만의 방법 추가</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 전체 리스트 컨테이너 -->
+            <div id="all-methods-container" class="space-y-3">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+        </section>
+
+        <!-- 푸터 (설계자 정보 반영) -->
+        <footer class="mt-10 text-center text-xs text-slate-500">
+            <p class="font-semibold text-slate-600">1학년 5반 조별 프로젝트 - 추위 방어자</p>
+            <p class="mt-0.5">기획 및 설계: 한지훈, 최민재</p>
+        </footer>
+    </div>
+
+    <!-- 나만의 방한 방법 추가 모달 -->
+    <div id="add-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl animate-pop">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-black text-lg text-slate-800">🔥 새로운 추위 방어법 추가</h3>
+                <button onclick="closeAddModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">카테고리</label>
+                    <select id="new-category" class="w-full p-2.5 rounded-xl bg-slate-100 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-400">
+                        <option value="실내/교실">🏫 실내/교실</option>
+                        <option value="야외활동">❄️ 야외활동</option>
+                        <option value="음식/음료">☕ 음식/음료</option>
+                        <option value="신체활동">🏃 신체활동</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">방법 제목</label>
+                    <input type="text" id="new-title" placeholder="예: 담요 망토처럼 두르기" class="w-full p-2.5 rounded-xl bg-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">자세한 설명</label>
+                    <textarea id="new-desc" rows="3" placeholder="어떻게 하면 몸이 따뜻해지는지 적어주세요." class="w-full p-2.5 rounded-xl bg-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"></textarea>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-5">
+                <button onclick="closeAddModal()" class="py-2.5 rounded-xl font-bold text-sm bg-slate-100 text-slate-600 hover:bg-slate-200">취소</button>
+                <button onclick="saveNewMethod()" class="py-2.5 rounded-xl font-bold text-sm bg-orange-500 text-white hover:bg-orange-600 shadow-md">추가하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 커스텀 알림 메시지 박스 (alert 대신 사용) -->
+    <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-5 py-3 rounded-2xl text-sm font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50 flex items-center gap-2">
+        <span id="toast-icon">✅</span>
+        <span id="toast-msg">알림 메시지</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 사운드 시스템 (Tone.js 기반 BGM & 효과음)
+        // ==========================================
+        let isBgmPlaying = false;
+        let isSfxEnabled = true;
+        let bgmSynth = null;
+        let bgmLoop = null;
+        let sfxSynth = null;
+
+        // 오디오 엔진 초기화 (사용자 첫 클릭 시 활성화)
+        async function initAudio() {
+            if (Tone.context.state !== 'running') {
+                await Tone.start();
+            }
+            if (!sfxSynth) {
+                // 경쾌하고 맑은 효과음용 신디사이저
+                sfxSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.1, release: 0.4 }
+                }).toDestination();
+                sfxSynth.volume.value = -6;
+            }
+            if (!bgmSynth) {
+                // 포근하고 따뜻한 겨울 오르골 느낌의 BGM 신디사이저
+                bgmSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.1, decay: 0.4, sustain: 0.3, release: 1.2 }
+                }).toDestination();
+                bgmSynth.volume.value = -16;
+
+                // 잔잔하고 따뜻한 멜로디 시퀀스
+                const melody = [
+                    { note: ["C4", "E4", "G4"], dur: "2n" },
+                    { note: ["E5"], dur: "4n" },
+                    { note: ["D5"], dur: "4n" },
+                    { note: ["A3", "C4", "E4"], dur: "2n" },
+                    { note: ["C5"], dur: "4n" },
+                    { note: ["B4"], dur: "4n" },
+                    { note: ["F3", "A3", "C4"], dur: "2n" },
+                    { note: ["A4"], dur: "4n" },
+                    { note: ["C5"], dur: "4n" },
+                    { note: ["G3", "B3", "D4"], dur: "2n" },
+                    { note: ["B4"], dur: "4n" },
+                    { note: ["D5"], dur: "4n" }
+                ];
+
+                let step = 0;
+                bgmLoop = new Tone.Loop((time) => {
+                    const current = melody[step % melody.length];
+                    bgmSynth.triggerAttackRelease(current.note, current.dur, time);
+                    step++;
+                }, "4n");
+            }
+        }
+
+        // 배경음악 켜기/끄기 토글
+        async function toggleBGM() {
+            await initAudio();
+            const btn = document.getElementById('bgm-toggle-btn');
+            const icon = document.getElementById('bgm-icon');
+            const text = document.getElementById('bgm-text');
+
+            if (!isBgmPlaying) {
+                Tone.Transport.bpm.value = 95;
+                bgmLoop.start(0);
+                Tone.Transport.start();
+                isBgmPlaying = true;
+                icon.textContent = '🎵';
+                text.textContent = '배경음악 ON';
+                btn.className = 'text-xs font-bold px-2.5 py-1.5 rounded-full bg-orange-500 text-white hover:bg-orange-600 transition-all flex items-center gap-1 shadow-sm';
+                showToast('따뜻한 배경음악이 재생됩니다.', '🎵');
+            } else {
+                bgmLoop.stop();
+                Tone.Transport.pause();
+                isBgmPlaying = false;
+                icon.textContent = '🔇';
+                text.textContent = '배경음악 OFF';
+                btn.className = 'text-xs font-bold px-2.5 py-1.5 rounded-full bg-orange-100 text-orange-700 hover:bg-orange-200 transition-all flex items-center gap-1 shadow-sm';
+                showToast('배경음악이 꺼졌습니다.', '🔇');
+            }
+        }
+
+        // 효과음 켜기/끄기 토글
+        function toggleSFX() {
+            isSfxEnabled = !isSfxEnabled;
+            const btn = document.getElementById('sfx-toggle-btn');
+            const icon = document.getElementById('sfx-icon');
+
+            if (isSfxEnabled) {
+                icon.textContent = '🔊';
+                btn.className = 'text-xs font-bold px-2.5 py-1.5 rounded-full bg-amber-100 text-amber-800 hover:bg-amber-200 transition-all flex items-center gap-1 shadow-sm';
+                playClickSound();
+                showToast('효과음이 켜졌습니다.', '🔊');
+            } else {
+                icon.textContent = '🔈';
+                btn.className = 'text-xs font-bold px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition-all flex items-center gap-1 shadow-sm';
+                showToast('효과음이 꺼졌습니다.', '🔈');
+            }
+        }
+
+        // 가벼운 버튼 클릭 효과음
+        async function playClickSound() {
+            if (!isSfxEnabled) return;
+            await initAudio();
+            sfxSynth.triggerAttackRelease("G5", "32n");
+        }
+
+        // 랜덤 뽑기 팡파레 효과음
+        async function playDrawSound() {
+            if (!isSfxEnabled) return;
+            await initAudio();
+            const now = Tone.now();
+            // 룰렛이 돌아가다 짠! 하고 나오는 아르페지오 사운드
+            sfxSynth.triggerAttackRelease("C5", "16n", now);
+            sfxSynth.triggerAttackRelease("E5", "16n", now + 0.07);
+            sfxSynth.triggerAttackRelease("G5", "16n", now + 0.14);
+            sfxSynth.triggerAttackRelease(["C6", "E6"], "4n", now + 0.22);
+        }
+
+        // ==========================================
+        // 2. 추위 방어 데이터 베이스 (총 52가지 방한 팁)
+        // ==========================================
+        let coldDefenseMethods = [
+            // [야외활동 - 15개]
+            { id: 1, category: '야외활동', emoji: '🧣', title: '목도리로 목 감싸기', desc: '목에는 큰 혈관이 지나가서 목만 따뜻하게 감싸도 체감 온도가 3도 이상 올라갑니다.', warmth: 5 },
+            { id: 2, category: '야외활동', emoji: '🔥', title: '핫팩 흔들어서 주머니에 넣기', desc: '핫팩은 겉옷 주머니에 넣고 손을 녹이거나, 배 위에 붙이면 전신 순환에 큰 도움이 됩니다.', warmth: 5 },
+            { id: 3, category: '야외활동', emoji: '🧥', title: '얇은 옷 여러 겹 껴입기', desc: '두꺼운 옷 한 벌보다 얇은 옷을 3~4겹 겹쳐 입으면 옷 사이의 공기층이 단열재 역할을 합니다.', warmth: 5 },
+            { id: 4, category: '야외활동', emoji: '🧤', title: '장갑과 귀마개 착용하기', desc: '심장에서 가장 먼 손끝과 귀는 열을 빼앗기기 쉬우므로 외출 시 반드시 보호해야 합니다.', warmth: 4 },
+            { id: 5, category: '야외활동', emoji: '😷', title: '마스크 착용하기', desc: '차가운 공기가 호흡기로 직접 들어오는 것을 막아주고, 입김의 온기로 얼굴을 따뜻하게 해줍니다.', warmth: 4 },
+            { id: 6, category: '야외활동', emoji: '🧢', title: '털모자(비니) 쓰기', desc: '우리 몸의 열 중 약 30%가 머리를 통해 빠져나갑니다. 모자만 써도 체온 유지에 엄청난 효과가 있습니다.', warmth: 5 },
+            { id: 7, category: '야외활동', emoji: '👕', title: '발열 내의(히트텍) 챙겨 입기', desc: '피부에서 나오는 수증기를 열에너지로 바꿔주는 기능성 내의를 입으면 얇아도 매우 따뜻합니다.', warmth: 5 },
+            { id: 8, category: '야외활동', emoji: '👟', title: '발열 깔창 또는 두꺼운 깔창 넣기', desc: '땅바닥에서 올라오는 한기를 차단하기 위해 신발 안에 보온용 깔창을 넣어보세요.', warmth: 4 },
+            { id: 9, category: '야외활동', emoji: '👖', title: '바지 속에 레깅스나 타이즈 겹쳐 입기', desc: '하체가 따뜻해야 전신 혈액순환이 원활해집니다. 바지 안에 얇은 내복을 꼭 챙겨 입으세요.', warmth: 4 },
+            { id: 10, category: '야외활동', emoji: '🩹', title: '붙이는 핫팩을 등(날개뼈 사이)에 붙이기', desc: '속옷 위에 붙이는 핫팩을 등 중앙에 붙이면 온몸으로 따뜻한 혈액이 퍼져나갑니다. (저온화상 주의!)', warmth: 5 },
+            { id: 11, category: '야외활동', emoji: '🧥', title: '옷깃과 소매 끝 조이기', desc: '바람이 들어올 수 있는 소매 벨크로나 허리 스트링을 조여서 체온이 빠져나가는 틈을 막으세요.', warmth: 4 },
+            { id: 12, category: '야외활동', emoji: '☀️', title: '그늘 대신 햇빛이 비치는 길로 걷기', desc: '같은 거리라도 건물 그늘과 햇볕 아래의 체감 온도는 크게 차이 납니다. 양지바른 쪽으로 걸어보세요.', warmth: 3 },
+            { id: 13, category: '야외활동', emoji: '🎒', title: '백팩 메고 걷기', desc: '가방을 등에 메면 등이 바람에 직접 노출되는 것을 막아주고 보온 패드 역할을 해줍니다.', warmth: 3 },
+            { id: 14, category: '야외활동', emoji: '🧣', title: '넥워머(바라클라바) 활용하기', desc: '목도리가 풀려서 귀찮다면 머리부터 목까지 한 번에 감싸주는 넥워머나 바라클라바를 착용해보세요.', warmth: 5 },
+            { id: 15, category: '야외활동', emoji: '🌬️', title: '겉옷은 방풍 기능이 있는 옷 입기', desc: '아무리 따뜻한 니트를 입어도 바람이 통하면 춥습니다. 맨 바깥에는 바람을 막아주는 패딩이나 바람막이를 입으세요.', warmth: 5 },
+
+            // [실내/교실 - 13개]
+            { id: 16, category: '실내/교실', emoji: '🧦', title: '수면양말 및 덧신 착용하기', desc: '발이 시리면 온몸이 춥게 느껴집니다. 실내에서는 두꺼운 수면양말로 발열을 막아주세요.', warmth: 4 },
+            { id: 17, category: '실내/교실', emoji: '🧣', title: '무릎 담요 덮기', desc: '앉아 있을 때 하체로 가는 체온 손실을 막기 위해 허벅지와 무릎을 담요로 덮어주세요.', warmth: 4 },
+            { id: 18, category: '실내/교실', emoji: '🌞', title: '창가 햇볕 쬐기', desc: '쉬는 시간에 햇빛이 잘 드는 창가에서 5분만 햇볕을 쬐어도 기분과 체온이 함께 올라갑니다.', warmth: 3 },
+            { id: 19, category: '실내/교실', emoji: '🧴', title: '핸드크림 바르고 마사지하기', desc: '피부가 건조하면 열을 쉽게 빼앗깁니다. 보습막을 만들고 손가락 마디를 눌러 마사지하세요.', warmth: 2 },
+            { id: 20, category: '실내/교실', emoji: '🪟', title: '창문 틈새 바람 막기', desc: '창가 자리라면 커튼을 치거나 책가방으로 창틀에서 내려오는 찬 바람(외풍)을 살짝 막아보세요.', warmth: 3 },
+            { id: 21, category: '실내/교실', emoji: '💺', title: '의자에 따뜻한 방석 깔기', desc: '차가운 플라스틱이나 나무 의자에 직접 앉지 않고 털 방석이나 접은 담요를 깔고 앉으세요.', warmth: 4 },
+            { id: 22, category: '실내/교실', emoji: '🧖', title: '따뜻한 물수건으로 손과 얼굴 닦기', desc: '세면대에서 따뜻한 물로 손을 씻거나 물수건으로 얼굴을 감싸면 모세혈관이 확장되어 금세 따뜻해집니다.', warmth: 4 },
+            { id: 23, category: '실내/교실', emoji: '👕', title: '상의를 바지 속으로 넣어 입기', desc: '티셔츠나 셔츠 끝단을 바지 안으로 넣어 입으면 허리 틈으로 찬 공기가 들어오는 것을 완벽히 차단합니다.', warmth: 4 },
+            { id: 24, category: '실내/교실', emoji: '🧥', title: '가디건이나 후리스 조끼 겹쳐 입기', desc: '교실에서 두꺼운 패딩을 입기 불편할 때는 팔 움직임이 편한 후리스 조끼나 니트 가디건이 최고입니다.', warmth: 4 },
+            { id: 25, category: '실내/교실', emoji: '♨️', title: '따뜻한 보온병 양손으로 감싸 쥐기', desc: '따뜻한 물이 담긴 텀블러나 보온병을 두 손으로 감싸 쥐면 손난로처럼 손끝이 녹아내립니다.', warmth: 3 },
+            { id: 26, category: '실내/교실', emoji: '👣', title: '발 밑에 종이박스나 매트 깔기', desc: '교실 바닥이 차갑다면 발이 직접 닿지 않도록 두꺼운 종이나 실내화 깔창을 활용해보세요.', warmth: 3 },
+            { id: 27, category: '실내/교실', emoji: '🛁', title: '귀가 후 따뜻한 물로 족욕하기', desc: '집에 돌아와서 40도 정도의 따뜻한 물에 15분간 발을 담그면 하루 종일 얼어붙은 몸이 사르르 녹습니다.', warmth: 5 },
+            { id: 28, category: '실내/교실', emoji: '🛏️', title: '잠들기 전 이불 속 미리 데우기', desc: '자기 10분 전에 핫팩을 이불 속에 넣어두거나 온수매트를 켜두면 포근하게 잠들 수 있습니다.', warmth: 5 },
+
+            // [음식/음료 - 12개]
+            { id: 29, category: '음식/음료', emoji: '🍵', title: '따뜻한 유자차 또는 생강차 마시기', desc: '생강과 유자는 혈액순환을 촉진해 몸속 깊은 곳부터 체온을 빠르게 높여줍니다.', warmth: 5 },
+            { id: 30, category: '음식/음료', emoji: '💧', title: '미지근한 물 자주 마시기', desc: '겨울철 수분이 부족하면 혈액순환이 느려져 추위를 더 많이 탑니다. 따뜻한 물을 수시로 마시세요.', warmth: 3 },
+            { id: 31, category: '음식/음료', emoji: '🍫', title: '다크 초콜릿 한 조각 먹기', desc: '초콜릿의 당분과 카카오 성분은 에너지 대사를 활발하게 해 일시적으로 체온을 높여줍니다.', warmth: 3 },
+            { id: 32, category: '음식/음료', emoji: '🥣', title: '따뜻한 국물 요리(어묵탕, 미역국) 먹기', desc: '점심이나 저녁 식사 때 따뜻한 국물을 먼저 마시면 위장이 따뜻해지면서 전신 체온이 올라갑니다.', warmth: 5 },
+            { id: 33, category: '음식/음료', emoji: '🍠', title: '따끈따끈한 군고구마 먹기', desc: '고구마는 소화되는 과정에서 열을 발생시키고 포만감을 주어 추위를 이기는 데 아주 좋은 간식입니다.', warmth: 4 },
+            { id: 34, category: '음식/음료', emoji: '🍯', title: '따뜻한 꿀물 한 잔 마시기', desc: '꿀의 당분은 몸에 빠르게 흡수되어 에너지원으로 쓰이며 체온을 올리는 데 도움을 줍니다.', warmth: 4 },
+            { id: 35, category: '음식/음료', emoji: '🥛', title: '따뜻하게 데운 우유나 코코아 마시기', desc: '따뜻한 우유나 핫초코는 몸을 녹여줄 뿐만 아니라 마음까지 편안하고 포근하게 만들어줍니다.', warmth: 4 },
+            { id: 36, category: '음식/음료', emoji: '🌰', title: '구운 밤이나 견과류 챙겨 먹기', desc: '아몬드, 호두, 밤 같은 견과류에는 건강한 지방과 비타민E가 풍부해 혈액순환과 보온을 돕습니다.', warmth: 3 },
+            { id: 37, category: '음식/음료', emoji: '🌶️', title: '매콤한 음식 적당히 먹기', desc: '고추의 캡사이신 성분은 신진대사를 활발하게 만들어 땀이 날 정도로 체온을 높여줍니다.', warmth: 4 },
+            { id: 38, category: '음식/음료', emoji: '🍵', title: '계피차(시나몬차) 마시기', desc: '계피는 한의학에서도 몸을 따뜻하게 하는 대표적인 재료로, 손발이 차가운 사람에게 특히 좋습니다.', warmth: 5 },
+            { id: 39, category: '음식/음료', emoji: '🍱', title: '아침밥 꼭 챙겨 먹기', desc: '음식물을 소화할 때 우리 몸에서 열(식사성 발열)이 발생합니다. 아침을 먹어야 등굣길이 덜 춥습니다.', warmth: 4 },
+            { id: 40, category: '음식/음료', emoji: '🧊', title: '차가운 음료(아이스) 피하기', desc: '추울 때 찬물을 마시면 위장이 차가워져 몸이 체온을 뺏기게 됩니다. 겨울엔 가급적 따뜻한 음료를 고르세요.', warmth: 3 },
+
+            // [신체활동 - 12개]
+            { id: 41, category: '신체활동', emoji: '🏃', title: '제자리에서 까치발 들기 30회', desc: '종아리 근육을 움직이면 하체에 몰린 혈액이 심장으로 올라오면서 몸에 열이 납니다.', warmth: 4 },
+            { id: 42, category: '신체활동', emoji: '👏', title: '양손 손바닥 30초간 빠르게 비비기', desc: '마찰열로 손바닥을 뜨겁게 만든 뒤, 차가워진 귀와 볼을 감싸주면 즉각적인 보온 효과가 있습니다.', warmth: 3 },
+            { id: 43, category: '신체활동', emoji: '🙆', title: '기지개 켜기 및 어깨 돌리기', desc: '추워서 몸을 웅크리면 근육이 긴장해 더 춥습니다. 어깨를 크게 돌려 혈류를 개선하세요.', warmth: 3 },
+            { id: 44, category: '신체활동', emoji: '✊', title: '주먹 쥐었다 펴기 20회 반복', desc: '손가락 끝까지 혈액이 잘 돌도록 주먹을 꽉 쥐었다가 힘껏 펴는 동작을 반복해보세요.', warmth: 3 },
+            { id: 45, category: '신체활동', emoji: '🦵', title: '스쿼트 15회 실시하기', desc: '우리 몸에서 가장 큰 근육인 허벅지를 움직이면 짧은 시간 안에 폭발적으로 체온이 상승합니다.', warmth: 5 },
+            { id: 46, category: '신체활동', emoji: '🚶', title: '보폭을 넓혀 평소보다 빠르게 걷기', desc: '주머니에 손을 넣고 웅크려 걷는 것보다 팔을 흔들며 빠르게 걸으면 5분 만에 몸에서 열이 납니다.', warmth: 4 },
+            { id: 47, category: '신체활동', emoji: '👂', title: '양쪽 귓불 잡고 부드럽게 문지르기', desc: '귀에는 수많은 혈자리와 모세혈관이 모여 있어 귀를 마사지하면 얼굴과 머리 전체가 따뜻해집니다.', warmth: 3 },
+            { id: 48, category: '신체활동', emoji: '🪜', title: '엘리베이터 대신 계단 오르기', desc: '2~3층 정도는 계단으로 걸어 올라가 보세요. 하체 근육이 펌프 역할을 해 추위가 싹 사라집니다.', warmth: 5 },
+            { id: 49, category: '신체활동', emoji: '🦶', title: '발가락 꼼지락거리기 30초', desc: '신발이나 양말 속에서 발가락을 오므렸다 폈다 반복하면 발끝 시림을 예방할 수 있습니다.', warmth: 3 },
+            { id: 50, category: '신체활동', emoji: '🤸', title: '제자리에서 가볍게 점프(줄넘기 동작) 20회', desc: '전신에 가벼운 진동을 주면 혈액순환이 빨라지고 굳어 있던 근육이 풀리면서 체온이 오릅니다.', warmth: 4 },
+            { id: 51, category: '신체활동', emoji: '🧘', title: '복식호흡으로 깊게 숨 들이마시기', desc: '배가 부풀어 오르도록 깊게 숨을 들이마시고 천천히 내쉬면 횡격막이 움직여 속열이 발생합니다.', warmth: 3 },
+            { id: 52, category: '신체활동', emoji: '💆', title: '목 뒤쪽(뒷목) 손으로 주물러 주기', desc: '긴장된 뒷목 근육을 손으로 따뜻하게 주물러주면 뇌와 얼굴로 가는 혈류가 좋아져 추위가 덜 느껴집니다.', warmth: 3 }
+        ];
+
+        // 앱 상태 변수
+        let pickCount = 1;
+        let selectedCategory = '전체';
+        let currentTab = 'random';
+
+        // 초기화
+        window.onload = function() {
+            renderAllList();
+        };
+
+        // 알림 메시지(토스트) 표시 함수
+        function showToast(message, icon = '🔥') {
+            const toast = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = message;
+            document.getElementById('toast-icon').textContent = icon;
+            
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        // 탭 전환 (랜덤 뽑기 <-> 전체 모음 리스트)
+        function switchTab(tab) {
+            playClickSound();
+            currentTab = tab;
+            const randomView = document.getElementById('view-random');
+            const listView = document.getElementById('view-list');
+            const tabRandomBtn = document.getElementById('tab-random');
+            const tabListBtn = document.getElementById('tab-list');
+
+            if (tab === 'random') {
+                randomView.classList.remove('hidden');
+                listView.classList.add('hidden');
+                
+                tabRandomBtn.className = 'py-2.5 px-4 rounded-xl font-bold text-sm sm:text-base transition-all bg-white text-orange-600 shadow-sm flex items-center justify-center gap-2';
+                tabListBtn.className = 'py-2.5 px-4 rounded-xl font-bold text-sm sm:text-base transition-all text-slate-600 hover:text-orange-700 flex items-center justify-center gap-2';
+            } else {
+                randomView.classList.add('hidden');
+                listView.classList.remove('hidden');
+                
+                tabListBtn.className = 'py-2.5 px-4 rounded-xl font-bold text-sm sm:text-base transition-all bg-white text-orange-600 shadow-sm flex items-center justify-center gap-2';
+                tabRandomBtn.className = 'py-2.5 px-4 rounded-xl font-bold text-sm sm:text-base transition-all text-slate-600 hover:text-orange-700 flex items-center justify-center gap-2';
+                renderAllList();
+            }
+        }
+
+        // 기능 3: 뽑을 방법 개수 조절
+        function setPickCount(count) {
+            playClickSound();
+            pickCount = count;
+            document.getElementById('setting-badge').textContent = `한 번에 ${count}개 뽑기`;
+
+            document.querySelectorAll('.count-btn').forEach(btn => {
+                const btnCount = parseInt(btn.getAttribute('data-count'));
+                if (btnCount === count) {
+                    btn.className = 'count-btn py-2 rounded-xl font-bold text-sm border-2 border-orange-500 bg-orange-50 text-orange-600 transition-all';
+                } else {
+                    btn.className = 'count-btn py-2 rounded-xl font-bold text-sm border-2 border-slate-200 text-slate-600 hover:border-orange-300 transition-all';
+                }
+            });
+        }
+
+        // 카테고리 필터 설정
+        function setCategoryFilter(category) {
+            playClickSound();
+            selectedCategory = category;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.getAttribute('data-cat') === category) {
+                    btn.className = 'cat-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-500 text-white transition-all shadow-sm';
+                } else {
+                    btn.className = 'cat-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-orange-100 transition-all';
+                }
+            });
+        }
+
+        // 보온 지수(불꽃 아이콘) 생성 헬퍼
+        function getWarmthStars(level) {
+            return '🔥'.repeat(level);
+        }
+
+        // 기능 1: 랜덤 뽑기 실행 로직
+        function drawMethods() {
+            // 뽑기 팡파레 효과음 재생
+            playDrawSound();
+
+            // 선택된 카테고리에 맞는 후보군 필터링
+            let pool = coldDefenseMethods;
+            if (selectedCategory !== '전체') {
+                pool = coldDefenseMethods.filter(item => item.category === selectedCategory);
+            }
+
+            if (pool.length === 0) {
+                showToast('해당 카테고리에 방법이 없습니다!', '⚠️');
+                return;
+            }
+
+            // 중복 없이 무작위 셔플 (Fisher-Yates 알고리즘)
+            const shuffled = [...pool];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+
+            // 설정된 개수만큼 추출 (후보군보다 많으면 후보군 전체)
+            const actualCount = Math.min(pickCount, shuffled.length);
+            const selected = shuffled.slice(0, actualCount);
+
+            const resultsContainer = document.getElementById('random-results');
+            resultsContainer.innerHTML = '';
+
+            // 결과 헤더 추가
+            const headerHtml = `
+                <div class="flex items-center justify-between px-1 pt-2">
+                    <span class="text-xs font-bold text-orange-800">🎉 추천된 추위 방어법 (${actualCount}개)</span>
+                    <button onclick="copyResults()" class="text-xs font-bold text-slate-600 hover:text-orange-600 bg-white/80 px-2.5 py-1 rounded-lg shadow-sm border border-orange-100">
+                        📋 결과 복사
+                    </button>
+                </div>
+            `;
+            resultsContainer.insertAdjacentHTML('beforeend', headerHtml);
+
+            // 카드 렌더링
+            selected.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-3xl p-5 shadow-md border-2 border-orange-200 animate-pop relative overflow-hidden';
+                card.style.animationDelay = `${index * 0.08}s`;
+                card.innerHTML = `
+                    <div class="flex items-start gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-orange-100 flex items-center justify-center text-2xl shrink-0">
+                            ${item.emoji}
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">
+                                    ${item.category}
+                                </span>
+                                <span class="text-xs" title="보온 효과">보온력 ${getWarmthStars(item.warmth)}</span>
+                            </div>
+                            <h3 class="font-black text-base sm:text-lg text-slate-800 mb-1">${item.title}</h3>
+                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${item.desc}</p>
+                        </div>
+                    </div>
+                `;
+                resultsContainer.appendChild(card);
+            });
+
+            // 현재 뽑힌 결과를 전역에 임시 저장 (복사 기능용)
+            window.lastDrawn = selected;
+        }
+
+        // 뽑기 결과 클립보드 복사
+        function copyResults() {
+            if (!window.lastDrawn || window.lastDrawn.length === 0) return;
+            const text = '[추위 방어자 추천 방법]\n' + window.lastDrawn.map((item, idx) => `${idx + 1}. ${item.title}: ${item.desc}`).join('\n');
+            
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            
+            showToast('추천 방법이 클립보드에 복사되었습니다!', '📋');
+        }
+
+        // 기능 2: 전체 모음 리스트 렌더링
+        function renderAllList() {
+            const container = document.getElementById('all-methods-container');
+            const keyword = document.getElementById('search-input').value.trim().toLowerCase();
+            
+            const filtered = coldDefenseMethods.filter(item => 
+                item.title.toLowerCase().includes(keyword) || 
+                item.desc.toLowerCase().includes(keyword) ||
+                item.category.toLowerCase().includes(keyword)
+            );
+
+            document.getElementById('total-count').textContent = filtered.length;
+            container.innerHTML = '';
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white/80 rounded-3xl p-8 text-center text-slate-500 text-sm">
+                        검색 결과가 없습니다. 다른 단어로 검색해보세요!
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'bg-white/95 rounded-2xl p-4 shadow-sm border border-orange-100 hover:border-orange-300 transition-all flex items-start gap-3.5';
+                card.innerHTML = `
+                    <div class="w-11 h-11 rounded-xl bg-orange-50 flex items-center justify-center text-xl shrink-0">
+                        ${item.emoji}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">${item.category}</span>
+                            <span class="text-[11px]">${getWarmthStars(item.warmth)}</span>
+                        </div>
+                        <h4 class="font-bold text-slate-800 text-sm sm:text-base mb-0.5">${item.title}</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">${item.desc}</p>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // 나만의 방법 추가 모달 열기/닫기
+        function openAddModal() {
+            const modal = document.getElementById('add-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAddModal() {
+            const modal = document.getElementById('add-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('new-title').value = '';
+            document.getElementById('new-desc').value = '';
+        }
+
+        // 새로운 방법 저장
+        function saveNewMethod() {
+            const category = document.getElementById('new-category').value;
+            const title = document.getElementById('new-title').value.trim();
+            const desc = document.getElementById('new-desc').value.trim();
+
+            if (!title || !desc) {
+                showToast('제목과 설명을 모두 입력해주세요!', '⚠️');
+                return;
+            }
+
+            const emojiMap = {
+                '실내/교실': '🏫',
+                '야외활동': '❄️',
+                '음식/음료': '☕',
+                '신체활동': '🏃'
+            };
+
+            coldDefenseMethods.unshift({
+                id: Date.now(),
+                category: category,
+                emoji: emojiMap[category] || '🔥',
+                title: title,
+                desc: desc,
+                warmth: 4
+            });
+
+            closeAddModal();
+            renderAllList();
+            showToast('새로운 추위 방어법이 추가되었습니다!', '🎉');
+        }
+    </script>
+</body>
+</html>

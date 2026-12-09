@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Winter recipe - 겨울 음식 레시피</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js (요리 효과음 생성용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: 깔끔하고 감성적인 손글씨/산세리프 조합 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #FEFCE8; /* 연한 노랑 배경 */
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-hand {
+            font-family: 'Gaegu', cursive;
+        }
+        /* 모바일 프레임 스타일 */
+        .app-frame {
+            box-shadow: 0 20px 50px rgba(202, 138, 4, 0.15), 0 0 0 8px #FFFFFF;
+        }
+        /* 커스텀 스크롤바 숨기기 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 눈송이 반짝임 애니메이션 */
+        @keyframes twinkle {
+            0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.8; }
+            50% { transform: scale(1.2) rotate(15deg); opacity: 1; }
+        }
+        .animate-twinkle {
+            animation: twinkle 3s infinite ease-in-out;
+        }
+        /* 김이 모락모락 피어오르는 애니메이션 */
+        @keyframes steam {
+            0% { transform: translateY(0) scale(0.8); opacity: 0; }
+            50% { opacity: 0.7; }
+            100% { transform: translateY(-28px) scale(1.3); opacity: 0; }
+        }
+        .steam-1 { animation: steam 2.2s infinite ease-out; }
+        .steam-2 { animation: steam 2.2s infinite ease-out 0.7s; }
+        .steam-3 { animation: steam 2.2s infinite ease-out 1.4s; }
+
+        /* 요리 과정 펄스 애니메이션 */
+        @keyframes bounce-gentle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-bounce-gentle {
+            animation: bounce-gentle 2s infinite ease-in-out;
+        }
+
+        /* 구체적인 요리 동작 애니메이션 추가 */
+        @keyframes stir-motion {
+            0%, 100% { transform: rotate(-14deg) translateX(-4px); }
+            50% { transform: rotate(14deg) translateX(4px); }
+        }
+        .animate-stir {
+            transform-origin: bottom center;
+            animation: stir-motion 1.1s infinite ease-in-out;
+        }
+        @keyframes sizzle-shake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(-2px, -2px) rotate(-2deg); }
+            75% { transform: translate(2px, -1px) rotate(2deg); }
+        }
+        .animate-sizzle {
+            animation: sizzle-shake 0.45s infinite ease-in-out;
+        }
+        @keyframes pop-in {
+            0% { transform: scale(0.7); opacity: 0; }
+            70% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: pop-in 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-6 bg-gradient-to-br from-amber-50 via-yellow-50 to-white">
+
+    <!-- 앱 컨테이너 (스마트폰 화면 비율 유지) -->
+    <div id="app" class="app-frame relative w-full max-w-[400px] h-[760px] max-h-[92vh] bg-white rounded-[2.5rem] overflow-hidden flex flex-col border-2 border-amber-200">
+        
+        <!-- 상단 상태바 느낌의 깔끔한 헤더 영역 (화면 2~4에서 뒤로가기 및 부품 표시) -->
+        <header id="app-header" class="hidden px-5 pt-5 pb-3 bg-white/90 backdrop-blur-sm border-b border-amber-100 flex items-center justify-between z-20">
+            <button id="btn-back" onclick="goBack()" class="w-10 h-10 rounded-full bg-amber-50 hover:bg-amber-100 active:scale-95 flex items-center justify-center text-amber-800 transition shadow-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+            </button>
+            <div class="text-center">
+                <span id="header-badge" class="inline-block px-2.5 py-0.5 text-[11px] font-bold bg-amber-100 text-amber-800 rounded-full mb-0.5">부품: 선택</span>
+                <h2 id="header-title" class="text-base font-bold text-stone-800">음식 선택</h2>
+            </div>
+            <button onclick="goHome()" class="w-10 h-10 rounded-full bg-amber-50 hover:bg-amber-100 active:scale-95 flex items-center justify-center text-amber-800 transition shadow-sm" title="처음으로">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+            </button>
+        </header>
+
+        <!-- ==================== 화면 1: 처음 화면 ==================== -->
+        <section id="screen-1" class="flex-1 flex flex-col items-center justify-between px-6 py-12 bg-gradient-to-b from-white via-amber-50/40 to-amber-100/50 relative overflow-hidden">
+            <!-- 상단 타이틀 -->
+            <div class="text-center mt-4 z-10">
+                <span class="inline-block px-3 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded-full mb-3 tracking-wide">겨울 음식 레시피 앱</span>
+                <h1 class="text-4xl font-black text-stone-800 tracking-tight">Winter recipe</h1>
+            </div>
+
+            <!-- 중앙 로고 (설계도의 눈송이와 웃는 얼굴 캐릭터 완벽 재현) -->
+            <div class="relative flex items-center justify-center my-2 z-10">
+                <!-- 왼쪽 아래 눈송이 -->
+                <svg class="w-10 h-10 text-amber-400 absolute -left-11 bottom-2 animate-twinkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
+                </svg>
+
+                <!-- 설계도 손그림 얼굴 로고 SVG -->
+                <div class="w-40 h-40 rounded-full bg-white border-4 border-amber-300 shadow-lg flex items-center justify-center relative">
+                    <svg class="w-28 h-28" viewBox="0 0 120 120" fill="none">
+                        <!-- 얼굴 윤곽선 -->
+                        <circle cx="60" cy="60" r="46" fill="#FFFBEB" stroke="#F59E0B" stroke-width="4"/>
+                        <!-- 눈웃음 (왼쪽, 오른쪽) -->
+                        <path d="M36 52 Q43 40 50 52" stroke="#44403C" stroke-width="4" stroke-linecap="round" fill="none"/>
+                        <path d="M70 52 Q77 40 84 52" stroke="#44403C" stroke-width="4" stroke-linecap="round" fill="none"/>
+                        <!-- 입과 귀여운 혀 내민 표정 (설계도 디테일 반영) -->
+                        <path d="M38 68 Q60 72 82 68" stroke="#44403C" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M62 69 C62 82, 75 82, 75 69" fill="#FCA5A5" stroke="#44403C" stroke-width="3.5" stroke-linecap="round"/>
+                        <line x1="68.5" y1="70" x2="68.5" y2="76" stroke="#44403C" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                </div>
+
+                <!-- 오른쪽 위 눈송이 -->
+                <svg class="w-11 h-11 text-amber-400 absolute -right-12 -top-2 animate-twinkle" style="animation-delay: 1s;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
+                </svg>
+            </div>
+
+            <!-- 문구: 음식을 만들자! -->
+            <div class="text-center z-10">
+                <p class="font-hand text-3xl font-bold text-stone-700 leading-snug">
+                    음식을<br>
+                    <span class="text-amber-600 text-4xl">만들자!</span>
+                </p>
+            </div>
+
+            <!-- START 버튼 -->
+            <div class="w-full px-4 mb-2 z-10">
+                <button onclick="showScreen(2)" class="w-full py-4 rounded-full bg-amber-400 hover:bg-amber-500 active:scale-95 text-stone-900 font-black text-xl tracking-wider shadow-lg shadow-amber-200/80 border-2 border-amber-300 transition-all cursor-pointer">
+                    START
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 화면 2: 음식 선택 화면 (부품 1: 선택) ==================== -->
+        <section id="screen-2" class="hidden flex-1 flex flex-col bg-amber-50/30 overflow-hidden">
+            <div class="px-5 pt-4 pb-2 flex items-center justify-between">
+                <p class="text-xs font-medium text-stone-500">만들고 싶은 겨울 음식을 선택해 주세요</p>
+                <span class="text-xs font-extrabold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">총 20가지</span>
+            </div>
+            
+            <!-- 20가지 겨울 음식 카드 그리드 (스크롤 가능) -->
+            <div id="food-grid" class="flex-1 overflow-y-auto no-scrollbar px-5 pb-6 grid grid-cols-2 gap-3.5">
+                <!-- 자바스크립트로 20개 카드 동적 생성 -->
+            </div>
+        </section>
+
+        <!-- ==================== 화면 3: 음식 레시피에 대한 정보 (부품 2: 설명) ==================== -->
+        <section id="screen-3" class="hidden flex-1 flex flex-col bg-white overflow-y-auto no-scrollbar">
+            <div class="p-6 flex-1 flex flex-col items-center">
+                <!-- 음식 이름 타이틀 -->
+                <div class="w-full text-center mb-3">
+                    <span class="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">겨울 추천 메뉴</span>
+                    <h3 id="recipe-title" class="text-2xl font-black text-stone-800 mt-2">붕어빵</h3>
+                </div>
+
+                <!-- 원형 일러스트 영역 (설계도 화면 3의 원형 그림 배치 반영) -->
+                <div id="recipe-illustration" class="w-36 h-36 rounded-full bg-amber-50 border-4 border-amber-200 shadow-inner flex items-center justify-center my-2 relative">
+                    <!-- 동적 SVG 일러스트 삽입 -->
+                </div>
+
+                <!-- 음식 설명 영역 -->
+                <div class="w-full mt-4 bg-stone-50 rounded-2xl p-4 border border-stone-100">
+                    <div class="flex items-center gap-1.5 mb-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <h4 class="text-sm font-bold text-stone-700">음식 설명</h4>
+                    </div>
+                    <p id="recipe-desc" class="text-sm text-stone-600 leading-relaxed">
+                        겉은 바삭하고 속은 달콤한 팥앙금이 가득 들어있는 겨울철 대표 간식이에요.
+                    </p>
+                </div>
+
+                <!-- 재료 영역 -->
+                <div class="w-full mt-3 bg-amber-50/60 rounded-2xl p-4 border border-amber-100">
+                    <div class="flex items-center gap-1.5 mb-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <h4 class="text-sm font-bold text-stone-700">재료</h4>
+                    </div>
+                    <ul id="recipe-ingredients" class="space-y-1.5 text-sm text-stone-700">
+                        <!-- 동적 재료 목록 -->
+                    </ul>
+                </div>
+
+                <!-- 하단 안내 및 '만드는 과정 보기' 버튼 (규칙 2: 아래로 내리면 애니메이션) -->
+                <div class="w-full mt-6 pt-2 pb-4">
+                    <button onclick="showScreen(4)" class="w-full py-4 rounded-full bg-amber-400 hover:bg-amber-500 active:scale-95 text-stone-900 font-extrabold text-base shadow-md shadow-amber-200/70 border border-amber-300 flex items-center justify-center gap-2 transition cursor-pointer">
+                        <span>만드는 과정 보기</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 화면 4: 음식 만드는 애니메이션 (부품 3: 영상) ==================== -->
+        <section id="screen-4" class="hidden flex-1 flex flex-col justify-between bg-gradient-to-b from-amber-50/70 to-white p-5 relative">
+            <!-- 상단 영상 헤더 -->
+            <div class="text-center">
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-amber-200 shadow-sm mb-1.5">
+                    <span id="rec-dot" class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+                    <span class="text-xs font-bold text-stone-700">영상 · 요리 동영상 플레이어</span>
+                </div>
+                <h3 id="anim-food-name" class="text-xl font-black text-stone-800">붕어빵 만들기</h3>
+            </div>
+
+            <!-- 중앙 동영상 플레이어 무대 (HTML5 Canvas 실시간 애니메이션 영상) -->
+            <div class="flex-1 flex flex-col items-center justify-center my-2">
+                <div class="w-full bg-stone-900 rounded-3xl border-4 border-amber-300 shadow-xl overflow-hidden flex flex-col relative">
+                    <!-- 영상 상단 오버레이 (자막 & 단계 배지 & 소리 버튼) -->
+                    <div class="px-3.5 pt-3 pb-1 flex items-center justify-between z-10 bg-gradient-to-b from-black/60 to-transparent absolute top-0 left-0 right-0">
+                        <span id="anim-step-badge" class="text-[11px] font-extrabold text-stone-900 bg-amber-400 px-2.5 py-0.5 rounded-full shadow">SCENE 1 / 4</span>
+                        <button id="btn-sound" onclick="toggleSound()" class="px-2.5 py-1 rounded-full bg-black/50 hover:bg-black/70 text-white text-[11px] font-bold flex items-center gap-1 backdrop-blur-sm transition">
+                            <span id="sound-icon">🔊</span>
+                            <span id="sound-label">효과음 켜짐</span>
+                        </button>
+                    </div>
+
+                    <!-- 실시간 60fps 요리 동영상 캔버스 -->
+                    <div id="video-stage" class="w-full aspect-[4/3] bg-amber-50 relative flex items-center justify-center">
+                        <canvas id="video-canvas" width="480" height="360" class="w-full h-full block"></canvas>
+                        
+                        <!-- 영상 하단 자막 바 (실제 요리 프로그램 자막 스타일) -->
+                        <div class="absolute bottom-2 left-2.5 right-2.5 bg-black/75 backdrop-blur-sm text-white px-3.5 py-2 rounded-2xl text-center border border-white/15 shadow-lg">
+                            <p id="anim-step-text" class="text-xs sm:text-sm font-bold leading-snug text-amber-100">
+                                1단계: 반죽을 곱게 풀어 준비해요!
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 동영상 타임라인 컨트롤 바 -->
+                    <div class="bg-stone-900 px-4 py-3 text-white">
+                        <!-- 클릭으로 원하는 장면 이동 가능한 영상 타임라인 -->
+                        <div id="video-timeline" onclick="seekVideo(event)" class="w-full h-2 bg-stone-700 rounded-full overflow-hidden cursor-pointer relative group">
+                            <div id="anim-progress" class="h-full bg-amber-400 transition-all duration-100" style="width: 0%;"></div>
+                        </div>
+                        <div class="flex items-center justify-between mt-2.5">
+                            <div class="flex items-center gap-2">
+                                <button id="btn-play-pause" onclick="toggleAutoPlay()" class="w-8 h-8 rounded-full bg-amber-400 hover:bg-amber-300 text-stone-900 flex items-center justify-center font-black text-xs active:scale-95 transition" title="재생/일시정지">
+                                    ❚❚
+                                </button>
+                                <button onclick="prevAnimStep()" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-[11px] font-bold text-stone-200 transition">
+                                    ◀ 이전 장면
+                                </button>
+                                <button onclick="nextAnimStep()" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-[11px] font-bold text-stone-200 transition">
+                                    다음 장면 ▶
+                                </button>
+                            </div>
+                            <span id="video-time" class="text-[11px] font-mono text-stone-300">00:00 / 00:12</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 우측 '그만' 버튼 (설계도 화면 4 우측 하단의 '그만' 버튼 반영) -->
+            <div class="flex justify-between items-center pt-1">
+                <span class="text-[11px] text-stone-500 font-medium">※ 타임라인을 누르면 장면을 건너뛸 수 있어요</span>
+                <button onclick="stopAnimation()" class="px-6 py-2.5 rounded-full bg-stone-800 hover:bg-stone-900 active:scale-95 text-white font-bold text-sm shadow-md transition cursor-pointer">
+                    그만
+                </button>
+            </div>
+        </section>
+
+        <!-- 커스텀 알림 메시지 박스 (alert() 대체) -->
+        <div id="toast-box" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 bg-stone-800/95 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50 whitespace-nowrap transition-opacity">
+            동영상이 끝났어요!
+        </div>
+    </div>
+
+    <script>
+        // 20가지 겨울 음식 데이터 (각 음식별 맞춤형 4단계 애니메이션 연출 포함)
+        const winterFoods = [
+            {
+                id: 'bungeoppang',
+                name: '붕어빵',
+                tag: '바삭달콤',
+                desc: '겉은 바삭하고 속은 따뜻한 팥앙금이 가득 들어있는 겨울철 길거리 대표 간식이에요.',
+                ingredients: ['붕어빵 믹스 1컵', '달콤한 통팥 앙금 적당량', '식용유 또는 버터 약간', '물 또는 우유 150ml'],
+                steps: [
+                    { text: '1단계: 볼에 밀가루 반죽과 우유를 넣고 거품기로 곱게 저어요.', scene: 'bowl_whisk', color: '#FDE68A' },
+                    { text: '2단계: 달군 붕어빵 틀에 반죽을 붓고 팥앙금을 듬뿍 올려요.', scene: 'mold_fill', color: '#78350F' },
+                    { text: '3단계: 노릇노릇 바삭해질 때까지 앞뒤로 뒤집어가며 구워요.', scene: 'pan_fire', color: '#F59E0B' },
+                    { text: '4단계: 김이 모락모락 나는 따끈따끈 붕어빵 완성!', scene: 'finish', color: '#FBBF24' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M22 50 C32 28, 62 28, 74 44 L88 34 L84 50 L88 66 L74 56 C62 72, 32 72, 22 50 Z" fill="#FBBF24" stroke="#92400E" stroke-width="3.5" stroke-linejoin="round"/>
+                        <circle cx="35" cy="46" r="3" fill="#78350F"/>
+                        <path d="M48 40 Q53 50 48 60" stroke="#B45309" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                        <path d="M58 40 Q63 50 58 60" stroke="#B45309" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                      </svg>`
+            },
+            {
+                id: 'hoppang',
+                name: '호빵',
+                tag: '폭신폭신',
+                desc: '호호 불어 먹는 하얗고 폭신폭신한 찐빵! 추운 날 손에 쥐면 마음까지 따뜻해져요.',
+                ingredients: ['호빵 반죽(강력분, 이스트)', '단팥 앙금 또는 야채 소', '따뜻한 물 100ml', '찜기용 종이호일'],
+                steps: [
+                    { text: '1단계: 동그랗게 편 하얀 반죽 가운데에 팥앙금을 올려요.', scene: 'dough_shape', color: '#78350F' },
+                    { text: '2단계: 속이 터지지 않게 주름을 잡아 동그랗게 오므려요.', scene: 'mold_fill', color: '#FFFFFF' },
+                    { text: '3단계: 수증기가 가득 찬 찜기에 넣고 15분간 촉촉하게 쪄요.', scene: 'pot_boil', color: '#E0F2FE' },
+                    { text: '4단계: 하얗고 폭신폭신한 뜨끈한 호빵 완성!', scene: 'finish', color: '#FFFFFF' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M20 68 C20 35, 80 35, 80 68 C80 76, 20 76, 20 68 Z" fill="#FFFFFF" stroke="#D97706" stroke-width="3.5"/>
+                        <path d="M44 43 L50 49 L56 43 M50 41 L50 51" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round"/>
+                        <ellipse cx="50" cy="74" rx="28" ry="4" fill="#FEF3C7"/>
+                      </svg>`
+            },
+            {
+                id: 'tteokbokki',
+                name: '떡볶이',
+                tag: '매콤달콤',
+                desc: '쫄깃쫄깃한 떡과 어묵이 매콤달콤한 빨간 양념과 어우러져 겨울에 먹으면 더 맛있어요.',
+                ingredients: ['떡볶이 떡 2컵, 사각 어묵 2장', '대파 1/2대, 삶은 달걀 1개', '고추장 2큰술, 설탕 1.5큰술', '물 또는 멸치육수 2컵'],
+                steps: [
+                    { text: '1단계: 냄비에 물과 고추장, 설탕을 넣고 빨간 양념장을 풀어요.', scene: 'bowl_whisk', color: '#EF4444' },
+                    { text: '2단계: 말랑말랑한 떡과 어묵을 양념 국물에 퐁당 넣어요.', scene: 'pot_boil', color: '#DC2626' },
+                    { text: '3단계: 양념이 쏙 배도록 보글보글 끓이며 대파를 송송 썰어 넣어요.', scene: 'pan_fire', color: '#EF4444' },
+                    { text: '4단계: 윤기가 좌르르 흐르는 매콤달콤 떡볶이 완성!', scene: 'finish', color: '#EF4444' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M18 52 H82 L74 76 H26 Z" fill="#FFFFFF" stroke="#92400E" stroke-width="3.5" stroke-linejoin="round"/>
+                        <path d="M22 52 Q50 42 78 52" fill="#EF4444"/>
+                        <rect x="30" y="42" width="18" height="7" rx="3.5" transform="rotate(-15 30 42)" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+                        <rect x="52" y="39" width="18" height="7" rx="3.5" transform="rotate(15 52 39)" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+                      </svg>`
+            },
+            {
+                id: 'eomuk',
+                name: '어묵꼬치',
+                tag: '뜨끈국물',
+                desc: '시원하고 구수한 국물과 함께 먹는 꼬치 어묵! 추위를 한 번에 녹여주는 겨울 별미예요.',
+                ingredients: ['사각 어묵 4장, 나무 꼬치 4개', '무 1토막, 대파, 다시마 1장', '국간장 1큰술, 소금 약간', '물 4컵'],
+                steps: [
+                    { text: '1단계: 무와 다시마를 넣고 맑고 시원한 육수를 팔팔 끓여요.', scene: 'pot_boil', color: '#FDE68A' },
+                    { text: '2단계: 사각 어묵을 물결 모양으로 접어 나무 꼬치에 꿰어요.', scene: 'dough_shape', color: '#F59E0B' },
+                    { text: '3단계: 끓는 육수에 어묵꼬치와 대파를 넣고 푹 익혀요.', scene: 'pan_fire', color: '#FBBF24' },
+                    { text: '4단계: 국물까지 끝내주는 뜨끈한 어묵꼬치 완성!', scene: 'finish', color: '#F59E0B' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <line x1="50" y1="15" x2="50" y2="88" stroke="#92400E" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M32 28 Q50 22 68 28 Q50 35 32 42 Q50 49 68 56 Q50 63 32 68" fill="none" stroke="#F59E0B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>`
+            },
+            {
+                id: 'sweetpotato',
+                name: '군고구마',
+                tag: '달콤촉촉',
+                desc: '노랗게 잘 익어 꿀이 뚝뚝 떨어지는 달콤하고 포슬포슬한 겨울 대표 간식이에요.',
+                ingredients: ['꿀고구마 또는 밤고구마 3개', '종이호일 약간', '곁들일 시원한 우유 또는 김치'],
+                steps: [
+                    { text: '1단계: 고구마 껍질을 흐르는 물에 깨끗이 씻어 물기를 닦아요.', scene: 'dough_shape', color: '#9D174D' },
+                    { text: '2단계: 오븐이나 에어프라이어 바스켓에 고구마를 나란히 넣어요.', scene: 'mold_fill', color: '#831843' },
+                    { text: '3단계: 180도 열기로 30분간 속까지 노랗고 촉촉하게 구워요.', scene: 'pan_fire', color: '#FDE047' },
+                    { text: '4단계: 반으로 가르면 노란 꿀이 가득한 군고구마 완성!', scene: 'finish', color: '#FDE047' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <ellipse cx="50" cy="52" rx="32" ry="18" transform="rotate(-20 50 52)" fill="#9D174D" stroke="#500724" stroke-width="3.5"/>
+                        <ellipse cx="52" cy="53" rx="20" ry="10" transform="rotate(-20 52 53)" fill="#FDE047"/>
+                      </svg>`
+            },
+            {
+                id: 'hotteok',
+                name: '씨앗호떡',
+                tag: '고소달달',
+                desc: '노릇하게 구운 쫄깃한 반죽 속에 달콤한 흑설탕 꿀과 고소한 씨앗이 가득 들어있어요.',
+                ingredients: ['호떡 믹스 1봉지', '흑설탕, 계피가루 약간', '해바라기씨, 땅콩 분태', '식용유 넉넉히'],
+                steps: [
+                    { text: '1단계: 쫄깃한 반죽 안에 흑설탕과 고소한 견과류를 가득 넣어요.', scene: 'dough_shape', color: '#78350F' },
+                    { text: '2단계: 기름을 넉넉히 두른 팬에 반죽을 올려 지글지글 구워요.', scene: 'mold_fill', color: '#F59E0B' },
+                    { text: '3단계: 호떡 누르개로 꾹 눌러 앞뒤로 노릇하게 익혀요.', scene: 'pan_fire', color: '#D97706' },
+                    { text: '4단계: 바삭하고 달콤한 꿀이 흐르는 씨앗호떡 완성!', scene: 'finish', color: '#F59E0B' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <circle cx="50" cy="52" r="30" fill="#F59E0B" stroke="#78350F" stroke-width="3.5"/>
+                        <circle cx="50" cy="52" r="20" fill="#D97706" opacity="0.5"/>
+                        <circle cx="44" cy="48" r="2" fill="#FEF3C7"/>
+                        <circle cx="55" cy="46" r="2" fill="#FEF3C7"/>
+                        <circle cx="49" cy="57" r="2" fill="#FEF3C7"/>
+                      </svg>`
+            },
+            {
+                id: 'gyeranppang',
+                name: '계란빵',
+                tag: '영양가득',
+                desc: '부드럽고 달콤한 카스텔라 빵 위에 고소한 달걀이 통째로 올라간 든든한 겨울 간식이에요.',
+                ingredients: ['핫케이크 가루 1컵, 우유 1/2컵', '달걀 3개', '소금 한 꼬집, 파슬리 약간', '녹인 버터 1큰술'],
+                steps: [
+                    { text: '1단계: 핫케이크 가루와 우유를 거품기로 저어 반죽을 만들어요.', scene: 'bowl_whisk', color: '#FDE68A' },
+                    { text: '2단계: 빵틀에 반죽을 붓고 위에 달걀을 하나씩 톡 깨뜨려요.', scene: 'mold_fill', color: '#FBBF24' },
+                    { text: '3단계: 노른자가 촉촉하게 익도록 약불에서 뚜껑을 덮어 구워요.', scene: 'pan_fire', color: '#F59E0B' },
+                    { text: '4단계: 폭신한 빵과 고소한 달걀이 만난 계란빵 완성!', scene: 'finish', color: '#FBBF24' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <rect x="22" y="42" width="56" height="30" rx="12" fill="#FBBF24" stroke="#92400E" stroke-width="3.5"/>
+                        <ellipse cx="50" cy="42" rx="22" ry="9" fill="#FFFFFF" stroke="#D97706" stroke-width="2.5"/>
+                        <circle cx="50" cy="41" r="7" fill="#F59E0B"/>
+                      </svg>`
+            },
+            {
+                id: 'hotchoco',
+                name: '핫초코',
+                tag: '달달포근',
+                desc: '진하고 달콤한 코코아 위에 말랑한 마시멜로를 띄워 마시는 포근한 겨울 음료예요.',
+                ingredients: ['우유 200ml', '코코아 파우더 2큰술', '다크 초콜릿 2조각', '미니 마시멜로 4~5개'],
+                steps: [
+                    { text: '1단계: 냄비에 우유와 코코아 가루를 넣고 거품기로 잘 녹여요.', scene: 'bowl_whisk', color: '#78350F' },
+                    { text: '2단계: 다크 초콜릿을 넣고 약불에서 진하게 데워요.', scene: 'pot_boil', color: '#5C2D16' },
+                    { text: '3단계: 따뜻한 머그컵에 붓고 하얀 마시멜로를 동동 띄워요.', scene: 'mold_fill', color: '#FFFFFF' },
+                    { text: '4단계: 달콤하고 포근한 마시멜로 핫초코 완성!', scene: 'finish', color: '#78350F' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M26 38 H66 V68 C66 76, 26 76, 26 68 Z" fill="#FEF3C7" stroke="#78350F" stroke-width="3.5"/>
+                        <path d="M66 44 H75 C80 44, 80 60, 75 60 H66" fill="none" stroke="#78350F" stroke-width="3.5"/>
+                        <ellipse cx="46" cy="40" rx="18" ry="5" fill="#78350F"/>
+                        <rect x="38" y="34" width="8" height="6" rx="2" fill="#FFFFFF"/>
+                        <rect x="48" y="35" width="7" height="6" rx="2" fill="#FFFFFF"/>
+                      </svg>`
+            },
+            {
+                id: 'patjuk',
+                name: '단팥죽',
+                tag: '달콤따끈',
+                desc: '진하게 쑤어낸 달콤한 팥죽 속에 쫀득한 찹쌀 새알심이 동동 떠 있는 전통 겨울 음식이에요.',
+                ingredients: ['삶은 팥 2컵, 물 3컵', '찹쌀가루 1컵, 뜨거운 물 약간', '설탕 3큰술, 소금 한 꼬집', '고명용 밤 또는 잣 약간'],
+                steps: [
+                    { text: '1단계: 찹쌀가루를 반죽해 동글동글 귀여운 새알심을 빚어요.', scene: 'dough_shape', color: '#FFFFFF' },
+                    { text: '2단계: 곱게 간 팥앙금을 냄비에 붓고 주걱으로 저으며 끓여요.', scene: 'bowl_whisk', color: '#7F1D1D' },
+                    { text: '3단계: 새알심을 넣고 동동 떠오를 때까지 은근한 불에 익혀요.', scene: 'pot_boil', color: '#991B1B' },
+                    { text: '4단계: 쫀득한 새알심이 가득한 달콤한 단팥죽 완성!', scene: 'finish', color: '#7F1D1D' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M18 48 H82 C80 74, 20 74, 18 48 Z" fill="#FFFFFF" stroke="#78350F" stroke-width="3.5"/>
+                        <ellipse cx="50" cy="48" rx="30" ry="8" fill="#7F1D1D"/>
+                        <circle cx="42" cy="47" r="5" fill="#FFFFFF"/>
+                        <circle cx="55" cy="49" r="5" fill="#FFFFFF"/>
+                        <circle cx="49" cy="44" r="4" fill="#FDE68A"/>
+                      </svg>`
+            },
+            {
+                id: 'mandu',
+                name: '김치만두',
+                tag: '속이꽉찬',
+                desc: '아삭한 김치와 두부, 고기를 듬뿍 넣어 빚은 뒤 김이 모락모락 나게 쪄낸 겨울 만두예요.',
+                ingredients: ['만두피 15장, 다진 김치 1컵', '으깬 두부 1/2모, 다진 고기', '당면 조금, 다진 파와 마늘', '참기름, 후추 약간'],
+                steps: [
+                    { text: '1단계: 잘게 썬 김치와 두부, 고기를 볼에 넣고 골고루 치대요.', scene: 'bowl_whisk', color: '#FCA5A5' },
+                    { text: '2단계: 만두피에 속을 듬뿍 올리고 예쁘게 주름 잡아 빚어요.', scene: 'dough_shape', color: '#FEF3C7' },
+                    { text: '3단계: 찜기에 만두를 올리고 투명해질 때까지 10분간 쪄요.', scene: 'pot_boil', color: '#E0F2FE' },
+                    { text: '4단계: 촉촉하고 속이 꽉 찬 따끈한 김치만두 완성!', scene: 'finish', color: '#FEF3C7' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M22 62 C22 40, 78 40, 78 62 C78 72, 22 72, 22 62 Z" fill="#FEF3C7" stroke="#B45309" stroke-width="3.5"/>
+                        <path d="M32 46 Q38 52 44 46 Q50 52 56 46 Q62 52 68 46" fill="none" stroke="#D97706" stroke-width="2.5" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 'kalguksu',
+                name: '칼국수',
+                tag: '시원든든',
+                desc: '멸치 육수에 쫄깃한 면발과 애호박, 감자를 넣고 팔팔 끓여낸 따뜻하고 든든한 국수예요.',
+                ingredients: ['칼국수 생면 1인분', '멸치 다시마 육수 4컵', '애호박, 감자, 당근 약간', '다진 마늘, 대파, 김가루'],
+                steps: [
+                    { text: '1단계: 애호박과 감자를 먹기 좋은 크기로 채 썰어 준비해요.', scene: 'dough_shape', color: '#4ADE80' },
+                    { text: '2단계: 팔팔 끓는 멸치 육수에 감자와 칼국수 면을 넣어요.', scene: 'pot_boil', color: '#FEF08A' },
+                    { text: '3단계: 면이 쫄깃하게 익으면 애호박과 대파를 넣고 한소끔 끓여요.', scene: 'pan_fire', color: '#FDE047' },
+                    { text: '4단계: 고소한 김가루를 솔솔 뿌린 따뜻한 칼국수 완성!', scene: 'finish', color: '#FEF08A' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M18 48 H82 L72 76 H28 Z" fill="#FFFFFF" stroke="#78350F" stroke-width="3.5"/>
+                        <path d="M26 48 Q38 38 50 48 Q62 38 74 48" fill="none" stroke="#FBBF24" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M30 54 Q45 45 60 54" fill="none" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+                        <rect x="44" y="37" width="12" height="6" rx="2" fill="#22C55E"/>
+                      </svg>`
+            },
+            {
+                id: 'udon',
+                name: '어묵우동',
+                tag: '오동통면',
+                desc: '오동통한 우동 면발에 유부와 어묵, 쑥갓을 올려 따끈하게 즐기는 겨울 면 요리예요.',
+                ingredients: ['우동 생면 1봉지', '가쓰오부시 장국 또는 멸치육수', '유부 2장, 어묵 2조각', '대파, 튀김가루 약간'],
+                steps: [
+                    { text: '1단계: 냄비에 물을 붓고 우동 장국 소스를 넣어 육수를 끓여요.', scene: 'pot_boil', color: '#D97706' },
+                    { text: '2단계: 오동통한 우동 면과 부드러운 유부, 어묵을 넣어요.', scene: 'mold_fill', color: '#FBBF24' },
+                    { text: '3단계: 면발이 탱글탱글해질 때까지 2분간 보글보글 끓여요.', scene: 'pan_fire', color: '#F59E0B' },
+                    { text: '4단계: 송송 썬 대파와 튀김가루를 올린 어묵우동 완성!', scene: 'finish', color: '#FBBF24' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M18 46 H82 C80 76, 20 76, 18 46 Z" fill="#292524" stroke="#78350F" stroke-width="3"/>
+                        <path d="M26 48 C36 38, 64 38, 74 48" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+                        <circle cx="50" cy="43" r="7" fill="#FCA5A5" stroke="#FFFFFF" stroke-width="2"/>
+                      </svg>`
+            },
+            {
+                id: 'sujebi',
+                name: '감자수제비',
+                tag: '쫀득쫀득',
+                desc: '손으로 얇게 떼어 넣은 쫀득한 수제비 반죽과 포슬포슬한 감자가 어우러진 따뜻한 한 그릇!',
+                ingredients: ['밀가루 2컵, 물 1/2컵, 식용유 약간', '감자 1개, 애호박 1/3개', '멸치 다시마 육수 5컵', '국간장, 다진 마늘, 대파'],
+                steps: [
+                    { text: '1단계: 밀가루에 물을 넣고 매끈하게 치대어 반죽을 숙성해요.', scene: 'dough_shape', color: '#FEF3C7' },
+                    { text: '2단계: 감자를 썰어 넣은 멸치 육수를 팔팔 끓여요.', scene: 'pot_boil', color: '#FEF08A' },
+                    { text: '3단계: 숙성된 반죽을 한입 크기로 얇게 떼어 육수에 넣어요.', scene: 'pan_fire', color: '#FDE68A' },
+                    { text: '4단계: 수제비가 동동 떠오르면 완성되는 쫀득한 감자수제비!', scene: 'finish', color: '#FEF3C7' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M20 50 H80 C76 75, 24 75, 20 50 Z" fill="#FEF3C7" stroke="#92400E" stroke-width="3.5"/>
+                        <ellipse cx="40" cy="48" rx="10" ry="5" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+                        <ellipse cx="60" cy="49" rx="11" ry="5" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+                        <circle cx="50" cy="44" r="4" fill="#4ADE80"/>
+                      </svg>`
+            },
+            {
+                id: 'tteokguk',
+                name: '떡국',
+                tag: '새해든든',
+                desc: '하얀 가래떡을 어슷썰기해 맑은 국물에 끓이고 노란 달걀 지단을 올린 따뜻한 국물 요리예요.',
+                ingredients: ['떡국 떡 2컵', '사골 육수 또는 멸치 육수 4컵', '달걀 1개, 김가루, 대파', '국간장 1큰술, 다진 마늘'],
+                steps: [
+                    { text: '1단계: 달걀을 풀어 팬에 얇게 부친 뒤 노란 지단을 썰어요.', scene: 'bowl_whisk', color: '#FDE047' },
+                    { text: '2단계: 냄비에 육수를 붓고 불린 떡국 떡을 넣어 끓여요.', scene: 'pot_boil', color: '#FFFFFF' },
+                    { text: '3단계: 떡이 말랑하게 떠오르면 국간장과 대파로 간을 맞춰요.', scene: 'pan_fire', color: '#FEF9C3' },
+                    { text: '4단계: 노란 지단과 김가루를 예쁘게 올린 떡국 완성!', scene: 'finish', color: '#FFFFFF' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M18 48 H82 C78 76, 22 76, 18 48 Z" fill="#FFFFFF" stroke="#78350F" stroke-width="3.5"/>
+                        <ellipse cx="38" cy="48" rx="9" ry="5" fill="#FEF9C3" stroke="#D97706" stroke-width="1.5"/>
+                        <ellipse cx="62" cy="48" rx="9" ry="5" fill="#FEF9C3" stroke="#D97706" stroke-width="1.5"/>
+                        <rect x="44" y="42" width="12" height="6" rx="2" fill="#FACC15"/>
+                      </svg>`
+            },
+            {
+                id: 'eggtoast',
+                name: '길거리토스트',
+                tag: '바삭고소',
+                desc: '버터에 노릇하게 구운 식빵 사이에 양배추 달걀부침과 설탕, 케첩을 뿌린 추억의 겨울 간식!',
+                ingredients: ['식빵 2장, 버터 1조각', '달걀 2개, 채 썬 양배추 1줌', '당근 약간, 설탕 1작은술', '케첩 적당량'],
+                steps: [
+                    { text: '1단계: 채 썬 양배추와 당근에 달걀을 깨 넣고 잘 섞어요.', scene: 'bowl_whisk', color: '#FDE047' },
+                    { text: '2단계: 버터를 녹인 팬에 식빵을 앞뒤로 노릇하게 구워요.', scene: 'mold_fill', color: '#FBBF24' },
+                    { text: '3단계: 양배추 달걀 반죽을 네모 모양으로 도톰하게 부쳐요.', scene: 'pan_fire', color: '#F59E0B' },
+                    { text: '4단계: 빵 사이에 달걀을 넣고 설탕과 케첩을 뿌리면 완성!', scene: 'finish', color: '#FBBF24' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <polygon points="22,64 50,30 78,64" fill="#FDE68A" stroke="#92400E" stroke-width="3.5" stroke-linejoin="round"/>
+                        <line x1="26" y1="56" x2="74" y2="56" stroke="#22C55E" stroke-width="4"/>
+                        <line x1="28" y1="60" x2="72" y2="60" stroke="#EF4444" stroke-width="3"/>
+                      </svg>`
+            },
+            {
+                id: 'corndog',
+                name: '모짜렐라핫도그',
+                tag: '치즈쭉쭉',
+                desc: '고소한 소시지와 쭉쭉 늘어나는 모짜렐라 치즈에 바삭한 옷을 입혀 튀겨낸 인기 간식이에요.',
+                ingredients: ['소시지 2개, 스트링 치즈 2개', '핫도그 반죽 믹스 1컵', '빵가루 1컵, 나무 꼬치 4개', '케첩, 머스타드 소스'],
+                steps: [
+                    { text: '1단계: 나무 꼬치에 소시지와 치즈를 반반씩 꽂아 준비해요.', scene: 'dough_shape', color: '#FCA5A5' },
+                    { text: '2단계: 쫀쫀한 반죽을 돌돌 감싼 뒤 바삭한 빵가루를 묻혀요.', scene: 'mold_fill', color: '#FDE68A' },
+                    { text: '3단계: 노릇노릇 황금빛이 날 때까지 기름에 바삭하게 튀겨요.', scene: 'pan_fire', color: '#D97706' },
+                    { text: '4단계: 케첩과 머스타드를 지그재그로 뿌린 핫도그 완성!', scene: 'finish', color: '#D97706' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <line x1="50" y1="68" x2="50" y2="88" stroke="#92400E" stroke-width="4" stroke-linecap="round"/>
+                        <rect x="35" y="20" width="30" height="50" rx="15" fill="#D97706" stroke="#78350F" stroke-width="3.5"/>
+                        <path d="M38 32 Q50 38 62 32 Q50 44 38 48 Q50 54 62 58" fill="none" stroke="#EF4444" stroke-width="3" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 'roastedchestnut',
+                name: '군밤',
+                tag: '고소포슬',
+                desc: '칼집을 낸 알밤을 노릇하게 구워 껍질을 까먹는 재미가 있는 고소한 겨울철 주전부리예요.',
+                ingredients: ['생밤 15~20알', '물 약간 (불림용)', '에어프라이어 또는 프라이팬'],
+                steps: [
+                    { text: '1단계: 알밤 껍질에 십자(+) 모양으로 칼집을 내고 물에 불려요.', scene: 'dough_shape', color: '#78350F' },
+                    { text: '2단계: 팬이나 에어프라이어에 칼집이 위로 오게 나란히 놓아요.', scene: 'mold_fill', color: '#92400E' },
+                    { text: '3단계: 껍질이 활짝 벌어지고 속살이 노랗게 익을 때까지 구워요.', scene: 'pan_fire', color: '#FDE047' },
+                    { text: '4단계: 껍질이 쏙쏙 벗겨지는 고소하고 달콤한 군밤 완성!', scene: 'finish', color: '#FDE047' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M50 22 C72 34, 78 68, 50 74 C22 68, 28 34, 50 22 Z" fill="#78350F" stroke="#451A03" stroke-width="3.5"/>
+                        <path d="M34 64 Q50 72 66 64" fill="none" stroke="#D97706" stroke-width="4"/>
+                        <path d="M44 42 L56 54 M56 42 L44 54" stroke="#FDE047" stroke-width="3" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 'kkorigomtang',
+                name: '소고기무국',
+                tag: '속이뜨끈',
+                desc: '달큰한 무와 부드러운 소고기를 넣고 푹 끓여내어 추운 겨울밥상을 든든하게 채워주는 국이에요.',
+                ingredients: ['국거리 소고기 150g', '무 1토막, 대파 1/2대', '참기름 1큰술, 국간장 2큰술', '물 5컵, 다진 마늘'],
+                steps: [
+                    { text: '1단계: 무는 나박썰기하고 소고기는 참기름에 달달 볶아요.', scene: 'bowl_whisk', color: '#FCA5A5' },
+                    { text: '2단계: 고기가 익으면 썰어둔 무를 넣고 투명해질 때까지 볶아요.', scene: 'mold_fill', color: '#FFFFFF' },
+                    { text: '3단계: 물을 붓고 무가 푹 무를 때까지 보글보글 끓여요.', scene: 'pot_boil', color: '#FEF9C3' },
+                    { text: '4단계: 대파를 송송 넣어 마무리한 맑고 시원한 소고기무국 완성!', scene: 'finish', color: '#FEF9C3' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M18 48 H82 C78 76, 22 76, 18 48 Z" fill="#FFFFFF" stroke="#78350F" stroke-width="3.5"/>
+                        <ellipse cx="50" cy="48" rx="30" ry="7" fill="#FEF3C7"/>
+                        <rect x="34" y="44" width="12" height="8" rx="2" fill="#FFFFFF" stroke="#D97706" stroke-width="1.5"/>
+                        <rect x="52" y="45" width="11" height="7" rx="2" fill="#92400E"/>
+                      </svg>`
+            },
+            {
+                id: 'yujacha',
+                name: '유자차',
+                tag: '향긋비타민',
+                desc: '향긋하고 새콤달콤한 유자청에 따뜻한 물을 부어 마시는 비타민 가득한 겨울 전통차예요.',
+                ingredients: ['유자청 2~3큰술', '따뜻한 물 200ml', '고명용 얇게 썬 유자 조각'],
+                steps: [
+                    { text: '1단계: 예쁜 유리 머그컵에 달콤한 유자청을 듬뿍 담아요.', scene: 'bowl_whisk', color: '#FACC15' },
+                    { text: '2단계: 80도 정도의 따뜻한 물을 컵에 천천히 부어줘요.', scene: 'pot_boil', color: '#FEF08A' },
+                    { text: '3단계: 유자청이 골고루 우러나도록 티스푼으로 살살 저어요.', scene: 'pan_fire', color: '#FDE047' },
+                    { text: '4단계: 향긋한 유자 향이 퍼지는 비타민 유자차 완성!', scene: 'finish', color: '#FACC15' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <path d="M28 34 H66 V70 C66 76, 28 76, 28 70 Z" fill="#FEF08A" stroke="#CA8A04" stroke-width="3.5"/>
+                        <path d="M66 42 H75 C80 42, 80 60, 75 60 H66" fill="none" stroke="#CA8A04" stroke-width="3.5"/>
+                        <circle cx="47" cy="54" r="9" fill="#FACC15" stroke="#EAB308" stroke-width="2"/>
+                      </svg>`
+            },
+            {
+                id: 'dalgona',
+                name: '달고나',
+                tag: '바삭추억',
+                desc: '설탕을 녹여 베이킹소다를 톡 넣어 부풀린 뒤 별 모양 찍기로 누르는 재미가 있는 겨울 간식!',
+                ingredients: ['백설탕 2큰술', '식소다(베이킹소다) 한 꼬집', '국자, 누름판, 모양 찍기 틀'],
+                steps: [
+                    { text: '1단계: 국자에 설탕을 넣고 약불에서 젓가락으로 살살 녹여요.', scene: 'bowl_whisk', color: '#FDE68A' },
+                    { text: '2단계: 설탕이 다 녹으면 식소다를 톡 넣고 빠르게 저어 부풀려요.', scene: 'pan_fire', color: '#FBBF24' },
+                    { text: '3단계: 판에 붓고 누름판으로 납작하게 누른 뒤 별 틀을 찍어요.', scene: 'mold_fill', color: '#F59E0B' },
+                    { text: '4단계: 바삭바삭 달콤한 추억의 별 모양 달고나 완성!', scene: 'finish', color: '#FBBF24' }
+                ],
+                svg: `<svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <circle cx="50" cy="50" r="30" fill="#FBBF24" stroke="#B45309" stroke-width="3.5"/>
+                        <polygon points="50,28 56,42 71,42 59,51 63,65 50,56 37,65 41,51 29,42 44,42" fill="none" stroke="#92400E" stroke-width="2.5" stroke-linejoin="round"/>
+                      </svg>`
+            }
+        ];
+
+        // 앱 상태 관리
+        let currentScreen = 1;
+        let selectedFood = winterFoods[0];
+        let animStep = 0;
+        let isPlaying = true;
+        let soundEnabled = true;
+
+        // 동영상 플레이어 상태 변수 (총 12초 = 4장면 x 3초 연속 재생)
+        const SCENE_DURATION = 3.0; // 장면당 3초
+        const TOTAL_DURATION = 12.0; // 전체 12초 영상
+        let videoElapsed = 0;
+        let lastFrameTime = null;
+        let videoRafId = null;
+        let lastPlayedScene = -1;
+        let foodImageCache = null;
+
+        // 화면 전환 함수 (화면 1 ~ 4)
+        function showScreen(screenNum) {
+            currentScreen = screenNum;
+            stopTimer();
+
+            for (let i = 1; i <= 4; i++) {
+                const el = document.getElementById(`screen-${i}`);
+                if (el) el.classList.add('hidden');
+            }
+            const target = document.getElementById(`screen-${screenNum}`);
+            if (target) target.classList.remove('hidden');
+
+            const header = document.getElementById('app-header');
+            const badge = document.getElementById('header-badge');
+            const title = document.getElementById('header-title');
+
+            if (screenNum === 1) {
+                header.classList.add('hidden');
+            } else {
+                header.classList.remove('hidden');
+                if (screenNum === 2) {
+                    badge.textContent = '부품 1: 선택';
+                    title.textContent = '음식 선택';
+                } else if (screenNum === 3) {
+                    badge.textContent = '부품 2: 설명';
+                    title.textContent = selectedFood.name;
+                    renderRecipeDetail();
+                } else if (screenNum === 4) {
+                    badge.textContent = '부품 3: 영상';
+                    title.textContent = '요리 동영상';
+                    // 브라우저가 화면 4의 레이아웃을 배치한 직후 동영상 루프 시작
+                    requestAnimationFrame(() => startAnimation());
+                }
+            }
+        }
+
+        // 뒤로가기 및 홈 이동 함수
+        function goBack() {
+            if (currentScreen === 4) showScreen(3);
+            else if (currentScreen === 3) showScreen(2);
+            else if (currentScreen === 2) showScreen(1);
+        }
+
+        function goHome() {
+            showScreen(1);
+        }
+
+        // 화면 2: 20가지 겨울 음식 카드 렌더링
+        function renderFoodGrid() {
+            const grid = document.getElementById('food-grid');
+            if (!grid) return;
+            grid.innerHTML = winterFoods.map(food => `
+                <button onclick="selectFood('${food.id}')" class="bg-white hover:bg-amber-50 active:scale-95 rounded-2xl p-3.5 border-2 border-amber-100 hover:border-amber-300 shadow-sm flex flex-col items-center justify-between transition cursor-pointer">
+                    <span class="self-end text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">${food.tag}</span>
+                    <div class="my-1 flex items-center justify-center">
+                        ${food.svg}
+                    </div>
+                    <span class="text-sm font-extrabold text-stone-800">${food.name}</span>
+                </button>
+            `).join('');
+        }
+
+        // 음식 선택 시 화면 3으로 이동
+        function selectFood(foodId) {
+            const found = winterFoods.find(f => f.id === foodId);
+            if (found) {
+                selectedFood = found;
+                showScreen(3);
+            }
+        }
+
+        // 화면 3: 선택된 음식의 설명과 재료 채우기
+        function renderRecipeDetail() {
+            document.getElementById('recipe-title').textContent = selectedFood.name;
+            document.getElementById('recipe-illustration').innerHTML = selectedFood.svg;
+            document.getElementById('recipe-desc').textContent = selectedFood.desc;
+            const ingList = document.getElementById('recipe-ingredients');
+            ingList.innerHTML = selectedFood.ingredients.map(item => `
+                <li class="flex items-center gap-2">
+                    <span class="text-amber-500 font-bold">•</span>
+                    <span>${item}</span>
+                </li>
+            `).join('');
+        }
+
+        // 화면 4: 요리 동영상 플레이어 시작 및 제어
+        function startAnimation() {
+            document.getElementById('anim-food-name').textContent = `${selectedFood.name} 만들기`;
+            animStep = 0;
+            videoElapsed = 0;
+            lastPlayedScene = -1;
+            isPlaying = true;
+            lastFrameTime = performance.now();
+
+            document.getElementById('btn-play-pause').textContent = '❚❚';
+            document.getElementById('rec-dot').classList.remove('hidden');
+
+            // 현재 선택된 음식 SVG를 캔버스에 그릴 수 있도록 이미지로 변환
+            prepareFoodImage();
+            resizeVideoCanvas();
+
+            stopTimer();
+            // 즉시 첫 프레임을 먼저 그린 뒤 연속 재생 루프 실행
+            renderVideoFrame(lastFrameTime);
+            videoRafId = requestAnimationFrame(videoLoop);
+        }
+
+        function stopTimer() {
+            if (videoRafId) {
+                cancelAnimationFrame(videoRafId);
+                videoRafId = null;
+            }
+        }
+
+        // 선택된 음식의 SVG를 캔버스용 이미지 객체로 변환
+        function prepareFoodImage() {
+            foodImageCache = null;
+            const svgString = selectedFood.svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+            const encoded = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+            const img = new Image();
+            img.onload = () => {
+                foodImageCache = img;
+            };
+            img.src = encoded;
+        }
+
+        // 캔버스 해상도 맞추기 (크기가 0이 되지 않도록 기본값 보장)
+        function resizeVideoCanvas() {
+            const canvas = document.getElementById('video-canvas');
+            const stage = document.getElementById('video-stage');
+            if (!canvas) return;
+            const rect = (stage || canvas).getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const targetW = rect.width > 10 ? rect.width : 340;
+            const targetH = rect.height > 10 ? rect.height : 255;
+            canvas.width = Math.round(targetW * dpr);
+            canvas.height = Math.round(targetH * dpr);
+        }
+
+        function toggleAutoPlay() {
+            isPlaying = !isPlaying;
+            document.getElementById('btn-play-pause').textContent = isPlaying ? '❚❚' : '▶';
+            if (isPlaying) {
+                document.getElementById('rec-dot').classList.remove('hidden');
+                lastFrameTime = performance.now();
+                if (!videoRafId && currentScreen === 4) {
+                    videoRafId = requestAnimationFrame(videoLoop);
+                }
+            } else {
+                document.getElementById('rec-dot').classList.add('hidden');
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('sound-label').textContent = soundEnabled ? '효과음 켜짐' : '음소거';
+            if (soundEnabled && typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+                Tone.start();
+            }
+        }
+
+        // 장면 전환 시 귀여운 요리 효과음 재생 (Tone.js)
+        function playSceneSound(sceneType) {
+            if (!soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const synth = new Tone.Synth({
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.02, decay: 0.15, sustain: 0.05, release: 0.2 }
+                }).toDestination();
+                synth.volume.value = -12;
+
+                const now = Tone.now();
+                if (sceneType === 'finish') {
+                    // 완성 팡파르 멜로디 (도-미-솔-도!)
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.1);
+                    synth.triggerAttackRelease('G5', '16n', now + 0.2);
+                    synth.triggerAttackRelease('C6', '8n', now + 0.32);
+                } else if (sceneType === 'pan_fire' || sceneType === 'pot_boil') {
+                    // 보글보글 / 지글지글 경쾌한 음
+                    synth.triggerAttackRelease('G4', '32n', now);
+                    synth.triggerAttackRelease('B4', '32n', now + 0.08);
+                    synth.triggerAttackRelease('D5', '16n', now + 0.16);
+                } else {
+                    // 재료 준비 톡톡 소리
+                    synth.triggerAttackRelease('E5', '32n', now);
+                    synth.triggerAttackRelease('G5', '32n', now + 0.09);
+                }
+            } catch (e) {
+                // 오디오 차단 시 무시
+            }
+        }
+
+        function prevAnimStep() {
+            const targetStep = (animStep - 1 + selectedFood.steps.length) % selectedFood.steps.length;
+            videoElapsed = targetStep * SCENE_DURATION;
+            lastPlayedScene = -1;
+            renderVideoFrame(performance.now());
+        }
+
+        function nextAnimStep() {
+            const targetStep = (animStep + 1) % selectedFood.steps.length;
+            videoElapsed = targetStep * SCENE_DURATION;
+            lastPlayedScene = -1;
+            renderVideoFrame(performance.now());
+        }
+
+        // 타임라인 클릭으로 원하는 시점으로 이동
+        function seekVideo(event) {
+            const bar = document.getElementById('video-timeline');
+            const rect = bar.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+            videoElapsed = ratio * TOTAL_DURATION;
+            lastPlayedScene = -1;
+            renderVideoFrame(performance.now());
+        }
+
+        // 60fps 실시간 동영상 루프
+        function videoLoop(now) {
+            if (currentScreen !== 4) {
+                videoRafId = null;
+                return;
+            }
+
+            if (isPlaying) {
+                if (lastFrameTime !== null) {
+                    const dt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
+                    videoElapsed += dt;
+                    if (videoElapsed >= TOTAL_DURATION) {
+                        videoElapsed = videoElapsed % TOTAL_DURATION; // 영상 자동 반복 재생
+                        lastPlayedScene = -1;
+                    }
+                }
+                lastFrameTime = now;
+            } else {
+                lastFrameTime = now;
+            }
+
+            renderVideoFrame(now);
+            videoRafId = requestAnimationFrame(videoLoop);
+        }
+
+        // 실제 요리 영상 장면을 캔버스에 부드럽게 그리는 렌더링 엔진
+        function renderVideoFrame(now) {
+            const canvas = document.getElementById('video-canvas');
+            if (!canvas) return;
+            if (canvas.width < 10 || canvas.height < 10) {
+                resizeVideoCanvas();
+            }
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const t = now / 1000;
+
+            // 현재 시간(videoElapsed)에 따른 장면(0~3) 및 장면 내 진행도(0.0~1.0) 계산
+            const currentIdx = Math.min(3, Math.floor(videoElapsed / SCENE_DURATION));
+            const sceneProgress = (videoElapsed % SCENE_DURATION) / SCENE_DURATION;
+            animStep = currentIdx;
+
+            const stepData = selectedFood.steps[currentIdx];
+            const accentColor = stepData.color || '#FBBF24';
+
+            // 장면이 바뀔 때 자막/배지 및 효과음 업데이트
+            if (lastPlayedScene !== currentIdx) {
+                lastPlayedScene = currentIdx;
+                document.getElementById('anim-step-badge').textContent = `SCENE ${currentIdx + 1} / 4`;
+                document.getElementById('anim-step-text').textContent = stepData.text;
+                if (isPlaying) playSceneSound(stepData.scene);
+            }
+
+            // 타임라인 진행바 및 시간(00:00 / 00:12) 업데이트
+            const totalRatio = (videoElapsed / TOTAL_DURATION) * 100;
+            document.getElementById('anim-progress').style.width = `${totalRatio}%`;
+            const curSec = Math.floor(videoElapsed).toString().padStart(2, '0');
+            document.getElementById('video-time').textContent = `00:${curSec} / 00:12`;
+
+            // 1. 따뜻한 주방 배경 그리기
+            ctx.clearRect(0, 0, w, h);
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+            bgGrad.addColorStop(0, '#FFFBEB');
+            bgGrad.addColorStop(0.72, '#FEF3C7');
+            bgGrad.addColorStop(0.72, '#FDE68A');
+            bgGrad.addColorStop(1, '#FCD34D');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 주방 타일 은은한 격자 라인
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.12)';
+            ctx.lineWidth = 2;
+            const tileSize = w / 6;
+            for (let x = tileSize; x < w; x += tileSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h * 0.72); ctx.stroke();
+            }
+
+            const cx = w / 2;
+            const cy = h * 0.44;
+            const scaleUnit = Math.min(w, h) / 260;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(scaleUnit, scaleUnit);
+
+            // 장면 전환 시 부드러운 줌인 효과
+            const entryScale = sceneProgress < 0.15 ? 0.85 + (sceneProgress / 0.15) * 0.15 : 1.0;
+            ctx.scale(entryScale, entryScale);
+
+            // 2. 장면별 연속 애니메이션 그리기
+            if (stepData.scene === 'bowl_whisk') {
+                // [장면 1: 볼에 재료를 넣고 거품기로 연속 회전하며 휘젓기]
+                const whiskAngle = Math.sin(t * 9) * 0.42;
+                const whiskX = Math.sin(t * 6) * 18;
+
+                // 떨어지는 재료 입자 애니메이션
+                for (let i = 0; i < 5; i++) {
+                    const dropY = ((t * 120 + i * 28) % 60) - 70;
+                    const dropX = -25 + i * 12 + Math.sin(t * 4 + i) * 5;
+                    ctx.fillStyle = accentColor;
+                    ctx.beginPath();
+                    ctx.arc(dropX, dropY, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 움직이는 거품기
+                ctx.save();
+                ctx.translate(whiskX, -15);
+                ctx.rotate(whiskAngle);
+                ctx.strokeStyle = '#78350F';
+                ctx.lineWidth = 5;
+                ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(0, -45); ctx.lineTo(0, 0); ctx.stroke();
+                ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.ellipse(0, 14, 12, 16, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.ellipse(0, 14, 6, 16, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.restore();
+
+                // 볼 안의 소용돌이 반죽/양념
+                ctx.fillStyle = accentColor;
+                ctx.beginPath();
+                ctx.ellipse(0, 12, 54, 13 + Math.sin(t * 10) * 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 믹싱볼 앞면
+                ctx.fillStyle = '#FFFFFF';
+                ctx.strokeStyle = '#B45309';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(0, 12, 56, 0, Math.PI, false);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+            } else if (stepData.scene === 'dough_shape') {
+                // [장면 2: 도마 위에서 반죽을 통통 빚고 손질하기]
+                // 나무 도마
+                ctx.fillStyle = '#D97706';
+                ctx.strokeStyle = '#78350F';
+                ctx.lineWidth = 3.5;
+                roundRect(ctx, -78, 28, 156, 20, 8, true, true);
+
+                // 통통 튀며 모양이 잡히는 반죽/재료
+                const bounceY = -Math.abs(Math.sin(t * 6)) * 14;
+                const squashX = 1 + Math.cos(t * 6) * 0.08;
+                const squashY = 1 - Math.cos(t * 6) * 0.08;
+
+                ctx.save();
+                ctx.translate(0, 14 + bounceY);
+                ctx.scale(squashX, squashY);
+                ctx.fillStyle = accentColor;
+                ctx.strokeStyle = '#78350F';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 38, 20, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // 하이라이트
+                ctx.fillStyle = 'rgba(255,255,255,0.55)';
+                ctx.beginPath();
+                ctx.ellipse(-12, -6, 10, 4, -0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // 주변 반짝임 별
+                drawSparkle(ctx, -55, -25 + Math.sin(t * 5) * 5, 8, '#F59E0B');
+                drawSparkle(ctx, 55, -20 + Math.cos(t * 5) * 5, 7, '#FBBF24');
+
+            } else if (stepData.scene === 'mold_fill') {
+                // [장면 3: 조리 틀/팬에 음식이 쏙 내려앉는 장면]
+                const dropOffset = Math.max(0, (1 - Math.min(1, sceneProgress * 2.5))) * -45;
+                const floatY = Math.sin(t * 5) * 3;
+
+                if (foodImageCache) {
+                    ctx.drawImage(foodImageCache, -45, -52 + dropOffset + floatY, 90, 90);
+                }
+
+                // 팬/조리틀 받침
+                ctx.fillStyle = '#44403C';
+                ctx.strokeStyle = '#1C1917';
+                ctx.lineWidth = 3;
+                roundRect(ctx, -62, 30, 124, 14, 7, true, true);
+
+                // 채워지는 소스/반죽 게이지
+                ctx.fillStyle = accentColor;
+                roundRect(ctx, -48, 34, 96 * Math.min(1, sceneProgress * 1.4), 6, 3, true, false);
+
+            } else if (stepData.scene === 'pot_boil') {
+                // [장면 4: 냄비에서 보글보글 기포가 터지고 김이 피어오르는 영상]
+                // 피어오르는 수증기 곡선 3줄
+                drawSteamWaves(ctx, t, -20);
+
+                // 보글보글 올라오는 기포들
+                for (let i = 0; i < 6; i++) {
+                    const bx = -38 + i * 15;
+                    const by = -12 - ((t * 55 + i * 19) % 32);
+                    const br = 3 + (i % 3) * 1.5;
+                    ctx.fillStyle = accentColor;
+                    ctx.strokeStyle = '#B45309';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, br, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                // 냄비 손잡이 & 본체
+                ctx.fillStyle = '#57534E';
+                roundRect(ctx, -72, 2, 16, 10, 4, true, false);
+                roundRect(ctx, 56, 2, 16, 10, 4, true, false);
+
+                ctx.fillStyle = '#FFFFFF';
+                ctx.strokeStyle = '#57534E';
+                ctx.lineWidth = 4;
+                roundRect(ctx, -56, -8, 112, 48, 10, true, true);
+
+                // 냄비 상단 국물/내용물 띠
+                ctx.fillStyle = accentColor;
+                roundRect(ctx, -50, -3, 100, 11, 4, true, false);
+
+                // 아래 가스불 불꽃 애니메이션
+                drawFlames(ctx, t, 48);
+
+            } else if (stepData.scene === 'pan_fire') {
+                // [장면 5: 프라이팬 위에서 지글지글 흔들리며 노릇하게 굽기]
+                drawSteamWaves(ctx, t, -32);
+
+                // 지글지글 흔들리는 음식 일러스트
+                const shakeX = Math.sin(t * 28) * 2.5;
+                const shakeY = Math.cos(t * 24) * 2;
+                if (foodImageCache) {
+                    ctx.drawImage(foodImageCache, -46 + shakeX, -56 + shakeY, 92, 92);
+                }
+
+                // 기름 튀는 반짝임 효과
+                const popR = 2 + Math.abs(Math.sin(t * 12)) * 3;
+                ctx.fillStyle = '#F59E0B';
+                ctx.beginPath(); ctx.arc(-48, 12 - Math.abs(Math.sin(t * 9)) * 18, popR, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(48, 10 - Math.abs(Math.cos(t * 9)) * 18, popR, 0, Math.PI * 2); ctx.fill();
+
+                // 프라이팬과 손잡이
+                ctx.fillStyle = '#292524';
+                roundRect(ctx, -56, 28, 112, 13, 6, true, false);
+                ctx.fillStyle = '#57534E';
+                roundRect(ctx, 52, 30, 36, 8, 4, true, false);
+
+                // 타오르는 불꽃
+                drawFlames(ctx, t, 48);
+
+            } else {
+                // [장면 6: 황금빛 후광과 반짝임, 김이 모락모락 나는 완성 장면!]
+                // 회전하는 따뜻한 후광 빛줄기
+                ctx.save();
+                ctx.rotate(t * 0.6);
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+                for (let i = 0; i < 8; i++) {
+                    ctx.rotate(Math.PI / 4);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(-14, -85);
+                    ctx.lineTo(14, -85);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // 모락모락 김 효과
+                drawSteamWaves(ctx, t, -38);
+
+                // 완성된 음식 둥실둥실 확대 연출
+                const pulse = 1.05 + Math.sin(t * 5) * 0.05;
+                ctx.save();
+                ctx.scale(pulse, pulse);
+                if (foodImageCache) {
+                    ctx.drawImage(foodImageCache, -48, -52, 96, 96);
+                }
+                ctx.restore();
+
+                // 사방에서 반짝이는 별 효과
+                drawSparkle(ctx, -60, -25, 9 + Math.sin(t * 7) * 3, '#F59E0B');
+                drawSparkle(ctx, 62, -18, 9 + Math.cos(t * 7) * 3, '#FBBF24');
+                drawSparkle(ctx, -50, 26, 6 + Math.cos(t * 6) * 2, '#F59E0B');
+                drawSparkle(ctx, 54, 24, 7 + Math.sin(t * 6) * 2, '#D97706');
+            }
+
+            ctx.restore();
+        }
+
+        // 캔버스 보조 그리기 함수들 (둥근 사각형, 수증기, 불꽃, 반짝이)
+        function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+            if (fill) ctx.fill();
+            if (stroke) ctx.stroke();
+        }
+
+        function drawSteamWaves(ctx, t, baseY) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            for (let i = -1; i <= 1; i++) {
+                const offset = (t * 25 + (i + 1) * 10) % 25;
+                const sx = i * 24;
+                const sy = baseY - offset;
+                ctx.beginPath();
+                ctx.moveTo(sx, sy);
+                ctx.quadraticCurveTo(sx - 6, sy - 10, sx, sy - 20);
+                ctx.stroke();
+            }
+        }
+
+        function drawFlames(ctx, t, baseY) {
+            const colors = ['#F97316', '#EF4444', '#F97316'];
+            for (let i = -1; i <= 1; i++) {
+                const fh = 12 + Math.sin(t * 16 + i * 2) * 4;
+                ctx.fillStyle = colors[i + 1];
+                ctx.beginPath();
+                ctx.moveTo(i * 22 - 7, baseY + 6);
+                ctx.quadraticCurveTo(i * 22, baseY - fh, i * 22 + 7, baseY + 6);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function drawSparkle(ctx, x, y, size, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x, y - size);
+            ctx.quadraticCurveTo(x, y, x + size, y);
+            ctx.quadraticCurveTo(x, y, x, y + size);
+            ctx.quadraticCurveTo(x, y, x - size, y);
+            ctx.quadraticCurveTo(x, y, x, y - size);
+            ctx.fill();
+        }
+
+        // 설계도 화면 4의 '그만' 버튼 동작: 동영상 끝남 안내 후 화면 3(레시피 화면)으로 돌아감
+        function stopAnimation() {
+            stopTimer();
+            showToast('동영상이 끝났어요!');
+            showScreen(3);
+        }
+
+        // 안내 메시지 표시 (alert 대신 사용)
+        function showToast(message) {
+            const toast = document.getElementById('toast-box');
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2000);
+        }
+
+        // 초기 실행
+        window.onload = function() {
+            renderFoodGrid();
+            showScreen(1);
+        };
+    </script>
+</body>
+</html>

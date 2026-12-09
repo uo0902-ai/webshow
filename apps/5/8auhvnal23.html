@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>한식 레시피 도우미</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js 로드 (외부 오디오 URL 없이 K-POP 스타일 신스팝 배경음악 생성용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Noto Sans KR & Gowun Dodum (차분하고 깔끔한 느낌) -->
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #FEFDF8; /* 차분한 하얀색/아이보리 톤 */
+            color: #333333;
+        }
+        .font-calm {
+            font-family: 'Gowun Dodum', sans-serif;
+        }
+        /* 커스텀 스크롤바 숨기기 (깔끔한 UI) */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FEF9E7;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #FDE047;
+            border-radius: 10px;
+        }
+        /* 부드러운 화면 전환 애니메이션 */
+        .fade-in {
+            animation: fadeIn 0.35s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* 분석 중 스피너 애니메이션 */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 0.4; }
+            100% { transform: scale(0.8); opacity: 0.8; }
+        }
+        .animate-pulse-ring {
+            animation: pulse-ring 1.8s infinite ease-in-out;
+        }
+        /* 음악 재생 중 이퀄라이저 애니메이션 */
+        @keyframes eq-bounce {
+            0%, 100% { height: 4px; }
+            50% { height: 14px; }
+        }
+        .eq-bar-1 { animation: eq-bounce 0.6s infinite ease-in-out; }
+        .eq-bar-2 { animation: eq-bounce 0.45s infinite ease-in-out 0.15s; }
+        .eq-bar-3 { animation: eq-bounce 0.55s infinite ease-in-out 0.3s; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 bg-[#FAF8F0]">
+
+    <!-- 모바일 앱 프레임 컨테이너 -->
+    <div class="w-full max-w-md bg-white rounded-[2.2rem] shadow-xl border-4 border-[#FDE68A] overflow-hidden flex flex-col min-h-[750px] max-h-[870px] relative">
+        
+        <!-- 상단 상태바 & 앱 헤더 (김치 로고 + K-POP BGM 버튼 포함) -->
+        <header class="bg-[#FEF9C3] px-5 py-3.5 flex items-center justify-between border-b border-[#FDE047]">
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="goHome()">
+                <!-- 설계도 오른쪽 상단 로고 (김치 그림 SVG) -->
+                <div class="w-10 h-10 bg-white rounded-2xl border-2 border-[#FACC15] flex items-center justify-center shadow-sm shrink-0">
+                    <svg width="26" height="26" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M16 48C14 38 18 22 32 16C46 22 50 38 48 48C40 52 24 52 16 48Z" fill="#EF4444" stroke="#B91C1C" stroke-width="2.5"/>
+                        <path d="M22 46C22 36 25 24 32 18C39 24 42 36 42 46" fill="#FCA5A5" opacity="0.6"/>
+                        <path d="M26 22C24 28 24 38 25 47" stroke="#FEF08A" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M32 18C32 28 32 38 32 48" stroke="#FEF08A" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M38 22C40 28 40 38 39 47" stroke="#FEF08A" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M18 24C14 20 15 14 20 14C24 14 26 18 26 18" stroke="#22C55E" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M46 24C50 20 49 14 44 14C40 14 38 18 38 18" stroke="#22C55E" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold text-stone-800 tracking-tight font-calm">한식 요리백과</h1>
+                    <p class="text-[11px] text-stone-500">총 62가지 레시피 & 사진 인식</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <!-- 요청 5: K-POP 배경음악 재생/정지 버튼 -->
+                <button id="bgmToggleBtn" onclick="toggleKpopBgm()" title="K-POP 배경음악 켜기/끄기"
+                    class="flex items-center gap-1.5 text-xs bg-white hover:bg-amber-50 text-stone-700 font-bold px-2.5 py-1.5 rounded-full border border-amber-300 shadow-sm transition">
+                    <span id="bgmIcon">🎵</span>
+                    <span id="bgmLabel" class="text-[11px]">K-POP</span>
+                    <div id="bgmEq" class="hidden items-end gap-0.5 h-3.5 ml-0.5">
+                        <span class="w-0.5 bg-amber-500 rounded-full eq-bar-1"></span>
+                        <span class="w-0.5 bg-amber-500 rounded-full eq-bar-2"></span>
+                        <span class="w-0.5 bg-amber-500 rounded-full eq-bar-3"></span>
+                    </div>
+                </button>
+
+                <button onclick="goHome()" class="text-xs bg-white hover:bg-amber-50 text-stone-700 font-medium px-2.5 py-1.5 rounded-full border border-amber-300 shadow-sm transition">
+                    처음으로
+                </button>
+            </div>
+        </header>
+
+        <!-- 알림 메시지 배너 (alert 대체용) -->
+        <div id="messageBox" class="hidden mx-5 mt-3 p-3 rounded-2xl bg-amber-100 border border-amber-300 text-stone-800 text-xs font-medium flex items-center justify-between shadow-sm fade-in">
+            <span id="messageText">메시지 내용</span>
+            <button onclick="hideMessage()" class="text-stone-500 hover:text-stone-800 ml-2 font-bold">✕</button>
+        </div>
+
+        <!-- ================= 화면 1: 처음 화면 ================= -->
+        <main id="screen-home" class="flex-1 p-5 flex flex-col justify-between fade-in overflow-y-auto">
+            <div>
+                <!-- 기능 3: 음식 이름 검색 -->
+                <div class="mb-3">
+                    <label for="searchInput" class="block text-sm font-bold text-stone-700 mb-1.5">어떤 음식이 궁금한가요? (총 62가지 수록)</label>
+                    <div class="relative flex items-center">
+                        <input type="text" id="searchInput" placeholder="예: 육회, 두바이 쫀득 쿠키, 김치찌개, 갈비찜..." 
+                            onkeypress="if(event.key === 'Enter') handleSearch()"
+                            class="w-full pl-4 pr-12 py-3 bg-[#FEFDF6] border-2 border-[#FACC15] rounded-2xl text-stone-800 text-sm placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-300 transition shadow-sm">
+                        <button onclick="handleSearch()" aria-label="검색"
+                            class="absolute right-2 p-2 bg-[#FACC15] hover:bg-amber-400 text-stone-800 rounded-xl transition shadow-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 요청 2: 검색 기록 영역 -->
+                <div id="searchHistoryContainer" class="mb-4 hidden">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-stone-600">🕒 최근 검색 기록</span>
+                        <button onclick="clearSearchHistory()" class="text-[11px] text-stone-400 hover:text-stone-600 underline">전체 삭제</button>
+                    </div>
+                    <div id="searchHistoryList" class="flex flex-wrap gap-1.5">
+                        <!-- 검색 기록 칩들이 동적으로 추가됨 -->
+                    </div>
+                </div>
+
+                <!-- 오늘의 추천 섹션 -->
+                <div class="bg-[#FFFBEB] border-2 border-[#FDE68A] rounded-3xl p-4 shadow-sm mb-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="inline-block px-3 py-0.5 bg-[#FDE047] text-stone-800 text-xs font-bold rounded-full">오늘의 추천 & 인기 신메뉴</span>
+                        <span class="text-xs text-stone-500">바로 레시피 보기</span>
+                    </div>
+                    
+                    <div class="space-y-2">
+                        <!-- 기본 추천: 배추김치 -->
+                        <div class="flex items-center justify-between bg-white p-3 rounded-2xl border border-amber-200 shadow-2xs">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 bg-amber-50 rounded-xl border border-amber-200 flex items-center justify-center text-2xl">
+                                    🥬
+                                </div>
+                                <div>
+                                    <h2 class="text-sm font-bold text-stone-800 font-calm">배추김치</h2>
+                                    <p class="text-[11px] text-stone-500">아삭하고 시원한 한국인의 소울푸드</p>
+                                </div>
+                            </div>
+                            <button onclick="openFoodIntro('배추김치')" 
+                                class="px-3 py-1.5 bg-[#FACC15] hover:bg-amber-400 active:scale-95 text-stone-900 font-bold text-xs rounded-xl shadow-2xs transition whitespace-nowrap">
+                                바로가기
+                            </button>
+                        </div>
+
+                        <!-- 추가된 특별 메뉴 하이라이트: 육회 & 두바이 쫀득 쿠키 -->
+                        <div class="grid grid-cols-2 gap-2">
+                            <div onclick="openFoodIntro('육회')" class="cursor-pointer bg-white hover:bg-amber-50 p-2.5 rounded-2xl border border-amber-200 flex items-center gap-2 transition shadow-2xs">
+                                <span class="text-xl">🥩</span>
+                                <div class="overflow-hidden">
+                                    <div class="text-xs font-bold text-stone-800 truncate">육회</div>
+                                    <div class="text-[10px] text-stone-500 truncate">고소한 한우 별미</div>
+                                </div>
+                            </div>
+                            <div onclick="openFoodIntro('두바이 쫀득 쿠키')" class="cursor-pointer bg-white hover:bg-amber-50 p-2.5 rounded-2xl border border-amber-200 flex items-center gap-2 transition shadow-2xs">
+                                <span class="text-xl">🍪</span>
+                                <div class="overflow-hidden">
+                                    <div class="text-xs font-bold text-stone-800 truncate">두바이 쫀득 쿠키</div>
+                                    <div class="text-[10px] text-stone-500 truncate">카다이프·피스타치오</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 요청 1: 62가지 전체 음식 목록 탐색 (카테고리 필터 + 스크롤 목록) -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <p class="text-xs font-bold text-stone-600">전체 요리 메뉴 (<span id="foodCountBadge">62</span>가지)</p>
+                        <div class="flex gap-1 text-[11px]">
+                            <button onclick="filterFoodCategory('전체')" class="cat-btn px-2 py-0.5 rounded-full bg-[#FACC15] text-stone-900 font-bold">전체</button>
+                            <button onclick="filterFoodCategory('국·찌개')" class="cat-btn px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">국·찌개</button>
+                            <button onclick="filterFoodCategory('밥·면')" class="cat-btn px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">밥·면</button>
+                            <button onclick="filterFoodCategory('고기·요리')" class="cat-btn px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">요리</button>
+                            <button onclick="filterFoodCategory('간식·디저트')" class="cat-btn px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">간식</button>
+                        </div>
+                    </div>
+                    <div id="allFoodChipsContainer" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1 bg-[#FEFDF8] rounded-2xl border border-amber-100">
+                        <!-- 62가지 음식 버튼이 JS로 동적 생성됨 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 우측: 기능 1 - 음식 사진 찍기 버튼 -->
+            <div class="mt-4 pt-3 border-t border-amber-100 flex items-center justify-between">
+                <p class="text-xs text-stone-500">음식 사진을 찍으면 자동 분석해 드려요!</p>
+                <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(event)">
+                <button onclick="triggerCamera()" aria-label="음식 사진 찍기"
+                    class="flex items-center gap-2 px-4 py-2.5 bg-stone-800 hover:bg-stone-700 active:scale-95 text-[#FEF08A] rounded-2xl shadow-md transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    <span class="text-xs font-bold">사진 찍기</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- ================= 음식 정보 확인 화면 ================= -->
+        <section id="screen-food-intro" class="hidden flex-1 p-6 flex flex-col justify-between fade-in overflow-y-auto">
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <span id="introCategoryBadge" class="px-3 py-1 bg-[#FDE047] text-stone-800 text-xs font-bold rounded-full">음식 정보 확인</span>
+                    <button onclick="goHome()" class="text-xs text-stone-500 hover:text-stone-800 underline">← 뒤로가기</button>
+                </div>
+
+                <!-- 음식 사진 카드 -->
+                <div class="w-full h-52 rounded-3xl overflow-hidden border-2 border-[#FACC15] shadow-md mb-4 bg-amber-50 relative flex items-center justify-center">
+                    <img id="introFoodImg" src="" alt="음식 사진" class="w-full h-full object-cover" onerror="this.style.display='none'; document.getElementById('introFoodFallback').classList.remove('hidden');">
+                    <div id="introFoodFallback" class="hidden flex flex-col items-center justify-center text-6xl">
+                        <span id="introFoodFallbackEmoji">🍲</span>
+                    </div>
+                    <span id="photoSourceBadge" class="hidden absolute top-3 right-3 px-2.5 py-1 bg-stone-900/75 text-[#FEF08A] text-[11px] font-bold rounded-full">
+                        📸 카메라 분석 완료
+                    </span>
+                </div>
+
+                <!-- 음식 이름 및 간단 설명 -->
+                <div class="bg-[#FFFBEB] border-2 border-[#FDE68A] rounded-3xl p-5 shadow-sm mb-3">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span id="introFoodEmoji" class="text-2xl">🍲</span>
+                        <h2 id="introFoodName" class="text-2xl font-bold text-stone-800 font-calm">음식 이름</h2>
+                    </div>
+                    <p id="introFoodDesc" class="text-sm text-stone-700 leading-relaxed font-medium">
+                        음식에 대한 간단 설명이 여기에 표시됩니다.
+                    </p>
+                </div>
+
+                <!-- 카메라 분석 결과 보정 박스 -->
+                <div id="cameraCorrectionBox" class="hidden bg-stone-50 border border-stone-200 rounded-2xl p-3 text-xs text-stone-600">
+                    <p class="font-bold text-stone-700 mb-1.5">🔍 AI 분석 결과가 다른 음식인가요? 직접 선택할 수도 있어요:</p>
+                    <select id="manualFoodSelect" onchange="changeDetectedFood(this.value)" class="w-full p-2 bg-white border border-amber-300 rounded-xl text-stone-800 font-medium focus:outline-none">
+                    </select>
+                </div>
+            </div>
+
+            <!-- 난이도 선택으로 넘어가는 버튼 -->
+            <div class="mt-4">
+                <button onclick="openDifficultyModal(currentFoodName)" class="w-full py-3.5 bg-[#FACC15] hover:bg-amber-400 active:scale-98 text-stone-900 font-bold text-base rounded-2xl shadow-md transition flex items-center justify-center gap-2">
+                    <span>난이도 선택하기</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path>
+                    </svg>
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= 부품 2: 라디오 버튼 (음식 난이도 선택) 모달 ================= -->
+        <div id="difficulty-modal" class="hidden absolute inset-0 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center p-5 z-20 fade-in">
+            <div class="bg-white w-full rounded-3xl p-6 border-2 border-[#FACC15] shadow-2xl">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold px-2.5 py-1 bg-amber-100 text-amber-800 rounded-full">난이도 설정</span>
+                    <button onclick="closeDifficultyModal()" class="text-stone-400 hover:text-stone-700 font-bold text-lg">✕</button>
+                </div>
+                <h3 id="modalFoodTitle" class="text-xl font-bold text-stone-800 mb-1 font-calm">음식 이름</h3>
+                <p class="text-sm text-stone-500 mb-5">원하는 요리 난이도를 선택해 주세요.</p>
+
+                <div class="space-y-3 mb-6">
+                    <label class="flex items-center justify-between p-3.5 rounded-2xl border-2 border-amber-200 bg-[#FEFDF8] cursor-pointer hover:bg-amber-50 transition has-[:checked]:border-[#EAB308] has-[:checked]:bg-[#FEF9C3]">
+                        <div class="flex items-center gap-3">
+                            <input type="radio" name="difficulty" value="easy" checked class="w-5 h-5 accent-amber-500 cursor-pointer">
+                            <div>
+                                <div class="font-bold text-stone-800 text-sm">초급 (간단 레시피)</div>
+                                <div class="text-xs text-stone-500">요리 초보도 쉽게 따라하는 핵심 단계</div>
+                            </div>
+                        </div>
+                        <span class="text-lg">🌱</span>
+                    </label>
+
+                    <label class="flex items-center justify-between p-3.5 rounded-2xl border-2 border-amber-200 bg-[#FEFDF8] cursor-pointer hover:bg-amber-50 transition has-[:checked]:border-[#EAB308] has-[:checked]:bg-[#FEF9C3]">
+                        <div class="flex items-center gap-3">
+                            <input type="radio" name="difficulty" value="medium" class="w-5 h-5 accent-amber-500 cursor-pointer">
+                            <div>
+                                <div class="font-bold text-stone-800 text-sm">중급 (정석 레시피)</div>
+                                <div class="text-xs text-stone-500">깊은 맛을 내는 제대로 된 조리법</div>
+                            </div>
+                        </div>
+                        <span class="text-lg">🍳</span>
+                    </label>
+
+                    <label class="flex items-center justify-between p-3.5 rounded-2xl border-2 border-amber-200 bg-[#FEFDF8] cursor-pointer hover:bg-amber-50 transition has-[:checked]:border-[#EAB308] has-[:checked]:bg-[#FEF9C3]">
+                        <div class="flex items-center gap-3">
+                            <input type="radio" name="difficulty" value="hard" class="w-5 h-5 accent-amber-500 cursor-pointer">
+                            <div>
+                                <div class="font-bold text-stone-800 text-sm">고급 (장인 비법)</div>
+                                <div class="text-xs text-stone-500">특별한 날을 위한 정성 가득한 비법</div>
+                            </div>
+                        </div>
+                        <span class="text-lg">👨‍🍳</span>
+                    </label>
+                </div>
+
+                <button onclick="confirmDifficultyAndStart()" class="w-full py-3.5 bg-[#FACC15] hover:bg-amber-400 active:scale-98 text-stone-900 font-bold rounded-2xl shadow-md transition">
+                    레시피 보기 시작
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= 부품 1: 분석 중 화면 ================= -->
+        <section id="screen-analyzing" class="hidden flex-1 p-6 flex flex-col items-center justify-center text-center fade-in">
+            <div class="relative w-24 h-24 flex items-center justify-center mb-4">
+                <div class="absolute inset-0 bg-amber-200 rounded-full animate-pulse-ring"></div>
+                <div class="relative w-16 h-16 bg-[#FEF08A] border-2 border-[#EAB308] rounded-full flex items-center justify-center text-3xl shadow-md">
+                    🔍
+                </div>
+            </div>
+            <h2 class="text-xl font-bold text-stone-800 mb-1.5 font-calm">음식 사진을 분석 중입니다...</h2>
+            <p id="analyzingSubtext" class="text-xs text-stone-500 mb-4">사진의 색감과 재료 형태를 정밀 분석하고 있어요!</p>
+            
+            <div id="photoPreviewContainer" class="hidden w-44 h-44 rounded-3xl overflow-hidden border-2 border-amber-300 shadow-md mb-4">
+                <img id="photoPreviewImg" src="" alt="업로드된 음식 사진" class="w-full h-full object-cover">
+            </div>
+            <div class="w-52 bg-amber-100 h-2.5 rounded-full overflow-hidden mb-2">
+                <div id="analyzingBar" class="bg-[#EAB308] h-full w-1/3 transition-all duration-500 rounded-full"></div>
+            </div>
+            <p id="analyzingDetailLog" class="text-[11px] text-amber-700 font-medium">RGB 색채 및 질감 데이터 추출 중...</p>
+        </section>
+
+        <!-- ================= 화면 2: 레시피 상세 화면 ================= -->
+        <section id="screen-recipe" class="hidden flex-1 p-6 flex flex-col justify-between fade-in overflow-y-auto">
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span id="recipeEmoji" class="text-2xl">🍲</span>
+                        <h2 id="recipeTitle" class="text-xl font-bold text-stone-800 font-calm">김치찌개</h2>
+                    </div>
+                    <button onclick="openDifficultyModal(currentFoodName, true)" title="클릭하여 난이도 변경"
+                        class="flex items-center gap-1.5 px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold rounded-full border border-amber-300 shadow-xs transition cursor-pointer">
+                        <span id="recipeDifficultyBadge">초급</span>
+                        <span class="text-[10px] bg-white px-1.5 py-0.5 rounded-full text-stone-600">변경 ▾</span>
+                    </button>
+                </div>
+
+                <!-- 부품 3: 진행 바 -->
+                <div class="mb-5">
+                    <div class="flex items-center justify-between text-xs font-bold text-stone-600 mb-1.5">
+                        <span>요리 진행 단계</span>
+                        <span id="progressText" class="text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">1 / 5</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-stone-100 rounded-full overflow-hidden border border-amber-200 p-0.5">
+                        <div id="progressBarFill" class="h-full bg-[#FACC15] rounded-full transition-all duration-300" style="width: 20%;"></div>
+                    </div>
+                </div>
+
+                <!-- 레시피 본문 카드 -->
+                <div class="bg-[#FFFBEB] border-2 border-[#FDE047] rounded-3xl p-5 shadow-sm mb-4 min-h-[190px] flex flex-col justify-center">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-2.5 py-0.5 bg-[#FACC15] text-stone-900 text-xs font-bold rounded-lg">레시피</span>
+                        <span id="stepTitle" class="text-sm font-bold text-stone-700">1단계: 재료 준비하기</span>
+                    </div>
+                    <p id="stepDescription" class="text-stone-800 text-base leading-relaxed font-medium mt-1">
+                        잘 익은 배추김치와 돼지고기, 두부, 대파를 먹기 좋은 크기로 썰어 준비합니다.
+                    </p>
+                </div>
+
+                <!-- 기능 2: 이전 / 다음 버튼 -->
+                <div class="flex items-center justify-center gap-8 my-4">
+                    <button id="prevBtn" onclick="prevStep()" aria-label="이전 단계"
+                        class="w-14 h-14 rounded-full bg-white hover:bg-amber-50 active:scale-95 border-2 border-[#FACC15] flex items-center justify-center shadow-md transition disabled:opacity-40 disabled:pointer-events-none">
+                        <svg class="w-7 h-7 text-stone-800" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                    </button>
+
+                    <span class="text-xs font-bold text-stone-400">순서 이동</span>
+
+                    <button id="nextBtn" onclick="nextStep()" aria-label="다음 단계"
+                        class="w-14 h-14 rounded-full bg-[#FACC15] hover:bg-amber-400 active:scale-95 border-2 border-[#EAB308] flex items-center justify-center shadow-md transition disabled:opacity-40 disabled:pointer-events-none">
+                        <svg class="w-7 h-7 text-stone-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tip 박스 -->
+            <div class="bg-white border-2 border-amber-200 rounded-3xl p-4 shadow-sm mt-2">
+                <div class="flex items-center gap-1.5 mb-1">
+                    <span class="text-amber-500 font-extrabold text-sm">💡 Tip:</span>
+                </div>
+                <p id="stepTip" class="text-sm text-stone-600 leading-snug">
+                    김치가 너무 시다면 설탕을 반 스푼 넣어 신맛을 부드럽게 잡아주세요!
+                </p>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 기본 12가지 상세 레시피 + 육회 + 두바이 쫀득 쿠키
+        // ==========================================
+        const recipeDatabase = {
+            "배추김치": {
+                category: "고기·요리",
+                emoji: "🥬",
+                description: "소금에 절인 배추에 고춧가루, 마늘, 젓갈 등 갖은 양념을 버무려 발효시킨 대한민국의 대표 전통 음식입니다.",
+                image: "https://images.unsplash.com/photo-1583224964978-2257b960c3d3?auto=format&fit=crop&w=800&q=80",
+                keywords: ["김치", "배추김치", "포기김치"],
+                colorProfile: { redRatio: 0.45, greenRatio: 0.15, yellowRatio: 0.1, darkRatio: 0.1 },
+                levels: {
+                    easy: [
+                        { title: "1단계: 절임배추 준비", desc: "시판 절임배추를 찬물에 한 번 가볍게 헹군 뒤 체에 밭쳐 30분간 물기를 뺍니다.", tip: "배추를 직접 절이지 않고 절임배추를 쓰면 초보자도 훨씬 쉽고 빠르게 만들 수 있어요!" },
+                        { title: "2단계: 양념 재료 섞기", desc: "고춧가루, 다진 마늘, 멸치액젓, 새우젓, 매실청을 볼에 넣고 골고루 섞어 양념장을 만듭니다.", tip: "양념장을 만든 뒤 10분 정도 두면 고춧가루가 불어나 색깔이 더 예뻐집니다." },
+                        { title: "3단계: 무채 버무리기", desc: "얇게 채 썬 무와 쪽파를 양념장에 넣고 살살 버무려 김치소를 완성합니다.", tip: "무를 너무 세게 치대면 풋내가 날 수 있으니 가볍게 버무려 주세요." },
+                        { title: "4단계: 배추에 양념 바르기", desc: "물기를 뺀 배추 잎 사이사이에 준비한 김치소를 꼼꼼하게 발라줍니다.", tip: "줄기 부분에 양념을 조금 더 많이 발라야 간이 딱 맞습니다." },
+                        { title: "5단계: 통에 담아 숙성하기", desc: "겉잎으로 배추를 감싸 밀폐용기에 꾹꾹 눌러 담고 실온에서 하루 보관 후 냉장고에 넣습니다.", tip: "공기가 닿지 않게 꾹 눌러 담아야 아삭한 식감이 오래 유지됩니다." }
+                    ],
+                    medium: [
+                        { title: "1단계: 배추 소금에 절이기", desc: "배추를 반으로 갈라 굵은소금을 줄기 위주로 뿌리고 물에 적셔 8시간 동안 절입니다.", tip: "절이는 중간에 배추의 위아래 위치를 한 번 바꿔주면 골고루 잘 절여집니다." },
+                        { title: "2단계: 찹쌀풀 쑤기", desc: "물과 찹쌀가루를 10:1 비율로 섞어 약불에서 저어가며 찹쌀풀을 끓인 뒤 식혀줍니다.", tip: "찹쌀풀을 넣으면 양념이 배추에 잘 달라붙고 감칠맛이 살아납니다." },
+                        { title: "3단계: 양념장 숙성", desc: "식은 찹쌀풀에 고춧가루, 멸치액젓, 새우젓, 다진 마늘, 다진 생강, 간 배를 섞습니다.", tip: "배나 사과를 갈아 넣으면 자연스러운 단맛과 시원한 맛이 더해집니다." },
+                        { title: "4단계: 김치소 만들기", desc: "채 썬 무, 갓, 쪽파, 미나리를 양념장에 넣고 버무려 향긋한 김치소를 만듭니다.", tip: "채소는 물기를 완전히 제거한 뒤 양념에 넣어야 김치 국물이 묽어지지 않아요." },
+                        { title: "5단계: 버무리기 및 보관", desc: "깨끗이 씻어 물기 뺀 배추에 소를 넣고 겉잎으로 감싸 김치통에 차곡차곡 담아줍니다.", tip: "맨 위에 우거지나 비닐을 덮어 공기를 차단하면 더욱 맛있게 익습니다." }
+                    ],
+                    hard: [
+                        { title: "1단계: 육수 내기 & 배추 절이기", desc: "다시마, 황태머리, 표고버섯으로 진한 채수를 끓여 식히고, 천일염으로 배추를 10시간 절입니다.", tip: "간수를 뺀 3년 묵은 천일염을 써야 배추가 무르지 않고 쓴맛이 없습니다." },
+                        { title: "2단계: 찹쌀풀과 고춧가루 불리기", desc: "끓여 식힌 육수로 찹쌀풀을 쑤고 고운 고춧가루와 굵은 고춧가루를 섞어 색과 농도를 맞춥니다.", tip: "고운 고춧가루와 굵은 고춧가루를 섞으면 때깔이 곱고 칼칼한 맛이 납니다." },
+                        { title: "3단계: 해산물과 젓갈 배합", desc: "생새우를 곱게 갈아 넣고 황석어젓, 멸치액젓, 새우젓을 황금 비율로 섞어 깊은 맛을 냅니다.", tip: "생새우를 넣으면 김치가 익을수록 시원하고 깊은 감칠맛이 폭발합니다." },
+                        { title: "4단계: 정교한 김치소 버무리기", desc: "무채에 먼저 고춧가루로 물을 들인 뒤 양념장과 쪽파, 갓, 미나리, 굴을 넣어 버무립니다.", tip: "무채에 먼저 고춧가루 색을 입히면 나중에 물이 생기지 않고 깔끔합니다." },
+                        { title: "5단계: 포기 감싸기 및 저온 숙성", desc: "배추 줄기부터 이파리까지 정성껏 소를 채우고 겉잎으로 단단히 감싸 저온에서 천천히 익힙니다.", tip: "김치냉장고 표준 숙성 모드로 2주 정도 익히면 최고의 맛을 즐길 수 있습니다." }
+                    ]
+                }
+            },
+            "육회": {
+                category: "고기·요리",
+                emoji: "🥩",
+                description: "신선한 소고기 우둔살을 곱게 채 썰어 달콤고소한 간장·참기름 양념에 무친 뒤 아삭한 배와 노른자를 곁들여 먹는 고급 한식 별미입니다.",
+                image: "https://images.unsplash.com/photo-1583224964978-2257b960c3d3?auto=format&fit=crop&w=800&q=80",
+                keywords: ["육회", "한우육회", "소고기육회", "육회비빔밥"],
+                colorProfile: { redRatio: 0.65, greenRatio: 0.05, yellowRatio: 0.15, darkRatio: 0.1 },
+                levels: {
+                    easy: [
+                        { title: "1단계: 육회용 소고기 핏물 닦기", desc: "신선한 육회용 소고기(우둔살 또는 홍두깨살)를 키친타월로 가볍게 눌러 표면의 핏물을 닦아줍니다.", tip: "반드시 당일 도축된 신선한 육회용 생고기를 사용해야 안전하고 쫀득합니다!" },
+                        { title: "2단계: 배 채썰기", desc: "달콤한 배 1/3개를 껍질을 깎아 성냥개비 굵기로 곱게 채 썰어 설탕물에 살짝 담갔다 건집니다.", tip: "배를 설탕물에 잠깐 담갔다 빼면 갈변을 막아 하얗고 아삭하게 유지됩니다." },
+                        { title: "3단계: 기본 육회 양념장 만들기", desc: "진간장 2스푼, 설탕 1.5스푼, 다진 마늘 반 스푼, 참기름 1.5스푼, 통깨와 후추 약간을 섞습니다.", tip: "고기에 양념을 넣기 직전에 버무려야 고기에서 물이 생기지 않아요." },
+                        { title: "4단계: 소고기 조물조물 버무리기", desc: "볼에 채 썬 소고기와 양념장을 넣고 젓가락이나 위생장갑을 낀 손으로 가볍게 버무립니다.", tip: "손의 열기가 고기에 닿지 않도록 빠르게 살살 무쳐주는 것이 포인트입니다." },
+                        { title: "5단계: 배와 계란 노른자 올려 완성", desc: "접시에 채 썬 배를 깔고 무친 육회를 소복이 올린 뒤 가운데에 계란 노른자를 올려 완성합니다.", tip: "노른자를 톡 터뜨려 배와 함께 집어 먹으면 입안에서 살살 녹습니다!" }
+                    ],
+                    medium: [
+                        { title: "1단계: 우둔살 결 반대로 채썰기", desc: "기름기와 근막을 깔끔히 제거한 소고기 우둔살을 0.5cm 두께로 썰어낸 뒤 결 반대로 곱게 채 썹니다.", tip: "고기를 냉동실에 20분 정도 살짝 얼렸다가 썰면 칼질이 훨씬 깔끔하게 잘 됩니다." },
+                        { title: "2단계: 참기름 1차 코팅", desc: "채 썬 소고기에 참기름 1스푼을 먼저 넣어 코팅한 뒤 냉장고에서 5분간 차갑게 둡니다.", tip: "참기름으로 먼저 코팅하면 간장을 넣었을 때 육즙이 빠져나오는 삼투압 현상을 막아줍니다." },
+                        { title: "3단계: 황금비율 양념 배합", desc: "양조간장 2스푼, 조청(또는 올리고당) 1스푼, 설탕 1스푼, 다진 마늘, 다진 쪽파, 깨소금을 섞습니다.", tip: "마늘은 굵게 다진 것보다 곱게 간 마늘을 써야 입안에서 겉돌지 않고 어우러집니다." },
+                        { title: "4단계: 양념 무침 및 간 보기", desc: "차갑게 둔 소고기에 양념을 넣고 젓가락으로 흩어가며 골고루 무쳐줍니다.", tip: "기호에 따라 고추장 반 스푼을 섞으면 매콤달콤한 고추장 육회도 즐길 수 있어요." },
+                        { title: "5단계: 배, 무순, 잣가루 플레이팅", desc: "배채와 무순을 곁들이고 육회 위에 유정란 노른자와 다진 잣가루를 올려 완성합니다.", tip: "김에 육회와 배, 무순을 싸서 먹으면 감칠맛이 배가 됩니다." }
+                    ],
+                    hard: [
+                        { title: "1단계: 한우 꾸리살·우둔살 근막 정밀 손질", desc: "최상급 한우 꾸리살의 하얀 근막을 칼끝으로 세밀하게 발라낸 뒤 일정한 굵기로 정밀하게 채 썹니다.", tip: "꾸리살은 지방이 적고 육향이 진해 전문점에서 최고로 치는 육회 부위입니다." },
+                        { title: "2단계: 볶은 소금 & 참기름 유화 숙성", desc: "참기름에 곱게 빻은 볶은 천일염과 백후추를 먼저 녹여 고기에 버무려 깊은 풍미를 입힙니다.", tip: "소금을 참기름에 먼저 녹여 무치면 고기 조직이 탱글탱글하게 살아납니다." },
+                        { title: "3단계: 배즙 숙성 간장소스", desc: "배즙과 양조간장, 매실청, 다진 마늘, 참깨를 섞어 차갑게 식힌 특제 간장 소스를 준비합니다.", tip: "모든 양념 재료와 볼까지 냉장고에 차갑게 두었다가 무쳐야 신선도가 극대화됩니다." },
+                        { title: "4단계: 치즈와 아보카도(또는 전복) 가니쉬", desc: "곱게 채 썬 배와 함께 얇게 썬 파르메산 치즈 또는 데친 전복채를 곁들여 풍성함을 더합니다.", tip: "배의 시원한 단맛과 치즈의 고소함이 어우러져 환상적인 조화를 이룹니다." },
+                        { title: "5단계: 놋그릇 원형 틀 플레이팅", desc: "차갑게 식힌 놋그릇에 원형 무스링을 이용해 육회를 둥글게 담고 노른자와 금박·잣가루를 올려 완성합니다.", tip: "고추냉이(와사비)를 살짝 곁들이면 끝맛까지 깔끔하게 즐길 수 있습니다." }
+                    ]
+                }
+            },
+            "두바이 쫀득 쿠키": {
+                category: "간식·디저트",
+                emoji: "🍪",
+                description: "바삭하게 볶은 중동식 면 카다이프와 고소한 피스타치오 스프레드를 속으로 가득 채우고, 쫀득한 초코 마시멜로우·쿠키 반죽으로 감싼 화제의 디저트입니다.",
+                image: "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=800&q=80",
+                keywords: ["두바이 쫀득 쿠키", "두바이쿠키", "두쫀쿠", "카다이프쿠키", "피스타치오쿠키"],
+                colorProfile: { redRatio: 0.1, greenRatio: 0.35, yellowRatio: 0.15, darkRatio: 0.4 },
+                levels: {
+                    easy: [
+                        { title: "1단계: 카다이프 바삭하게 볶기", desc: "잘게 자른 카다이프 면 100g을 버터 20g을 녹인 팬에 넣고 약불에서 황금빛이 돌 때까지 바삭하게 볶아 식힙니다.", tip: "카다이프가 눅눅하지 않게 완전히 식힌 뒤 피스타치오 크림과 섞어야 바삭함이 살아있어요!" },
+                        { title: "2단계: 피스타치오 카다이프 속재료 만들기", desc: "식은 카다이프에 시판 피스타치오 스프레드 4스푼과 화이트초콜릿 녹인 것 1스푼을 섞어 동그랗게 뭉칩니다.", tip: "동그랗게 뭉친 속재료를 냉동실에 15분간 얼려두면 쿠키 반죽으로 감싸기가 훨씬 쉬워집니다." },
+                        { title: "3단계: 쫀득한 초코 쿠키 반죽 만들기", desc: "녹인 버터, 황설탕, 계란, 박력분, 코코아파우더, 베이킹파우더를 섞어 진한 초코 쿠키 반죽을 만듭니다.", tip: "박력분과 찹쌀가루를 8:2로 섞으면 겉은 바삭하고 속은 훨씬 쫀득쫀득해져요!" },
+                        { title: "4단계: 쿠키 반죽에 속재료 감싸기", desc: "초코 반죽을 납작하게 펴서 얼려둔 피스타치오 카다이프 볼과 마시멜로우 1개를 넣고 둥글게 감쌉니다.", tip: "반죽 틈새가 벌어지지 않도록 꼼꼼하게 오므려 주세요." },
+                        { title: "5단계: 오븐에 굽고 코코아파우더 마무리", desc: "175도로 예열한 오븐에서 12분간 구운 뒤 한 김 식혀 코코아파우더를 솔솔 뿌려 완성합니다.", tip: "반으로 갈랐을 때 쫀득한 마시멜로우와 바삭한 피스타치오 카다이프가 어우러져 최고예요!" }
+                    ],
+                    medium: [
+                        { title: "1단계: 마시멜로우 쫀득 피(찰떡 식감) 만들기", desc: "약불 팬에 버터 30g을 녹이고 화이트 마시멜로우 150g을 녹인 뒤 코코아파우더 2스푼과 탈지분유를 섞어 쫀득한 초코 피를 만듭니다.", tip: "유명 디저트 카페 스타일의 '두바이 쫀득 쿠키(두쫀쿠)' 핵심은 바로 이 코코아 마시멜로우 쫀득 피입니다!" },
+                        { title: "2단계: 카다이프 버터 로스팅", desc: "카다이프 120g을 무염버터 30g에 약불로 10분간 정성껏 볶아 고소하고 바삭한 식감을 극대화합니다.", tip: "타지 않도록 주걱으로 계속 뒤적이며 균일한 갈색이 날 때까지 볶아주세요." },
+                        { title: "3단계: 피스타치오 페이스트 배합", desc: "볶은 카다이프에 100% 피스타치오 페이스트, 화이트 커버춰 초콜릿, 소금 한 꼬집을 섞어 속을 만듭니다.", tip: "소금을 한 꼬집 넣으면 피스타치오의 고소함과 단맛이 훨씬 선명해집니다." },
+                        { title: "4단계: 쫀득 피로 피스타치오 속 감싸기", desc: "코코아파우더를 묻힌 손으로 쫀득한 초코 마시멜로우 반죽을 얇게 펴서 피스타치오 카다이프 볼을 찹쌀떡처럼 감쌉니다.", tip: "반죽이 손에 달라붙지 않도록 코코아파우더를 덧가루처럼 충분히 묻혀 작업하세요." },
+                        { title: "5단계: 코코아 파우더 코팅 및 냉장 숙성", desc: "동그랗게 빚은 두바이 쫀득 쿠키 겉면에 발로나 코코아파우더를 골고루 굴려 입히고 30분 냉장 후 완성합니다.", tip: "먹기 5분 전에 실온에 꺼내두면 겉은 쫀득하고 속은 바삭촉촉한 환상의 식감이 됩니다!" }
+                    ],
+                    hard: [
+                        { title: "1단계: 피스타치오 원물 로스팅 & 수제 스프레드", desc: "생 피스타치오를 오븐에 10분 로스팅한 뒤 믹서기에 화이트초콜릿, 포도씨유, 소금과 함께 곱게 갈아 수제 페이스트를 만듭니다.", tip: "직접 로스팅한 피스타치오를 갈아 쓰면 진한 초록빛과 압도적인 고소함이 살아납니다." },
+                        { title: "2단계: 정통 카다이프 2차 건조 볶음", desc: "카다이프 면을 버터에 볶은 뒤 오븐 140도에서 5분간 한 번 더 구워 수분을 날려 극강의 바삭함을 만듭니다.", tip: "오븐 건조 과정을 거치면 며칠이 지나도 눅눅해지지 않는 명품 식감이 유지됩니다." },
+                        { title: "3단계: 발로나 코코아 마시멜로우 글레이즈 반죽", desc: "이즈니 버터와 마시멜로우, 발로나 코코아파우더, 전지분유를 정밀 비율로 반죽해 쫄깃한 외피를 완성합니다.", tip: "반죽 온도가 식기 전에 빠르게 6등분하여 성형해야 매끄러운 표면이 나옵니다." },
+                        { title: "4단계: 황금 비율 7:3 필링 성형", desc: "피스타치오 카다이프 필링을 45g씩 계량해 냉동 세팅한 뒤, 20g의 쫀득 초코 외피로 얇고 균일하게 감쌉니다.", tip: "속재료 비중을 높여야 한 입 베어 물었을 때 카다이프의 바삭한 소리가 경쾌하게 들립니다." },
+                        { title: "5단계: 피스타치오 크럼블 & 금박 장식", desc: "코코아파우더를 입힌 쿠키 위에 다진 피스타치오 분태와 식용 금박을 올려 백화점 디저트처럼 완성합니다.", tip: "따뜻한 아메리카노나 우유와 함께 곁들이면 최고의 티타임 디저트가 됩니다." }
+                    ]
+                }
+            },
+            "김치찌개": {
+                category: "국·찌개",
+                emoji: "🍲",
+                description: "잘 익은 신김치에 돼지고기, 두부, 대파를 넣고 얼큰하고 칼칼하게 끓여낸 한국인이 가장 사랑하는 찌개 요리입니다.",
+                image: "https://images.unsplash.com/photo-1583224964978-2257b960c3d3?auto=format&fit=crop&w=800&q=80",
+                keywords: ["김치찌개", "돼지고기김치찌개", "참치김치찌개"],
+                colorProfile: { redRatio: 0.55, greenRatio: 0.05, yellowRatio: 0.15, darkRatio: 0.1 },
+                levels: {
+                    easy: [
+                        { title: "1단계: 재료 썰기", desc: "신김치 1컵과 돼지고기(또는 참치), 두부 반 모, 대파를 먹기 좋은 크기로 썹니다.", tip: "김치찌개는 잘 익은 신김치를 사용해야 별다른 양념 없이도 맛있어요!" },
+                        { title: "2단계: 김치와 고기 볶기", desc: "냄비에 식용유나 참기름을 두르고 김치와 고기를 넣고 중불에서 3분간 볶아줍니다.", tip: "김치를 먼저 볶아주면 신맛은 날아가고 고소한 풍미가 살아납니다." },
+                        { title: "3단계: 물과 양념 넣기", desc: "물 2컵과 김치 국물 반 컵, 고춧가루 1스푼, 다진 마늘 반 스푼을 넣고 끓입니다.", tip: "맹물 대신 쌀뜨물을 넣으면 국물이 훨씬 진하고 구수해집니다." },
+                        { title: "4단계: 두부와 대파 넣기", desc: "국물이 팔팔 끓으면 썰어둔 두부와 대파를 넣고 5분 정도 더 끓여줍니다.", tip: "두부는 너무 일찍 넣으면 부서질 수 있으니 마지막에 넣어주세요." },
+                        { title: "5단계: 간 맞추기 및 완성", desc: "맛을 보고 부족한 간은 국간장이나 소금으로 맞춘 뒤 그릇에 담아 완성합니다.", tip: "김치가 너무 시다면 설탕을 꼬집만큼 넣어 감칠맛을 올려보세요." }
+                    ],
+                    medium: [
+                        { title: "1단계: 밑재료 손질 및 육수 준비", desc: "돼지고기 목살과 묵은지를 썰고, 멸치 다시마 육수 500ml를 미리 우려냅니다.", tip: "비계가 적당히 섞인 앞다리살이나 목살을 쓰면 국물이 훨씬 고소해요." },
+                        { title: "2단계: 고기 먼저 볶기", desc: "냄비에 고기를 먼저 넣고 겉면이 노릇해질 때까지 볶아 기름을 내어줍니다.", tip: "돼지고기 기름에 김치를 볶아야 깊은 맛이 우러나옵니다." },
+                        { title: "3단계: 묵은지 넣고 볶기", desc: "고기가 익으면 묵은지와 설탕 반 스푼을 넣고 김치가 투명해질 때까지 충분히 볶습니다.", tip: "김치를 충분히 볶아야 풋내가 나지 않고 부드러워집니다." },
+                        { title: "4단계: 육수와 양념 넣고 끓이기", desc: "멸치 육수와 고춧가루, 다진 마늘, 국간장을 넣고 중약불에서 15분간 푹 끓입니다.", tip: "중약불에서 오래 끓일수록 김치와 고기의 맛이 국물에 잘 배어듭니다." },
+                        { title: "5단계: 두부, 양파, 대파 마무리", desc: "채 썬 양파와 두부, 어슷 썬 대파, 청양고추를 넣고 한소끔 더 끓여 마무리합니다.", tip: "청양고추 하나를 썰어 넣으면 칼칼하고 개운한 뒷맛을 즐길 수 있어요." }
+                    ],
+                    hard: [
+                        { title: "1단계: 진한 사골/멸치 혼합 육수", desc: "볶은 멸치, 다시마, 건표고를 우려낸 육수와 사골 육수를 1:1로 섞어 준비합니다.", tip: "육수의 깊이가 찌개의 맛을 결정합니다. 건표고를 넣으면 감칠맛이 배가 됩니다." },
+                        { title: "2단계: 고기 밑간 및 시어링", desc: "삼겹살을 두툼하게 썰어 후추와 맛술로 밑간한 뒤 센 불에서 겉면을 바삭하게 굽습니다.", tip: "고기를 센 불에 구워 육즙을 가두면 오래 끓여도 고기가 퍽퍽하지 않습니다." },
+                        { title: "3단계: 묵은지 양념 코팅 볶음", desc: "고춧가루와 다진 마늘, 새우젓을 섞은 양념장을 넣고 묵은지와 함께 약불에서 타지 않게 볶습니다.", tip: "고춧가루를 기름에 살짝 볶아 고추기름을 내면 색감과 풍미가 최고조에 달합니다." },
+                        { title: "4단계: 20분 뭉근히 끓이기", desc: "준비한 육수를 붓고 뚜껑을 덮어 중약불에서 20분 이상 뭉근하게 끓여 깊은 맛을 냅니다.", tip: "중간에 떠오르는 거품을 걷어내야 국물이 텁텁하지 않고 깔끔합니다." },
+                        { title: "5단계: 부재료와 들기름 마무리", desc: "두부와 대파, 홍고추를 올리고 마지막에 들기름 몇 방울을 둘러 고소하게 마무리합니다.", tip: "불을 끄기 직전 들기름을 살짝 두르면 전문점 부럽지 않은 향이 납니다." }
+                    ]
+                }
+            },
+            "된장찌개": {
+                category: "국·찌개",
+                emoji: "🥘",
+                description: "구수한 재래식 된장을 풀어 애호박, 감자, 양파, 두부를 넣고 보글보글 끓여낸 정겨운 한국의 집밥 대표 찌개입니다.",
+                image: "https://images.unsplash.com/photo-1628294895950-9805252327bc?auto=format&fit=crop&w=800&q=80",
+                keywords: ["된장찌개", "차돌된장찌개", "해물된장찌개"],
+                colorProfile: { redRatio: 0.1, greenRatio: 0.15, yellowRatio: 0.45, darkRatio: 0.15 },
+                levels: {
+                    easy: [
+                        { title: "1단계: 채소와 두부 썰기", desc: "애호박, 양파, 감자, 두부를 한입 크기로 깍둑썰기하고 대파는 송송 썹니다.", tip: "감자는 너무 두껍게 썰면 익는 데 오래 걸리니 얇게 썰어주세요." },
+                        { title: "2단계: 물에 된장 풀기", desc: "뚝배기나 냄비에 물 2컵을 붓고 된장 1.5스푼, 쌈장 반 스푼을 체에 걸러 풀어줍니다.", tip: "된장과 쌈장을 3:1 비율로 섞으면 별다른 육수 없이도 감칠맛이 살아나요!" },
+                        { title: "3단계: 단단한 채소부터 끓이기", desc: "물이 끓어오르면 감자와 양파, 다진 마늘 반 스푼을 먼저 넣고 5분간 끓입니다.", tip: "쌀뜨물을 사용하면 된장찌개 국물이 훨씬 구수하고 걸쭉해집니다." },
+                        { title: "4단계: 애호박과 두부 넣기", desc: "감자가 반쯤 익으면 애호박과 두부, 고춧가루 반 스푼을 넣고 3분 더 끓입니다.", tip: "고춧가루를 살짝 넣으면 텁텁함을 잡아주고 칼칼한 맛이 더해집니다." },
+                        { title: "5단계: 대파 올리고 완성", desc: "마지막에 대파와 청양고추를 넣고 한소끔 끓여 밥과 함께 맛있게 즐깁니다.", tip: "뚝배기에 끓이면 식사를 마칠 때까지 따뜻하게 먹을 수 있어요." }
+                    ],
+                    medium: [
+                        { title: "1단계: 멸치 다시마 육수 내기", desc: "물 500ml에 볶은 멸치와 다시마를 넣고 10분간 끓여 진한 감칠맛 육수를 만듭니다.", tip: "멸치의 내장을 제거하고 마른 팬에 살짝 볶아 육수를 내면 비린내가 전혀 없어요." },
+                        { title: "2단계: 차돌박이(또는 표고버섯) 볶기", desc: "뚝배기에 차돌박이를 살짝 볶아 기름을 낸 뒤 육수를 부어 고소한 맛을 더합니다.", tip: "해물 된장찌개를 원한다면 바지락이나 새우를 이 단계에서 넣어주세요." },
+                        { title: "3단계: 된장과 고추장 황금 배합", desc: "육수에 재래식 된장 2스푼과 고추장 1/3스푼을 풀어 깊고 구수한 국물을 만듭니다.", tip: "고추장을 아주 조금만 섞어주면 식당에서 파는 된장찌개처럼 감칠맛이 깊어집니다." },
+                        { title: "4단계: 채소 순서대로 넣기", desc: "감자, 양파, 표고버섯을 먼저 넣고 끓이다가 애호박과 두부를 넣어 식감을 살립니다.", tip: "애호박은 너무 오래 끓이면 물러지므로 나중에 넣는 것이 좋습니다." },
+                        { title: "5단계: 다진 마늘과 대파 마무리", desc: "다진 마늘 1스푼, 어슷 썬 대파, 홍고추를 넣고 1분간 더 끓여 완성합니다.", tip: "다진 마늘은 마지막에 넣어야 향이 날아가지 않고 진하게 살아납니다." }
+                    ],
+                    hard: [
+                        { title: "1단계: 뚝배기 달구기 및 특제 육수", desc: "건표고, 디포리, 대파 뿌리, 무를 넣고 25분간 우려낸 깊은 채소 해물 육수를 준비합니다.", tip: "무와 대파 뿌리를 넣으면 시원하고 달큰한 천연 감칠맛이 우러납니다." },
+                        { title: "2단계: 시판 된장과 집된장 블렌딩", desc: "짠맛이 강한 집된장과 부드러운 시판 된장을 1:1로 섞고 볶은 콩가루 1스푼을 준비합니다.", tip: "콩가루를 한 스푼 넣으면 고소함이 배가 되고 국물 농도가 완벽해집니다." },
+                        { title: "3단계: 소고기 양지 볶음", desc: "소고기 양지를 잘게 썰어 참기름과 다진 마늘에 달달 볶다가 육수를 부어 우려냅니다.", tip: "양지머리를 볶아 육수를 내면 묵직하고 깊은 고기 육수의 풍미가 더해집니다." },
+                        { title: "4단계: 정교한 채소 손질과 조리", desc: "호박, 감자, 두부, 느타리버섯을 일정한 크기로 썰어 익는 시간차에 맞춰 순서대로 투입합니다.", tip: "두부는 소금물에 살짝 담갔다 넣으면 끓여도 쉽게 부서지지 않고 탱탱합니다." },
+                        { title: "5단계: 청양고추와 팽이버섯 고명", desc: "불을 끄기 직전 팽이버섯과 청양고추, 대파를 듬뿍 올려 여열로 익혀 완성합니다.", tip: "팽이버섯은 숨만 살짝 죽어야 아삭아삭한 식감을 즐길 수 있습니다." }
+                    ]
+                }
+            },
+            "비빔밥": {
+                category: "밥·면",
+                emoji: "🥗",
+                description: "따뜻한 흰쌀밥 위에 오색 나물과 고소한 계란 프라이, 매콤달콤한 고추장을 얹어 쓱쓱 비벼 먹는 영양 만점 한식입니다.",
+                image: "https://images.unsplash.com/photo-1553163147-622ab57be1c7?auto=format&fit=crop&w=800&q=80",
+                keywords: ["비빔밥", "돌솥비빔밥", "야채비빔밥"],
+                colorProfile: { redRatio: 0.25, greenRatio: 0.35, yellowRatio: 0.25, darkRatio: 0.05 },
+                levels: {
+                    easy: [
+                        { title: "1단계: 채소 채썰기", desc: "오이, 당근, 상추, 애호박을 얇게 채 썰어 준비합니다.", tip: "채소 크기를 비슷하게 썰어야 밥과 함께 비볐을 때 식감이 좋아요." },
+                        { title: "2단계: 채소 간단히 볶기", desc: "팬에 기름을 살짝 두르고 당근과 애호박에 소금 한 꼬집을 뿌려 1분간 볶습니다.", tip: "오이와 상추는 볶지 않고 생으로 넣어야 아삭한 식감이 살아납니다." },
+                        { title: "3단계: 계란 프라이 만들기", desc: "팬에 계란을 깨뜨려 노른자가 반숙이 되도록 예쁘게 부쳐줍니다.", tip: "반숙 노른자를 터뜨려 고추장과 함께 비비면 훨씬 부드럽고 고소해요!" },
+                        { title: "4단계: 밥 위에 재료 올리기", desc: "넓은 그릇에 따뜻한 밥을 담고 준비한 채소들과 계란 프라이를 예쁘게 올립니다.", tip: "색깔별로 돌아가며 담으면 보기에도 훨씬 먹음직스럽습니다." },
+                        { title: "5단계: 고추장과 참기름 넣고 비비기", desc: "고추장 1스푼과 참기름 1스푼, 깨소금을 뿌려 맛있게 비벼 먹습니다.", tip: "고추장이 너무 뻑뻑하면 사이다나 물을 반 스푼 섞어 농도를 조절하세요." }
+                    ],
+                    medium: [
+                        { title: "1단계: 나물 재료 데치고 볶기", desc: "콩나물과 시금치는 끓는 물에 데쳐 무치고, 애호박과 당근, 표고버섯은 채 썰어 볶습니다.", tip: "콩나물은 뚜껑을 닫고 데치거나 아예 열고 데쳐야 비린내가 나지 않습니다." },
+                        { title: "2단계: 소고기 고명 볶기", desc: "다진 소고기에 간장, 설탕, 다진 마늘, 참기름을 넣고 핏기가 사라질 때까지 볶습니다.", tip: "고기를 볶을 때 물기가 남지 않게 바싹 볶아야 비빔밥이 질척이지 않아요." },
+                        { title: "3단계: 특제 비빔 고추장 만들기", desc: "고추장 2스푼, 매실청 1스푼, 참기름 1스푼, 다진 마늘 약간을 섞어 양념장을 만듭니다.", tip: "매실청이나 올리고당을 섞으면 고추장의 짠맛이 중화되고 윤기가 납니다." },
+                        { title: "4단계: 고슬고슬한 밥 담기", desc: "평소보다 물을 조금 적게 잡아 지은 고슬고슬한 밥을 대접에 담습니다.", tip: "비빔밥은 진밥보다 약간 고슬고슬한 밥으로 비벼야 밥알이 뭉개지지 않아요." },
+                        { title: "5단계: 고명 올리고 계란 얹기", desc: "밥 위에 나물 5가지와 소고기 고명을 색 맞춰 올리고 반숙 계란 프라이를 얹어 완성합니다.", tip: "김가루를 마지막에 솔솔 뿌려주면 감칠맛이 더욱 좋아집니다." }
+                    ],
+                    hard: [
+                        { title: "1단계: 오색 나물 정성껏 조리", desc: "고사리, 도라지, 시금치, 콩나물, 애호박 각각의 특성에 맞게 데치고 볶아 오색 나물을 만듭니다.", tip: "도라지는 소금으로 바락바락 주물러 씻어야 아린 맛을 완벽히 뺄 수 있습니다." },
+                        { title: "2단계: 약고추장 직접 볶기", desc: "다진 소고기와 표고버섯을 볶다가 고추장, 꿀, 배즙, 참기름을 넣고 약불에서 윤기 나게 볶습니다.", tip: "약고추장을 만들어 쓰면 일반 고추장과 차원이 다른 깊은 풍미가 납니다." },
+                        { title: "3단계: 황백 지단 부치기", desc: "계란 흰자와 노른자를 분리해 얇게 지단을 부친 뒤 고운 채로 썰어 고명을 준비합니다.", tip: "팬의 기름을 키친타월로 닦아내야 기포 없이 매끈한 지단을 부칠 수 있어요." },
+                        { title: "4단계: 육회 또는 소고기 고명 준비", desc: "신선한 소고기 우둔살을 채 썰어 간장 양념에 무치거나 불고기 양념으로 부드럽게 익힙니다.", tip: "전통 전주비빔밥 스타일을 원한다면 참기름과 배채를 곁들여 보세요." },
+                        { title: "5단계: 놋그릇(또는 돌솥) 플레이팅", desc: "따뜻하게 데운 그릇에 밥을 담고 오색 나물, 소고기, 약고추장, 황백 지단을 정갈하게 올려 완성합니다.", tip: "뚝배기에 참기름을 바르고 밥을 올려 달구면 바삭한 누룽지 돌솥비빔밥이 됩니다." }
+                    ]
+                }
+            },
+            "떡볶이": {
+                category: "간식·디저트",
+                emoji: "🌶️",
+                description: "쫄깃한 떡과 어묵에 매콤달콤한 고추장 양념이 쏙 배어들어 남녀노소 누구나 좋아하는 대한민국 대표 간식입니다.",
+                image: "https://images.unsplash.com/photo-1635363638580-c2809d049eee?auto=format&fit=crop&w=800&q=80",
+                keywords: ["떡볶이", "국물떡볶이", "궁중떡볶이"],
+                colorProfile: { redRatio: 0.65, greenRatio: 0.05, yellowRatio: 0.1, darkRatio: 0.05 },
+                levels: {
+                    easy: [
+                        { title: "1단계: 떡 불리기 및 재료 썰기", desc: "떡볶이 떡은 물에 10분간 담가 말랑하게 하고, 어묵과 대파를 먹기 좋게 썹니다.", tip: "냉동실에 있던 떡은 찬물에 충분히 불려야 끓일 때 갈라지지 않아요." },
+                        { title: "2단계: 물과 양념 풀기", desc: "팬에 물 2컵을 붓고 고추장 1.5스푼, 설탕 2스푼, 간장 1스푼을 잘 풀어줍니다.", tip: "설탕을 고추장보다 먼저 넣고 녹이면 떡에 단맛이 먼저 배어 더 맛있어요." },
+                        { title: "3단계: 떡 넣고 끓이기", desc: "양념물이 끓어오르면 불린 떡을 넣고 중불에서 5분간 저어가며 끓입니다.", tip: "떡이 팬 바닥에 눌어붙지 않도록 주걱으로 가끔씩 저어주세요." },
+                        { title: "4단계: 어묵과 대파 넣기", desc: "떡이 말랑해지고 국물이 걸쭉해지면 어묵과 대파를 넣고 2분 더 끓입니다.", tip: "어묵은 너무 오래 끓이면 불어서 식감이 떨어지니 나중에 넣으세요." },
+                        { title: "5단계: 완성 및 담기", desc: "국물이 맛있게 졸아들면 불을 끄고 그릇에 담아 통깨를 뿌려 완성합니다.", tip: "삶은 계란을 곁들여 노른자를 국물에 비벼 먹으면 꿀맛입니다!" }
+                    ],
+                    medium: [
+                        { title: "1단계: 멸치 다시마 육수 내기", desc: "물 500ml에 국물용 멸치와 다시마를 넣고 10분간 끓여 감칠맛 나는 육수를 냅니다.", tip: "다시마는 물이 끓기 시작하면 건져내야 국물이 텁텁해지지 않습니다." },
+                        { title: "2단계: 황금비율 양념장 숙성", desc: "고추장 2스푼, 고춧가루 1스푼, 설탕 2스푼, 물엿 1스푼, 진간장 1스푼, 다진 마늘 반 스푼을 섞습니다.", tip: "고춧가루를 섞어주면 텁텁한 맛은 줄고 깔끔하고 매콤한 색감이 납니다." },
+                        { title: "3단계: 양배추와 떡 넣고 끓이기", desc: "육수에 양념장을 풀고 큼직하게 썬 양배추와 떡을 넣어 중불에서 끓입니다.", tip: "양배추에서 자연스러운 단물이 우러나와 분식집 특유의 맛이 납니다." },
+                        { title: "4단계: 어묵과 대파 투하", desc: "양념이 떡에 잘 배어들면 삼각형으로 썬 어묵과 길쭉하게 썬 대파를 넣습니다.", tip: "대파는 큼직하게 썰어 넣어야 푹 익었을 때 달큰한 맛이 잘 느껴집니다." },
+                        { title: "5단계: 윤기 나게 졸이기", desc: "국물이 자작해질 때까지 센 불에서 1분간 빠르게 졸여 윤기를 내고 완성합니다.", tip: "마지막에 후추를 살짝 뿌려주면 매콤한 풍미가 한층 살아납니다." }
+                    ],
+                    hard: [
+                        { title: "1단계: 기름떡볶이 방식 초벌", desc: "밀떡을 물에 불린 뒤 고춧가루, 설탕, 참기름을 먼저 버무려 팬에 살짝 볶아 향을 입힙니다.", tip: "밀떡을 사용하면 양념이 속까지 쏙 배어들어 쫄깃한 식감이 극대화됩니다." },
+                        { title: "2단계: 진한 해물 채소 육수", desc: "대파 뿌리, 양파 껍질, 멸치, 디포리, 다시마를 20분간 우려낸 특제 육수를 붓습니다.", tip: "디포리(밴댕이)를 넣으면 분식집 비법 육수 같은 깊은 감칠맛이 납니다." },
+                        { title: "3단계: 숙성 다대기 양념 투입", desc: "하루 전 미리 섞어 숙성시킨 고추장·고춧가루·조청·카레가루 약간을 섞은 양념을 넣습니다.", tip: "카레가루를 티스푼으로 반 스푼만 넣으면 잡내를 잡고 중독성 있는 맛이 납니다." },
+                        { title: "4단계: 화력 조절로 전분 농도 맞추기", desc: "강불과 중불을 오가며 떡에서 나온 전분기로 국물이 자연스럽게 걸쭉해지도록 졸입니다.", tip: "국물을 계속 떡 위로 끼얹어가며 끓이면 양념이 겉돌지 않고 쫀득하게 붙습니다." },
+                        { title: "5단계: 모둠 토핑 및 플레이팅", desc: "구운 비엔나소시지, 삶은 계란, 튀김만두를 곁들이고 송송 썬 쪽파를 올려 완성합니다.", tip: "모짜렐라 치즈를 올리고 뚜껑을 1분 덮어 녹이면 환상적인 치즈 떡볶이가 됩니다." }
+                    ]
+                }
+            },
+            "불고기": {
+                category: "고기·요리",
+                emoji: "🥩",
+                description: "얇게 썬 소고기를 달콤짭짤한 간장 양념에 재워 양파, 대파와 함께 부드럽게 볶아낸 한국의 대표적인 궁중·잔치 음식입니다.",
+                image: "https://images.unsplash.com/photo-1583224964978-2257b960c3d3?auto=format&fit=crop&w=800&q=80",
+                keywords: ["불고기", "소불고기", "돼지불고기", "간장불고기"],
+                colorProfile: { redRatio: 0.15, greenRatio: 0.1, yellowRatio: 0.25, darkRatio: 0.45 },
+                levels: {
+                    easy: [
+                        { title: "1단계: 고기 핏물 빼기", desc: "불고기용 얇은 소고기를 키친타월로 가볍게 눌러 핏물을 제거합니다.", tip: "핏물을 빼주어야 고기 누린내가 나지 않고 깔끔한 맛이 납니다." },
+                        { title: "2단계: 채소 썰기", desc: "양파 반 개와 대파 1대, 당근 약간을 먹기 좋게 채 썰어 준비합니다.", tip: "양파는 불고기의 단맛과 감칠맛을 책임지는 필수 재료예요!" },
+                        { title: "3단계: 기본 양념 재우기", desc: "고기에 간장 3스푼, 설탕 1.5스푼, 다진 마늘 1스푼, 참기름 1스푼을 넣고 조물조물 무칩니다.", tip: "설탕을 먼저 넣고 버무린 뒤 간장을 넣어야 고기가 부드러워집니다." },
+                        { title: "4단계: 채소와 함께 볶기", desc: "달군 팬에 양념한 고기와 썬 채소를 넣고 중불에서 젓가락으로 풀어가며 볶습니다.", tip: "고기가 뭉치지 않게 젓가락으로 흩어가며 익혀주세요." },
+                        { title: "5단계: 완성 및 통깨 뿌리기", desc: "고기가 완전히 익고 국물이 자작해지면 그릇에 담고 통깨를 뿌려 완성합니다.", tip: "상추나 깻잎에 쌈을 싸서 먹으면 더욱 맛있게 즐길 수 있습니다." }
+                    ],
+                    medium: [
+                        { title: "1단계: 배즙과 양파즙 준비", desc: "배 1/4개와 양파 1/4개를 강판에 갈아 천연 연육 작용을 할 과일즙을 준비합니다.", tip: "배의 연육 효소가 소고기를 입에서 살살 녹을 정도로 부드럽게 만들어 줍니다." },
+                        { title: "2단계: 황금비율 양념장 배합", desc: "진간장 4스푼, 갈아둔 배·양파즙, 설탕 1스푼, 올리고당 1스푼, 다진 마늘, 후추, 참기름을 섞습니다.", tip: "설탕과 올리고당을 함께 쓰면 단맛과 윤기를 동시에 잡을 수 있어요." },
+                        { title: "3단계: 고기 재우기 (30분 숙성)", desc: "핏물 뺀 소고기에 양념장을 넣고 조물조물 주무른 뒤 냉장고에서 30분간 재워둡니다.", tip: "너무 오래 재우면 고기에서 수분이 빠져 질겨질 수 있으니 30분~1시간이 적당해요." },
+                        { title: "4단계: 버섯과 채소 손질", desc: "표고버섯, 팽이버섯, 양파, 대파를 썰어 불린 당면과 함께 준비합니다.", tip: "불린 당면을 함께 넣으면 달콤짭짤한 불고기 국물을 머금어 정말 맛있어요." },
+                        { title: "5단계: 센 불에서 빠르게 볶아내기", desc: "예열된 팬에 고기와 채소를 넣고 센 불에서 빠르게 볶아 육즙을 가두고 완성합니다.", tip: "약불에서 오래 볶으면 국물이 너무 많이 생겨 퍽퍽해지니 센 불을 유지하세요!" }
+                    ],
+                    hard: [
+                        { title: "1단계: 부위별 고기 손질 및 칼집", desc: "목심이나 등심을 얇게 저며 결 반대 방향으로 잔칼집을 살짝 넣어 식감을 극대화합니다.", tip: "결 반대로 칼집을 넣으면 양념이 배는 속도가 2배 빨라집니다." },
+                        { title: "2단계: 다시마 육수 & 과일 숙성 양념", desc: "진하게 우린 다시마 육수와 배즙, 사과즙, 양조간장, 청주, 매실청을 끓여 식힌 특제 간장을 만듭니다.", tip: "간장을 한 번 끓여 식혀 쓰면 비린내가 사라지고 깊은 풍미가 생깁니다." },
+                        { title: "3단계: 1차 단맛 코팅 후 2차 간장 숙성", desc: "고기에 배즙과 꿀을 먼저 버무려 15분 둔 뒤, 식힌 특제 간장과 참기름을 넣어 30분 더 숙성합니다.", tip: "당분 분자가 고기 조직을 먼저 부드럽게 열어준 뒤 짠맛이 들어가야 최고로 연합니다." },
+                        { title: "4단계: 불맛 입히기 (직화 또는 팬 시어링)", desc: "기름을 두르지 않은 뜨거운 주물팬에 고기를 얇게 펴서 올리고 겉면이 살짝 그을릴 정도로 굽습니다.", tip: "고기를 한꺼번에 많이 넣지 말고 나눠서 구워야 수분이 생기지 않고 불맛이 납니다." },
+                        { title: "5단계: 잣가루 고명 플레이팅", desc: "구운 불고기와 채소를 전골냄비 또는 접시에 담고 곱게 다진 잣가루를 올려 품격 있게 완성합니다.", tip: "고소한 잣가루가 불고기의 달콤짭짤한 맛을 한층 고급스럽게 만들어 줍니다." }
+                    ]
+                }
+            }
+        };
+
+        // ==========================================
+        // 2. 요청 1: 음식 50개 추가 생성 (총 62가지 완성)
+        // ==========================================
+        const additional50Foods = [
+            { name: "제육볶음", cat: "고기·요리", emoji: "🔥", desc: "돼지고기를 매콤달콤한 고추장 양념에 재워 센 불에 화끈하게 볶아낸 한국인의 대표 밥도둑 메뉴입니다.", mainIng: "돼지고기 앞다리살, 양파, 대파, 양배추", sauce: "고추장, 고춧가루, 간장, 설탕, 다진 마늘", color: { redRatio: 0.6, greenRatio: 0.1, yellowRatio: 0.1, darkRatio: 0.2 } },
+            { name: "잡채", cat: "밥·면", emoji: "🍜", desc: "탱글탱글한 당면에 색색의 채소와 소고기, 버섯을 볶아 달콤짭짤한 간장 양념으로 버무린 잔칫상 대표 요리입니다.", mainIng: "당면, 시금치, 당근, 양파, 소고기, 표고버섯", sauce: "진간장, 흑설탕, 참기름, 다진 마늘, 통깨", color: { redRatio: 0.1, greenRatio: 0.2, yellowRatio: 0.25, darkRatio: 0.45 } },
+            { name: "김밥", cat: "밥·면", emoji: "🍙", desc: "참기름으로 간을 한 밥을 김 위에 펴고 단무지, 시금치, 당근, 계란, 햄을 넣어 돌돌 말아낸 간편식입니다.", mainIng: "김밥용 김, 밥, 단무지, 시금치, 당근, 계란, 햄", sauce: "참기름, 소금, 통깨", color: { redRatio: 0.1, greenRatio: 0.25, yellowRatio: 0.25, darkRatio: 0.4 } },
+            { name: "삼계탕", cat: "국·찌개", emoji: "🍗", desc: "어린 닭의 뱃속에 찹쌀, 인삼, 대추, 마늘을 채워 넣고 푹 고아낸 대한민국 대표 여름철 보양식입니다.", mainIng: "영계 닭, 찹쌀, 인삼, 대추, 통마늘, 대파", sauce: "황기, 엄나무, 소금, 후추", color: { redRatio: 0.05, greenRatio: 0.1, yellowRatio: 0.55, darkRatio: 0.1 } },
+            { name: "순두부찌개", cat: "국·찌개", emoji: "🫕", desc: "몽글몽글한 순두부에 매콤한 고추기름 양념과 바지락, 계란을 넣어 얼큰하고 고소하게 끓여낸 찌개입니다.", mainIng: "순두부, 바지락, 계란, 대파, 애호박", sauce: "고춧가루, 식용유, 국간장, 새우젓, 다진 마늘", color: { redRatio: 0.65, greenRatio: 0.05, yellowRatio: 0.2, darkRatio: 0.05 } },
+            { name: "갈비찜", cat: "고기·요리", emoji: "🍖", desc: "두툼한 소갈비를 배와 간장 양념에 재워 밤, 대추, 당근, 무와 함께 야들야들하게 푹 쪄낸 명절 요리입니다.", mainIng: "소갈비, 무, 당근, 밤, 대추, 표고버섯", sauce: "진간장, 배즙, 설탕, 올리고당, 다진 마늘, 참기름", color: { redRatio: 0.2, greenRatio: 0.05, yellowRatio: 0.2, darkRatio: 0.55 } },
+            { name: "미역국", cat: "국·찌개", emoji: "🥣", desc: "부드러운 미역과 소고기를 참기름에 달달 볶아 뽀얗고 깊은 국물이 우러나도록 끓인 정성 가득한 국입니다.", mainIng: "불린 미역, 소고기 양지, 다진 마늘", sauce: "참기름, 국간장, 멸치액젓, 소금", color: { redRatio: 0.05, greenRatio: 0.45, yellowRatio: 0.2, darkRatio: 0.3 } },
+            { name: "콩나물국밥", cat: "국·찌개", emoji: "🍲", desc: "아삭한 콩나물을 맑고 시원하게 끓여 밥과 수란, 김가루를 곁들여 먹는 전주식 해장 대표 국밥입니다.", mainIng: "콩나물, 밥, 계란, 대파, 김가루, 오징어", sauce: "새우젓, 국간장, 다진 마늘, 고춧가루", color: { redRatio: 0.1, greenRatio: 0.15, yellowRatio: 0.6, darkRatio: 0.1 } },
+            { name: "부대찌개", cat: "국·찌개", emoji: "🥘", desc: "햄, 소시지, 베이크드빈스, 김치, 라면사리를 얼큰한 양념장과 육수에 넣고 푸짐하게 끓여낸 전골 요리입니다.", mainIng: "스팸, 소시지, 신김치, 두부, 라면사리, 대파", sauce: "고춧가루, 고추장, 다진 마늘, 진간장, 사골육수", color: { redRatio: 0.6, greenRatio: 0.1, yellowRatio: 0.15, darkRatio: 0.15 } },
+            { name: "감자탕", cat: "국·찌개", emoji: "🍖", desc: "돼지 등뼈를 푹 고아 우거지와 감자, 깻잎, 들깨가루를 듬뿍 넣고 얼큰하고 구수하게 끓인 탕 요리입니다.", mainIng: "돼지 등뼈, 감자, 우거지, 깻잎, 대파", sauce: "된장, 고춧가루, 다진 마늘, 들깨가루, 국간장", color: { redRatio: 0.45, greenRatio: 0.2, yellowRatio: 0.2, darkRatio: 0.15 } },
+            { name: "설렁탕", cat: "국·찌개", emoji: "🥣", desc: "소뼈와 양지머리를 오랜 시간 푹 고아 뽀얗고 진한 사골 국물에 소면과 파를 넣어 먹는 전통 탕반입니다.", mainIng: "소 사골, 양지머리, 소면, 대파", sauce: "굵은소금, 후추, 다진 파", color: { redRatio: 0.05, greenRatio: 0.15, yellowRatio: 0.7, darkRatio: 0.05 } },
+            { name: "갈비탕", cat: "국·찌개", emoji: "🍲", desc: "소갈비와 무를 맑고 깊게 끓여내어 담백하고 시원한 국물 맛이 일품인 잔치 대표 국물 요리입니다.", mainIng: "소갈비, 무, 당면, 계란 지단, 대파", sauce: "국간장, 소금, 다진 마늘, 후추", color: { redRatio: 0.05, greenRatio: 0.1, yellowRatio: 0.65, darkRatio: 0.2 } },
+            { name: "육개장", cat: "국·찌개", emoji: "🌶️", desc: "결대로 찢은 소고기와 고사리, 숙주, 대파를 얼큰한 고추기름 양념에 볶아 푹 끓인 얼큰한 보양 국물입니다.", mainIng: "소고기 양지, 대파, 고사리, 숙주, 토란대", sauce: "고춧가루, 참기름, 국간장, 다진 마늘, 후추", color: { redRatio: 0.7, greenRatio: 0.1, yellowRatio: 0.1, darkRatio: 0.1 } },
+            { name: "닭볶음탕", cat: "고기·요리", emoji: "🍗", desc: "토막 낸 닭고기와 큼직한 감자, 당근, 양파를 매콤달콤한 고추장·간장 양념에 자작하게 졸여낸 요리입니다.", mainIng: "닭볶음탕용 닭, 감자, 당근, 양파, 대파", sauce: "고추장, 고춧가루, 진간장, 설탕, 다진 마늘, 맛술", color: { redRatio: 0.6, greenRatio: 0.1, yellowRatio: 0.15, darkRatio: 0.15 } },
+            { name: "찜닭", cat: "고기·요리", emoji: "🍗", desc: "부드러운 닭고기와 당면, 감자, 당근을 달콤짭짤한 간장 양념과 건고추로 졸여낸 안동식 인기 요리입니다.", mainIng: "닭고기, 납작당면, 감자, 당근, 양파, 청양고추", sauce: "진간장, 흑설탕, 물엿, 다진 마늘, 건고추, 참기름", color: { redRatio: 0.15, greenRatio: 0.1, yellowRatio: 0.2, darkRatio: 0.55 } },
+            { name: "삼겹살 구이", cat: "고기·요리", emoji: "🥓", desc: "두툼한 삼겹살을 달군 불판에 노릇하게 구워 마늘, 김치, 쌈채소와 함께 즐기는 대한민국 회식·외식 1순위 메뉴입니다.", mainIng: "삼겹살, 상추, 깻잎, 마늘, 쌈장, 신김치", sauce: "기름장(참기름+소금), 쌈장", color: { redRatio: 0.35, greenRatio: 0.2, yellowRatio: 0.25, darkRatio: 0.2 } },
+            { name: "보쌈", cat: "고기·요리", emoji: "🥩", desc: "돼지고기 수육을 된장과 향신채를 넣은 물에 야들야들하게 삶아 매콤달콤한 보쌈김치와 함께 싸 먹는 요리입니다.", mainIng: "돼지고기 삼겹살(또는 목살), 배추속, 무생채", sauce: "된장, 커피가루, 월계수잎, 새우젓, 쌈장", color: { redRatio: 0.4, greenRatio: 0.15, yellowRatio: 0.25, darkRatio: 0.2 } },
+            { name: "족발", cat: "고기·요리", emoji: "🍖", desc: "돼지 족을 팔각, 계피, 간장, 생강을 넣은 특제 육수에 윤기 나게 삶아 쫄깃한 콜라겐 식감을 살린 야식 대표 메뉴입니다.", mainIng: "돼지 앞족, 생강, 마늘, 대파, 양파", sauce: "진간장, 흑설탕, 맛술, 팔각, 계피, 새우젓", color: { redRatio: 0.15, greenRatio: 0.05, yellowRatio: 0.25, darkRatio: 0.55 } },
+            { name: "오징어볶음", cat: "고기·요리", emoji: "🦑", desc: "쫄깃한 오징어와 아삭한 양배추, 양파를 매콤한 고추장 양념에 센 불로 빠르게 볶아낸 별미 반찬입니다.", mainIng: "오징어, 양배추, 양파, 당근, 대파", sauce: "고추장, 고춧가루, 간장, 설탕, 다진 마늘, 참기름", color: { redRatio: 0.65, greenRatio: 0.1, yellowRatio: 0.1, darkRatio: 0.1 } },
+            { name: "낙지볶음", cat: "고기·요리", emoji: "🐙", desc: "탱글탱글한 낙지를 화끈하게 매운 양념에 볶아 콩나물, 소면과 함께 비벼 먹는 스트레스 해소 매운 요리입니다.", mainIng: "손질 낙지, 양파, 대파, 콩나물, 소면", sauce: "고춧가루, 고추장, 간장, 설탕, 다진 마늘, 청양고추", color: { redRatio: 0.7, greenRatio: 0.1, yellowRatio: 0.1, darkRatio: 0.1 } },
+            { name: "해물파전", cat: "고기·요리", emoji: "🥞", desc: "쪽파와 오징어, 새우, 바지락을 반죽에 듬뿍 넣고 노릇바삭하게 부쳐낸 비 오는 날 최고의 전통 전 요리입니다.", mainIng: "쪽파, 오징어, 새우, 부침가루, 계란", sauce: "초간장(간장+식초+고춧가루)", color: { redRatio: 0.15, greenRatio: 0.45, yellowRatio: 0.3, darkRatio: 0.1 } },
+            { name: "김치전", cat: "고기·요리", emoji: "🥞", desc: "잘 익은 신김치를 송송 썰어 바삭한 반죽에 버무려 기름에 노릇하게 지져낸 고소하고 매콤한 전입니다.", mainIng: "신김치, 부침가루, 튀김가루, 양파, 오징어", sauce: "김치국물, 식용유, 초간장", color: { redRatio: 0.55, greenRatio: 0.05, yellowRatio: 0.3, darkRatio: 0.1 } },
+            { name: "감자전", cat: "고기·요리", emoji: "🥔", desc: "생감자를 곱게 갈아 감자 전분과 함께 쫀득하고 바삭하게 부쳐낸 담백하고 고소한 강원도 향토 음식입니다.", mainIng: "감자, 양파, 청양고추, 소금", sauce: "식용유, 양파초간장", color: { redRatio: 0.05, greenRatio: 0.1, yellowRatio: 0.75, darkRatio: 0.1 } },
+            { name: "동그랑땡", cat: "고기·요리", emoji: "🧆", desc: "다진 돼지고기와 두부, 채소를 곱게 치대어 동그랗게 빚은 뒤 밀가루와 계란물을 입혀 노릇하게 부친 완자전입니다.", mainIng: "다진 돼지고기, 두부, 당근, 양파, 부추, 계란", sauce: "소금, 후추, 다진 마늘, 참기름", color: { redRatio: 0.1, greenRatio: 0.15, yellowRatio: 0.65, darkRatio: 0.1 } },
+            { name: "계란말이", cat: "고기·요리", emoji: "🥚", desc: "곱게 푼 계란에 다진 당근과 대파를 넣고 팬에서 도톰하고 폭신하게 돌돌 말아낸 국민 반찬입니다.", mainIng: "계란, 당근, 대파, 소금", sauce: "식용유, 케첩", color: { redRatio: 0.1, greenRatio: 0.1, yellowRatio: 0.75, darkRatio: 0.05 } },
+            { name: "계란찜", cat: "고기·요리", emoji: "🍮", desc: "뚝배기에 계란과 육수를 넣고 보글보글 끓여 구름처럼 폭신하고 부드럽게 부풀어 오른 따뜻한 반찬입니다.", mainIng: "계란, 멸치육수(또는 물), 대파, 당근", sauce: "새우젓, 맛술, 참기름, 통깨", color: { redRatio: 0.05, greenRatio: 0.1, yellowRatio: 0.8, darkRatio: 0.05 } },
+            { name: "두부조림", cat: "고기·요리", emoji: "🟫", desc: "노릇하게 부친 두부에 매콤짭짤한 대파 간장 양념장을 끼얹어 자작하게 졸여낸 든든한 밑반찬입니다.", mainIng: "부침용 두부, 대파, 양파", sauce: "진간장, 고춧가루, 설탕, 다진 마늘, 들기름", color: { redRatio: 0.4, greenRatio: 0.15, yellowRatio: 0.35, darkRatio: 0.1 } },
+            { name: "감자조림", cat: "고기·요리", emoji: "🥔", desc: "한입 크기로 썬 감자를 달콤짭짤한 간장 물엿 양념에 윤기 나게 졸여낸 남녀노소 좋아하는 도시락 반찬입니다.", mainIng: "감자, 양파, 당근, 꽈리고추", sauce: "진간장, 설탕, 물엿, 다진 마늘, 참기름, 통깨", color: { redRatio: 0.05, greenRatio: 0.1, yellowRatio: 0.45, darkRatio: 0.4 } },
+            { name: "멸치볶음", cat: "고기·요리", emoji: "🐟", desc: "바삭하게 볶은 잔멸치와 견과류를 달콤고소한 간장 올리고당 시럽에 버무려낸 칼슘 가득 밑반찬입니다.", mainIng: "잔멸치, 아몬드 슬라이스, 호두, 꽈리고추", sauce: "진간장, 올리고당, 설탕, 맛술, 마요네즈, 통깨", color: { redRatio: 0.05, greenRatio: 0.1, yellowRatio: 0.55, darkRatio: 0.3 } },
+            { name: "진미채볶음", cat: "고기·요리", emoji: "🦑", desc: "부드럽게 불린 오징어채를 마요네즈와 매콤달콤한 고추장 양념에 무쳐 촉촉하고 쫄깃하게 만든 반찬입니다.", mainIng: "진미채(오징어채), 마요네즈", sauce: "고추장, 고춧가루, 올리고당, 간장, 다진 마늘, 참기름", color: { redRatio: 0.65, greenRatio: 0.05, yellowRatio: 0.2, darkRatio: 0.1 } },
+            { name: "어묵볶음", cat: "고기·요리", emoji: "🍢", desc: "쫄깃한 사각어묵과 양파, 당근, 피망을 달콤짭짤한 간장 양념에 볶아낸 초간단 인기 반찬입니다.", mainIng: "사각어묵, 양파, 당근, 대파", sauce: "진간장, 올리고당, 설탕, 다진 마늘, 참기름, 통깨", color: { redRatio: 0.1, greenRatio: 0.1, yellowRatio: 0.55, darkRatio: 0.25 } },
+            { name: "소시지야채볶음", cat: "고기·요리", emoji: "🌭", desc: "칼집 낸 비엔나소시지와 파프리카, 양파를 새콤달콤한 케첩 소스에 볶아낸 아이들 최고 인기 반찬입니다.", mainIng: "비엔나소시지, 양파, 파프리카, 브로콜리", sauce: "토마토케첩, 굴소스, 올리고당, 다진 마늘, 후추", color: { redRatio: 0.55, greenRatio: 0.15, yellowRatio: 0.2, darkRatio: 0.1 } },
+            { name: "김치볶음밥", cat: "밥·면", emoji: "🍳", desc: "송송 썬 신김치와 스팸을 달달 볶다가 밥을 넣어 고슬고슬하게 볶고 반숙 계란 프라이를 얹은 국민 한 그릇 식사입니다.", mainIng: "신김치, 밥, 스팸(또는 베이컨), 계란, 대파", sauce: "고춧가루, 진간장, 설탕, 참기름, 김가루", color: { redRatio: 0.55, greenRatio: 0.05, yellowRatio: 0.25, darkRatio: 0.15 } },
+            { name: "오므라이스", cat: "밥·면", emoji: "🍛", desc: "다진 채소와 햄을 케첩에 볶은 볶음밥 위에 부드럽고 촉촉한 계란 이불을 덮어 소스를 뿌린 인기 양식풍 한식입니다.", mainIng: "밥, 계란, 양파, 당근, 햄, 버터", sauce: "케첩, 굴소스, 돈가스소스, 우유", color: { redRatio: 0.25, greenRatio: 0.05, yellowRatio: 0.65, darkRatio: 0.05 } },
+            { name: "카레라이스", cat: "밥·면", emoji: "🍛", desc: "큼직하게 썬 감자, 당근, 양파, 돼지고기를 볶아 진한 카레 소스를 끓여 따뜻한 밥에 부어 먹는 든든한 한 끼입니다.", mainIng: "카레가루, 감자, 당근, 양파, 돼지고기, 밥", sauce: "버터, 케첩 반 스푼, 후추", color: { redRatio: 0.1, greenRatio: 0.05, yellowRatio: 0.75, darkRatio: 0.1 } },
+            { name: "짜장밥", cat: "밥·면", emoji: "🍛", desc: "춘장을 기름에 볶아 돼지고기와 양파, 양배추, 감자를 넣고 걸쭉하게 끓여낸 고소한 중화풍 덮밥입니다.", mainIng: "춘장, 돼지고기, 양파, 양배추, 감자, 밥, 계란", sauce: "식용유, 설탕, 굴소스, 전분물", color: { redRatio: 0.05, greenRatio: 0.05, yellowRatio: 0.15, darkRatio: 0.75 } },
+            { name: "잔치국수", cat: "밥·면", emoji: "🍜", desc: "진하게 우린 멸치 육수에 삶은 소면을 말고 호박볶음, 계란 지단, 김가루를 올려 양념장으로 간해 먹는 국수입니다.", mainIng: "소면, 애호박, 당근, 계란, 김가루", sauce: "국물용 멸치, 다시마, 진간장, 고춧가루, 참기름", color: { redRatio: 0.1, greenRatio: 0.15, yellowRatio: 0.55, darkRatio: 0.2 } },
+            { name: "비빔국수", cat: "밥·면", emoji: "🍝", desc: "쫄깃하게 삶아 찬물에 헹군 소면을 새콤달콤매콤한 고추장 양념장과 아삭한 김치, 오이에 비벼 먹는 별미 국수입니다.", mainIng: "소면, 신김치, 오이, 삶은 계란", sauce: "고추장, 고춧가루, 식초, 설탕, 참기름, 통깨", color: { redRatio: 0.65, greenRatio: 0.15, yellowRatio: 0.15, darkRatio: 0.05 } },
+            { name: "칼국수", cat: "밥·면", emoji: "🍜", desc: "시원한 바지락 멸치 육수에 쫄깃한 칼국수 면과 애호박, 감자를 넣고 한소끔 끓여낸 따뜻하고 구수한 면 요리입니다.", mainIng: "칼국수 생면, 바지락, 애호박, 감자, 대파", sauce: "멸치육수, 국간장, 다진 마늘, 후추", color: { redRatio: 0.05, greenRatio: 0.15, yellowRatio: 0.65, darkRatio: 0.15 } },
+            { name: "수제비", cat: "밥·면", emoji: "🥣", desc: "찰지게 치댄 밀가루 반죽을 한입 크기로 얇게 떼어 멸치 감자 육수에 넣고 쫄깃하게 끓여낸 정겨운 전통 음식입니다.", mainIng: "밀가루(중력분), 감자, 애호박, 양파, 대파", sauce: "멸치 다시마 육수, 국간장, 다진 마늘, 참기름", color: { redRatio: 0.05, greenRatio: 0.15, yellowRatio: 0.65, darkRatio: 0.15 } },
+            { name: "물냉면", cat: "밥·면", emoji: "🧊", desc: "살얼음 동동 띄운 시원한 동치미·소고기 육수에 쫄깃한 메밀면을 말고 배, 오이, 삶은 계란을 얹은 여름 대표 별미입니다.", mainIng: "냉면 사리, 시판 냉면육수, 배, 오이, 무절임, 삶은 계란", sauce: "연겨자, 식초", color: { redRatio: 0.1, greenRatio: 0.2, yellowRatio: 0.4, darkRatio: 0.3 } },
+            { name: "비빔냉면", cat: "밥·면", emoji: "🌶️", desc: "탱글탱글한 냉면 사리에 과일을 갈아 넣은 매콤달콤한 숙성 비빔장과 수육, 오이채를 얹어 비벼 먹는 별미입니다.", mainIng: "냉면 사리, 오이, 배, 삶은 계란, 무절임", sauce: "고추장, 고춧가루, 배즙, 식초, 설탕, 참기름", color: { redRatio: 0.65, greenRatio: 0.15, yellowRatio: 0.1, darkRatio: 0.1 } },
+            { name: "콩국수", cat: "밥·면", emoji: "🥛", desc: "삶은 백태(메주콩)와 볶은 깨를 곱게 갈아 만든 고소하고 진한 차가운 콩물에 소면을 말아 먹는 여름 보양 면요리입니다.", mainIng: "메주콩(또는 두유+견과류), 소면, 오이, 방울토마토", sauce: "볶은 참깨, 땅콩버터, 소금", color: { redRatio: 0.05, greenRatio: 0.15, yellowRatio: 0.75, darkRatio: 0.05 } },
+            { name: "라면", cat: "밥·면", emoji: "🍜", desc: "끓는 물에 면과 스프, 대파, 계란을 넣고 꼬들꼬들하게 끓여낸 대한민국 국민 야식이자 간편식입니다.", mainIng: "봉지라면, 계란, 대파, 청양고추", sauce: "라면 스프, 후추", color: { redRatio: 0.55, greenRatio: 0.1, yellowRatio: 0.3, darkRatio: 0.05 } },
+            { name: "만둣국", cat: "국·찌개", emoji: "🥟", desc: "진한 사골 또는 멸치 육수에 속이 꽉 찬 고기·김치만두와 계란 지단, 김가루를 넣고 끓인 설날·겨울철 대표 국물입니다.", mainIng: "왕만두, 사골육수, 계란, 대파, 김가루", sauce: "국간장, 다진 마늘, 후추", color: { redRatio: 0.1, greenRatio: 0.1, yellowRatio: 0.65, darkRatio: 0.15 } },
+            { name: "떡국", cat: "국·찌개", emoji: "🍲", desc: "맑고 깊은 소고기 양지 육수에 쫄깃한 가래떡을 넣고 끓여 계란 지단과 김가루를 올린 설날의 상징적인 음식입니다.", mainIng: "떡국떡, 소고기 양지, 계란, 대파, 김가루", sauce: "국간장, 다진 마늘, 참기름, 후추", color: { redRatio: 0.05, greenRatio: 0.1, yellowRatio: 0.7, darkRatio: 0.15 } },
+            { name: "김치말이국수", cat: "밥·면", emoji: "🍜", desc: "시원한 김치 국물과 멸치 육수를 섞어 살얼음을 띄우고 아삭한 신김치와 소면을 말아 먹는 새콤시원한 국수입니다.", mainIng: "소면, 신김치, 김치국물, 오이, 삶은 계란", sauce: "멸치육수, 설탕, 식초, 참기름, 통깨", color: { redRatio: 0.55, greenRatio: 0.15, yellowRatio: 0.25, darkRatio: 0.05 } },
+            { name: "호떡", cat: "간식·디저트", emoji: "🥞", desc: "쫄깃하게 발효한 반죽 속에 흑설탕과 계피가루, 견과류를 채워 기름에 노릇바삭하게 눌러 구운 겨울철 대표 길거리 간식입니다.", mainIng: "호떡 믹스(또는 밀가루+이스트), 흑설탕, 땅콩, 호두", sauce: "계피가루, 식용유", color: { redRatio: 0.1, greenRatio: 0.05, yellowRatio: 0.65, darkRatio: 0.2 } },
+            { name: "붕어빵", cat: "간식·디저트", emoji: "🐟", desc: "바삭하고 고소한 반죽 속에 달콤한 팥앙금이나 슈크림을 듬뿍 넣어 붕어 모양 틀에 구워낸 국민 겨울 간식입니다.", mainIng: "박력분, 찹쌀가루, 우유, 계란, 팥앙금(또는 슈크림)", sauce: "설탕, 베이킹파우더, 버터", color: { redRatio: 0.1, greenRatio: 0.05, yellowRatio: 0.65, darkRatio: 0.2 } },
+            { name: "탕후루", cat: "간식·디저트", emoji: "🍓", desc: "신선한 딸기나 샤인머스캣을 꼬치에 꽂아 투명하고 바삭한 설탕 시럽을 얇게 코팅해 유리알처럼 만든 달콤한 간식입니다.", mainIng: "딸기, 샤인머스캣, 귤, 나무꼬치", sauce: "설탕, 물(2:1 비율)", color: { redRatio: 0.65, greenRatio: 0.2, yellowRatio: 0.1, darkRatio: 0.05 } },
+            { name: "약과", cat: "간식·디저트", emoji: "🍪", desc: "밀가루에 참기름과 꿀, 술을 넣고 반죽해 꽃 모양으로 빚어 기름에 튀긴 뒤 조청 시럽에 담가낸 쫀득꾸덕한 전통 한과입니다.", mainIng: "중력분, 참기름, 꿀, 소주(또는 맛술)", sauce: "조청, 물엿, 생강즙, 계피가루, 잣", color: { redRatio: 0.15, greenRatio: 0.05, yellowRatio: 0.55, darkRatio: 0.25 } },
+            { name: "화채", cat: "간식·디저트", emoji: "🍉", desc: "달콤한 수박과 여러 가지 과일을 한입 크기로 썰어 시원한 우유와 탄산음료(사이다)를 부어 먹는 여름철 대표 디저트입니다.", mainIng: "수박, 바나나, 블루베리, 후르츠칵테일, 얼음", sauce: "우유, 사이다, 연유", color: { redRatio: 0.55, greenRatio: 0.1, yellowRatio: 0.3, darkRatio: 0.05 } },
+            { name: "고구마맛탕", cat: "간식·디저트", emoji: "🍠", desc: "한입 크기로 썬 고구마를 노릇하게 튀긴 뒤 달콤하고 반짝이는 설탕·물엿 시럽에 버무려 겉바속촉으로 만든 간식입니다.", mainIng: "밤고구마, 식용유, 검은깨", sauce: "설탕, 올리고당(또는 물엿)", color: { redRatio: 0.1, greenRatio: 0.05, yellowRatio: 0.7, darkRatio: 0.15 } },
+            { name: "달고나", cat: "간식·디저트", emoji: "🍭", desc: "국자에 설탕을 녹인 뒤 식소다를 한 꼬집 넣어 부풀려 납작하게 누르고 모양 틀을 찍어내는 추억의 한국 전통 간식입니다.", mainIng: "백설탕, 베이킹소다(식소다)", sauce: "설탕, 소다", color: { redRatio: 0.1, greenRatio: 0.05, yellowRatio: 0.7, darkRatio: 0.15 } },
+            { name: "인절미토스트", cat: "간식·디저트", emoji: "🍞", desc: "바삭하게 구운 식빵 사이에 쫄깃한 인절미 떡과 고소한 콩가루, 달콤한 연유와 아몬드를 듬뿍 올린 카페 인기 디저트입니다.", mainIng: "식빵, 인절미 떡, 콩가루, 아몬드 슬라이스", sauce: "버터, 연유, 꿀", color: { redRatio: 0.05, greenRatio: 0.05, yellowRatio: 0.75, darkRatio: 0.15 } }
+        ];
+
+        // 카테고리별 대표 이미지 URL 매핑
+        const categoryImages = {
+            "국·찌개": "https://images.unsplash.com/photo-1628294895950-9805252327bc?auto=format&fit=crop&w=800&q=80",
+            "밥·면": "https://images.unsplash.com/photo-1553163147-622ab57be1c7?auto=format&fit=crop&w=800&q=80",
+            "고기·요리": "https://images.unsplash.com/photo-1583224964978-2257b960c3d3?auto=format&fit=crop&w=800&q=80",
+            "간식·디저트": "https://images.unsplash.com/photo-1635363638580-c2809d049eee?auto=format&fit=crop&w=800&q=80"
+        };
+
+        // 50개 추가 음식 데이터를 데이터베이스에 자동 등록 (초급/중급/고급 5단계 레시피 + 맞춤 Tip 생성)
+        additional50Foods.forEach(item => {
+            if (!recipeDatabase[item.name]) {
+                recipeDatabase[item.name] = {
+                    category: item.cat,
+                    emoji: item.emoji,
+                    description: item.desc,
+                    image: categoryImages[item.cat] || categoryImages["고기·요리"],
+                    keywords: [item.name, item.name.replace(/\s+/g, '')],
+                    colorProfile: item.color,
+                    levels: {
+                        easy: [
+                            { title: "1단계: 핵심 재료 손질하기", desc: `${item.mainIng}을(를) 흐르는 물에 깨끗이 씻은 뒤 먹기 좋은 크기로 썰어 준비합니다.`, tip: `초급 레시피에서는 복잡한 손질 대신 재료를 한입 크기로 일정하게 썰어두면 조리가 훨씬 쉬워요!` },
+                            { title: "2단계: 기본 양념장 만들기", desc: `볼에 ${item.sauce}을(를) 넣고 덩어리가 없도록 골고루 섞어 기본 양념을 완성합니다.`, tip: `양념을 미리 섞어 5분 정도 두면 재료들이 잘 어우러져 맛이 한층 부드러워집니다.` },
+                            { title: "3단계: 메인 재료 익히기", desc: `예열된 팬(또는 냄비)에 준비한 ${item.name} 주재료를 넣고 중불에서 타지 않게 익혀줍니다.`, tip: `불이 너무 세면 겉만 탈 수 있으니 중불을 유지하며 천천히 익혀주세요.` },
+                            { title: "4단계: 양념 넣고 어우러지게 조리", desc: `재료가 반쯤 익으면 만들어둔 양념장과 부재료를 넣고 맛이 잘 배어들도록 조리합니다.`, tip: `간을 살짝 보았을 때 조금 싱겁다면 소금이나 간장을 반 스푼만 추가해 보세요.` },
+                            { title: "5단계: 그릇에 담아 맛있게 완성", desc: `재료가 모두 맛있게 익으면 불을 끄고 예쁜 그릇에 정갈하게 담아 ${item.name}을(를) 완성합니다.`, tip: `마지막에 통깨나 다진 대파를 살짝 올려주면 보기에도 훨씬 먹음직스럽습니다!` }
+                        ],
+                        medium: [
+                            { title: "1단계: 밑손질 및 잡내·불순물 제거", desc: `${item.mainIng}의 물기를 제거하고 각 재료의 특성에 맞게 밑간을 해 감칠맛의 기초를 잡습니다.`, tip: `재료의 물기를 키친타월로 꼼꼼히 제거해야 조리 시 물이 생기지 않고 간이 정확히 맞습니다.` },
+                            { title: "2단계: 황금비율 양념 숙성", desc: `${item.sauce}을(를) 정량대로 배합하여 풍미가 깊어지도록 10분간 숙성시킵니다.`, tip: `단맛과 짠맛의 균형을 맞추면 전문점 부럽지 않은 정석의 맛을 낼 수 있습니다.` },
+                            { title: "3단계: 불 조절과 1차 조리", desc: `주재료를 먼저 센 불에서 겉면을 코팅하듯 익혀 육즙과 식감을 살아나게 만듭니다.`, tip: `처음에 센 불로 겉면을 익혀주면 재료 본연의 고소한 풍미가 극대화됩니다.` },
+                            { title: "4단계: 양념 배합 및 중약불 조리", desc: `숙성된 양념장과 부재료를 순서대로 투입하고 중약불에서 속까지 깊은 맛이 배어들도록 조리합니다.`, tip: `익는 시간이 오래 걸리는 재료부터 먼저 넣어야 모든 재료의 식감이 완벽하게 맞아떨어집니다.` },
+                            { title: "5단계: 풍미 마무리 및 플레이팅", desc: `불을 끄기 직전 향신 채소나 참기름·깨를 더해 향을 살리고 그릇에 담아 완성합니다.`, tip: `따뜻할 때 바로 즐기면 ${item.name} 특유의 깊은 풍미를 제대로 느낄 수 있습니다.` }
+                        ],
+                        hard: [
+                            { title: "1단계: 최상급 재료 선별 및 정밀 손질", desc: `${item.mainIng}을(를) 결 방향과 두께를 계산해 정교하게 손질하고, 천연 재료로 육수 또는 밑간을 준비합니다.`, tip: `재료의 두께와 크기를 일정하게 맞추는 것이 장인 레시피의 첫걸음입니다.` },
+                            { title: "2단계: 특제 비법 양념 베이스 제조", desc: `${item.sauce}에 천연 과일즙 또는 우려낸 육수를 더해 깊고 은은한 감칠맛의 비법 양념을 완성합니다.`, tip: `양념을 한 번 숙성시켜 사용하면 날카로운 맛이 사라지고 입에 착 감기는 감칠맛이 납니다.` },
+                            { title: "3단계: 다단계 화력 제어 조리", desc: `강불로 불향과 코팅을 입힌 뒤 중불과 약불을 오가며 재료의 수분과 농도를 정밀하게 조절합니다.`, tip: `조리 중간에 국물이나 소스를 재료 위로 끼얹어가며 익히면 윤기와 간이 완벽해집니다.` },
+                            { title: "4단계: 식감 레이어링 및 부재료 조화", desc: `아삭한 채소와 쫄깃한 주재료의 식감 대비가 살아나도록 시간차를 두어 마지막 부재료를 투입합니다.`, tip: `잔열을 이용해 마무리하면 채소의 색감과 아삭함이 끝까지 살아있습니다.` },
+                            { title: "5단계: 한식 상차림 고명 플레이팅", desc: `정갈한 그릇에 ${item.name}을(를) 담아내고 황백 지단, 잣가루, 실고추 등 고명을 올려 품격 있게 완성합니다.`, tip: `어울리는 곁들임 반찬이나 차와 함께 내면 완벽한 한 상 차림이 됩니다.` }
+                        ]
+                    }
+                };
+            }
+        });
+
+        // ==========================================
+        // 3. 요청 5: Tone.js 기반 경쾌한 K-POP 스타일 신스팝 배경음악 (BGM) 엔진
+        // ==========================================
+        let isBgmPlaying = false;
+        let bgmSequence = null;
+        let bgmBassLoop = null;
+        let bgmDrumLoop = null;
+        let polySynth = null;
+        let bassSynth = null;
+        let drumSynth = null;
+
+        async function toggleKpopBgm() {
+            try {
+                if (typeof Tone === 'undefined') {
+                    showMessage("오디오 엔진을 불러오는 중입니다. 잠시 후 다시 눌러주세요.");
+                    return;
+                }
+
+                if (!isBgmPlaying) {
+                    await Tone.start();
+                    startKpopMusic();
+                    isBgmPlaying = true;
+                    document.getElementById('bgmIcon').textContent = '⏸️';
+                    document.getElementById('bgmLabel').textContent = 'K-POP 재생중';
+                    document.getElementById('bgmEq').classList.remove('hidden');
+                    document.getElementById('bgmEq').classList.add('flex');
+                    document.getElementById('bgmToggleBtn').classList.add('bg-[#FEF08A]', 'border-[#EAB308]');
+                } else {
+                    stopKpopMusic();
+                    isBgmPlaying = false;
+                    document.getElementById('bgmIcon').textContent = '🎵';
+                    document.getElementById('bgmLabel').textContent = 'K-POP';
+                    document.getElementById('bgmEq').classList.add('hidden');
+                    document.getElementById('bgmEq').classList.remove('flex');
+                    document.getElementById('bgmToggleBtn').classList.remove('bg-[#FEF08A]', 'border-[#EAB308]');
+                }
+            } catch (err) {
+                console.error("BGM 재생 오류:", err);
+                showMessage("배경음악 재생을 위해 화면을 한 번 클릭한 뒤 다시 눌러주세요.");
+            }
+        }
+
+        function startKpopMusic() {
+            // 기존 루프 정리
+            stopKpopMusic();
+
+            // 1. 밝고 청량한 K-POP 신스 리드 & 코드 사운드 (뉴진스/아이브 스타일의 통통 튀는 신스팝 멜로디)
+            polySynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.02, decay: 0.2, sustain: 0.25, release: 0.5 },
+                volume: -14
+            }).toDestination();
+
+            // 2. 리드미컬한 K-POP 펑키 베이스
+            bassSynth = new Tone.MonoSynth({
+                oscillator: { type: "sine" },
+                envelope: { attack: 0.01, decay: 0.15, sustain: 0.3, release: 0.2 },
+                volume: -12
+            }).toDestination();
+
+            // 3. 경쾌한 팝 킥/스네어 비트
+            drumSynth = new Tone.MembraneSynth({
+                pitchDecay: 0.03,
+                octaves: 4,
+                volume: -16
+            }).toDestination();
+
+            Tone.Transport.bpm.value = 118; // 상큼한 K-POP 댄스팝 템포
+
+            // 경쾌한 K-POP 코드 & 멜로디 패턴 (Fmaj7 - Em7 - Dm7 - Cmaj7 진행)
+            const kpopMelody = [
+                { time: "0:0:0", note: ["F4", "A4", "C5", "E5"], dur: "8n" },
+                { time: "0:0:2", note: "G5", dur: "16n" },
+                { time: "0:1:0", note: "E5", dur: "8n" },
+                { time: "0:1:2", note: "C5", dur: "8n" },
+                { time: "0:2:0", note: ["E4", "G4", "B4", "D5"], dur: "8n" },
+                { time: "0:2:2", note: "E5", dur: "16n" },
+                { time: "0:3:0", note: "D5", dur: "8n" },
+                { time: "0:3:2", note: "B4", dur: "8n" },
+
+                { time: "1:0:0", note: ["D4", "F4", "A4", "C5"], dur: "8n" },
+                { time: "1:0:2", note: "E5", dur: "16n" },
+                { time: "1:1:0", note: "C5", dur: "8n" },
+                { time: "1:1:2", note: "A4", dur: "8n" },
+                { time: "1:2:0", note: ["C4", "E4", "G4", "B4"], dur: "8n" },
+                { time: "1:2:2", note: "D5", dur: "16n" },
+                { time: "1:3:0", note: "E5", dur: "8n" },
+                { time: "1:3:2", note: "G5", dur: "8n" }
+            ];
+
+            bgmSequence = new Tone.Part((time, value) => {
+                polySynth.triggerAttackRelease(value.note, value.dur, time);
+            }, kpopMelody);
+            bgmSequence.loop = true;
+            bgmSequence.loopEnd = "2m";
+            bgmSequence.start(0);
+
+            // 베이스 라인
+            const bassNotes = [
+                { time: "0:0:0", note: "F2" }, { time: "0:0:3", note: "F2" }, { time: "0:1:2", note: "F3" },
+                { time: "0:2:0", note: "E2" }, { time: "0:2:3", note: "E2" }, { time: "0:3:2", note: "E3" },
+                { time: "1:0:0", note: "D2" }, { time: "1:0:3", note: "D2" }, { time: "1:1:2", note: "D3" },
+                { time: "1:2:0", note: "C2" }, { time: "1:2:3", note: "G2" }, { time: "1:3:2", note: "C3" }
+            ];
+            bgmBassLoop = new Tone.Part((time, value) => {
+                bassSynth.triggerAttackRelease(value.note, "16n", time);
+            }, bassNotes);
+            bgmBassLoop.loop = true;
+            bgmBassLoop.loopEnd = "2m";
+            bgmBassLoop.start(0);
+
+            // 4비트 팝 드럼 킥
+            bgmDrumLoop = new Tone.Loop((time) => {
+                drumSynth.triggerAttackRelease("C1", "8n", time);
+            }, "4n");
+            bgmDrumLoop.start(0);
+
+            Tone.Transport.start();
+        }
+
+        function stopKpopMusic() {
+            if (typeof Tone !== 'undefined') {
+                Tone.Transport.stop();
+                Tone.Transport.cancel();
+            }
+            if (bgmSequence) { bgmSequence.dispose(); bgmSequence = null; }
+            if (bgmBassLoop) { bgmBassLoop.dispose(); bgmBassLoop = null; }
+            if (bgmDrumLoop) { bgmDrumLoop.dispose(); bgmDrumLoop = null; }
+            if (polySynth) { polySynth.dispose(); polySynth = null; }
+            if (bassSynth) { bassSynth.dispose(); bassSynth = null; }
+            if (drumSynth) { drumSynth.dispose(); drumSynth = null; }
+        }
+
+        // ==========================================
+        // 4. 앱 상태 관리 변수 및 검색 기록 로드
+        // ==========================================
+        let currentFoodName = "";
+        let currentDifficulty = "easy";
+        let currentStepIndex = 0;
+        let isOpenedFromCamera = false;
+        let uploadedPhotoDataUrl = "";
+        let currentSelectedCategory = "전체";
+        let searchHistory = JSON.parse(localStorage.getItem('kfood_search_history')) || [];
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderSearchHistory();
+            renderAllFoodChips('전체');
+            populateManualFoodSelect();
+        });
+
+        function populateManualFoodSelect() {
+            const select = document.getElementById('manualFoodSelect');
+            if (!select) return;
+            select.innerHTML = '';
+            Object.keys(recipeDatabase).forEach(food => {
+                const option = document.createElement('option');
+                option.value = food;
+                option.textContent = `${recipeDatabase[food].emoji} ${food}`;
+                select.appendChild(option);
+            });
+        }
+
+        // 카테고리별 62가지 음식 칩 렌더링
+        function filterFoodCategory(category) {
+            currentSelectedCategory = category;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.textContent.trim() === category || (category === '고기·요리' && btn.textContent.trim() === '요리') || (category === '간식·디저트' && btn.textContent.trim() === '간식')) {
+                    btn.className = "cat-btn px-2 py-0.5 rounded-full bg-[#FACC15] text-stone-900 font-bold";
+                } else {
+                    btn.className = "cat-btn px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 hover:bg-amber-100";
+                }
+            });
+            renderAllFoodChips(category);
+        }
+
+        function renderAllFoodChips(category) {
+            const container = document.getElementById('allFoodChipsContainer');
+            const badge = document.getElementById('foodCountBadge');
+            if (!container) return;
+
+            container.innerHTML = '';
+            const allFoods = Object.keys(recipeDatabase);
+            const filtered = category === '전체'
+                ? allFoods
+                : allFoods.filter(food => recipeDatabase[food].category === category);
+
+            if (badge) badge.textContent = filtered.length;
+
+            filtered.forEach(food => {
+                const data = recipeDatabase[food];
+                const btn = document.createElement('button');
+                btn.className = "px-2.5 py-1 bg-white hover:bg-amber-100 border border-amber-200 rounded-xl text-xs text-stone-700 font-medium transition shadow-2xs flex items-center gap-1";
+                btn.innerHTML = `<span>${data.emoji}</span><span>${food}</span>`;
+                btn.onclick = () => {
+                    isOpenedFromCamera = false;
+                    addSearchHistory(food);
+                    openFoodIntro(food);
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // ==========================================
+        // 5. 화면 전환 및 메시지 알림 함수
+        // ==========================================
+        function showMessage(text) {
+            const box = document.getElementById('messageBox');
+            const msgText = document.getElementById('messageText');
+            msgText.textContent = text;
+            box.classList.remove('hidden');
+        }
+
+        function hideMessage() {
+            document.getElementById('messageBox').classList.add('hidden');
+        }
+
+        function switchScreen(screenId) {
+            hideMessage();
+            const screens = ['screen-home', 'screen-food-intro', 'screen-analyzing', 'screen-recipe'];
+            screens.forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function goHome() {
+            closeDifficultyModal();
+            isOpenedFromCamera = false;
+            uploadedPhotoDataUrl = "";
+            document.getElementById('searchInput').value = '';
+            renderSearchHistory();
+            switchScreen('screen-home');
+        }
+
+        // ==========================================
+        // 6. 요청 2: 검색 기록 관리 (저장, 렌더링, 삭제)
+        // ==========================================
+        function addSearchHistory(foodName) {
+            searchHistory = searchHistory.filter(item => item !== foodName);
+            searchHistory.unshift(foodName);
+            if (searchHistory.length > 8) {
+                searchHistory.pop();
+            }
+            localStorage.setItem('kfood_search_history', JSON.stringify(searchHistory));
+            renderSearchHistory();
+        }
+
+        function renderSearchHistory() {
+            const container = document.getElementById('searchHistoryContainer');
+            const list = document.getElementById('searchHistoryList');
+            if (!container || !list) return;
+
+            if (searchHistory.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            list.innerHTML = '';
+            searchHistory.forEach(food => {
+                if (!recipeDatabase[food]) return;
+                const btn = document.createElement('button');
+                btn.className = "px-2.5 py-1 bg-[#FEF9C3] hover:bg-amber-200 border border-amber-300 rounded-full text-xs text-stone-800 font-medium transition flex items-center gap-1 shadow-2xs";
+                btn.innerHTML = `<span>${recipeDatabase[food].emoji}</span><span>${food}</span>`;
+                btn.onclick = () => {
+                    isOpenedFromCamera = false;
+                    addSearchHistory(food);
+                    openFoodIntro(food);
+                };
+                list.appendChild(btn);
+            });
+        }
+
+        function clearSearchHistory() {
+            searchHistory = [];
+            localStorage.removeItem('kfood_search_history');
+            renderSearchHistory();
+        }
+
+        // ==========================================
+        // 7. 음식 이름 검색 -> 음식 정보 확인 화면 -> 난이도 선택
+        // ==========================================
+        function handleSearch() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query) {
+                showMessage("검색할 음식 이름을 입력해 주세요!");
+                return;
+            }
+
+            const normalizedQuery = query.replace(/\s+/g, '');
+            let foundFood = null;
+
+            // 1차: 정확히 일치하는 음식 우선 검색
+            for (const [foodKey, data] of Object.entries(recipeDatabase)) {
+                const normalizedKey = foodKey.replace(/\s+/g, '');
+                if (normalizedKey === normalizedQuery || data.keywords.some(k => k.replace(/\s+/g, '') === normalizedQuery)) {
+                    foundFood = foodKey;
+                    break;
+                }
+            }
+
+            // 2차: 부분 포함 검색
+            if (!foundFood) {
+                for (const [foodKey, data] of Object.entries(recipeDatabase)) {
+                    const normalizedKey = foodKey.replace(/\s+/g, '');
+                    if (normalizedKey.includes(normalizedQuery) || normalizedQuery.includes(normalizedKey) || data.keywords.some(k => k.replace(/\s+/g, '').includes(normalizedQuery))) {
+                        foundFood = foodKey;
+                        break;
+                    }
+                }
+            }
+
+            if (!foundFood) {
+                goHome();
+                showMessage(`'${query}'에 대한 레시피가 없습니다. 다른 음식을 검색해 보세요!`);
+                return;
+            }
+
+            addSearchHistory(foundFood);
+            isOpenedFromCamera = false;
+            openFoodIntro(foundFood);
+        }
+
+        function openFoodIntro(foodName) {
+            currentFoodName = foodName;
+            const foodData = recipeDatabase[foodName];
+
+            document.getElementById('introCategoryBadge').textContent = `${foodData.category || '음식'} 정보 확인`;
+            document.getElementById('introFoodEmoji').textContent = foodData.emoji;
+            document.getElementById('introFoodName').textContent = foodName;
+            document.getElementById('introFoodDesc').textContent = foodData.description;
+            document.getElementById('introFoodFallbackEmoji').textContent = foodData.emoji;
+
+            const imgEl = document.getElementById('introFoodImg');
+            const fallbackEl = document.getElementById('introFoodFallback');
+            const cameraBadge = document.getElementById('photoSourceBadge');
+            const correctionBox = document.getElementById('cameraCorrectionBox');
+
+            imgEl.style.display = 'block';
+            fallbackEl.classList.add('hidden');
+
+            if (isOpenedFromCamera && uploadedPhotoDataUrl) {
+                imgEl.src = uploadedPhotoDataUrl;
+                cameraBadge.classList.remove('hidden');
+                correctionBox.classList.remove('hidden');
+                document.getElementById('manualFoodSelect').value = foodName;
+            } else {
+                imgEl.src = foodData.image;
+                cameraBadge.classList.add('hidden');
+                correctionBox.classList.add('hidden');
+            }
+
+            switchScreen('screen-food-intro');
+        }
+
+        function changeDetectedFood(newFoodName) {
+            if (!recipeDatabase[newFoodName]) return;
+            currentFoodName = newFoodName;
+            const foodData = recipeDatabase[newFoodName];
+            document.getElementById('introFoodEmoji').textContent = foodData.emoji;
+            document.getElementById('introFoodName').textContent = newFoodName;
+            document.getElementById('introFoodDesc').textContent = foodData.description;
+            addSearchHistory(newFoodName);
+        }
+
+        // ==========================================
+        // 8. 라디오 버튼으로 난이도 선택 (중간 변경 지원)
+        // ==========================================
+        let isChangingMidRecipe = false;
+
+        function openDifficultyModal(foodName, fromRecipeScreen = false) {
+            currentFoodName = foodName;
+            isChangingMidRecipe = fromRecipeScreen;
+            document.getElementById('modalFoodTitle').textContent = `${recipeDatabase[foodName].emoji} ${foodName}`;
+            
+            const radios = document.getElementsByName('difficulty');
+            for (const radio of radios) {
+                radio.checked = (radio.value === currentDifficulty);
+            }
+            
+            document.getElementById('difficulty-modal').classList.remove('hidden');
+        }
+
+        function closeDifficultyModal() {
+            document.getElementById('difficulty-modal').classList.add('hidden');
+        }
+
+        function confirmDifficultyAndStart() {
+            const radios = document.getElementsByName('difficulty');
+            for (const radio of radios) {
+                if (radio.checked) {
+                    currentDifficulty = radio.value;
+                    break;
+                }
+            }
+            closeDifficultyModal();
+
+            if (isChangingMidRecipe) {
+                const maxSteps = recipeDatabase[currentFoodName].levels[currentDifficulty].length;
+                if (currentStepIndex >= maxSteps) {
+                    currentStepIndex = maxSteps - 1;
+                }
+                renderRecipeStep();
+                const labels = { easy: "초급", medium: "중급", hard: "고급" };
+                showMessage(`난이도가 '${labels[currentDifficulty]}'(으)로 변경되었습니다!`);
+            } else {
+                startRecipeView();
+            }
+        }
+
+        // ==========================================
+        // 9. 카메라 촬영 시 픽셀 RGB 색채·질감 분석을 통한 음식 인식
+        // ==========================================
+        function triggerCamera() {
+            document.getElementById('cameraInput').click();
+        }
+
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            switchScreen('screen-analyzing');
+            
+            const previewContainer = document.getElementById('photoPreviewContainer');
+            const previewImg = document.getElementById('photoPreviewImg');
+            const analyzingBar = document.getElementById('analyzingBar');
+            const subtext = document.getElementById('analyzingSubtext');
+            const detailLog = document.getElementById('analyzingDetailLog');
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                uploadedPhotoDataUrl = e.target.result;
+                previewImg.src = uploadedPhotoDataUrl;
+                previewContainer.classList.remove('hidden');
+
+                const img = new Image();
+                img.onload = function() {
+                    const detectedFood = analyzeImagePixels(img, file.name);
+
+                    analyzingBar.style.width = '35%';
+                    subtext.textContent = "사진 속 음식의 색깔과 재료를 추출하고 있어요...";
+                    detailLog.textContent = "픽셀 RGB 색상 스펙트럼 분석 중...";
+
+                    setTimeout(() => {
+                        analyzingBar.style.width = '75%';
+                        subtext.textContent = "62가지 요리 데이터베이스와 대조하고 있습니다...";
+                        detailLog.textContent = `가장 일치하는 메뉴 매칭 완료 (${detectedFood})`;
+                    }, 850);
+
+                    setTimeout(() => {
+                        analyzingBar.style.width = '100%';
+                        isOpenedFromCamera = true;
+                        addSearchHistory(detectedFood);
+
+                        openFoodIntro(detectedFood);
+                        showMessage(`📸 카메라 분석 완료! 이 음식은 '${detectedFood}'입니다.`);
+
+                        event.target.value = '';
+                        analyzingBar.style.width = '30%';
+                    }, 1700);
+                };
+                img.src = uploadedPhotoDataUrl;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function analyzeImagePixels(imgElement, fileName) {
+            const foodKeys = Object.keys(recipeDatabase);
+            for (const key of foodKeys) {
+                if (fileName.includes(key)) return key;
+                if (recipeDatabase[key].keywords.some(k => fileName.includes(k))) return key;
+            }
+
+            try {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const size = 64;
+                canvas.width = size;
+                canvas.height = size;
+                ctx.drawImage(imgElement, 0, 0, size, size);
+
+                const imageData = ctx.getImageData(0, 0, size, size).data;
+                let redCount = 0, greenCount = 0, yellowCount = 0, darkCount = 0;
+                const totalPixels = size * size;
+
+                for (let i = 0; i < imageData.length; i += 4) {
+                    const r = imageData[i];
+                    const g = imageData[i + 1];
+                    const b = imageData[i + 2];
+
+                    if (r < 75 && g < 75 && b < 75) {
+                        darkCount++;
+                    } else if (r > 150 && r > g * 1.4 && r > b * 1.4) {
+                        redCount++;
+                    } else if (g > r * 1.1 && g > b * 1.15) {
+                        greenCount++;
+                    } else if (r > 140 && g > 120 && b < 110) {
+                        yellowCount++;
+                    }
+                }
+
+                const currentProfile = {
+                    redRatio: redCount / totalPixels,
+                    greenRatio: greenCount / totalPixels,
+                    yellowRatio: yellowCount / totalPixels,
+                    darkRatio: darkCount / totalPixels
+                };
+
+                let bestMatch = "김치찌개";
+                let minDistance = Infinity;
+
+                for (const [foodName, data] of Object.entries(recipeDatabase)) {
+                    const p = data.colorProfile;
+                    const dist = Math.sqrt(
+                        Math.pow(currentProfile.redRatio - p.redRatio, 2) +
+                        Math.pow(currentProfile.greenRatio - p.greenRatio, 2) +
+                        Math.pow(currentProfile.yellowRatio - p.yellowRatio, 2) +
+                        Math.pow(currentProfile.darkRatio - p.darkRatio, 2)
+                    );
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                        bestMatch = foodName;
+                    }
+                }
+                return bestMatch;
+            } catch (err) {
+                return "김치찌개";
+            }
+        }
+
+        // ==========================================
+        // 10. 화면 2: 레시피 단계 이동 (이전/다음 버튼) 및 진행 바
+        // ==========================================
+        function startRecipeView() {
+            currentStepIndex = 0;
+            switchScreen('screen-recipe');
+            renderRecipeStep();
+        }
+
+        function renderRecipeStep() {
+            const foodData = recipeDatabase[currentFoodName];
+            const steps = foodData.levels[currentDifficulty];
+            const totalSteps = steps.length;
+            const step = steps[currentStepIndex];
+
+            const difficultyLabels = {
+                easy: "초급",
+                medium: "중급",
+                hard: "고급"
+            };
+
+            document.getElementById('recipeEmoji').textContent = foodData.emoji;
+            document.getElementById('recipeTitle').textContent = currentFoodName;
+            document.getElementById('recipeDifficultyBadge').textContent = difficultyLabels[currentDifficulty];
+
+            const currentNumber = currentStepIndex + 1;
+            const percentage = (currentNumber / totalSteps) * 100;
+            document.getElementById('progressText').textContent = `${currentNumber} / ${totalSteps}`;
+            document.getElementById('progressBarFill').style.width = `${percentage}%`;
+
+            document.getElementById('stepTitle').textContent = step.title;
+            document.getElementById('stepDescription').textContent = step.desc;
+            document.getElementById('stepTip').textContent = step.tip;
+
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+
+            prevBtn.disabled = (currentStepIndex === 0);
+            nextBtn.disabled = (currentStepIndex === totalSteps - 1);
+        }
+
+        function prevStep() {
+            if (currentStepIndex > 0) {
+                currentStepIndex--;
+                renderRecipeStep();
+            }
+        }
+
+        function nextStep() {
+            const totalSteps = recipeDatabase[currentFoodName].levels[currentDifficulty].length;
+            if (currentStepIndex < totalSteps - 1) {
+                currentStepIndex++;
+                renderRecipeStep();
+            }
+        }
+    </script>
+</body>
+</html>

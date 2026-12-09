@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>트리스마스 (Treestmas) - 3D 트리 & 일정</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 귀여운 느낌과 가독성을 위한 Noto Sans KR & Jua 폰트 -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons (깔끔한 아이콘) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Three.js (3D 시뮬레이션용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            /* 차분한 분위기의 하얀색/파란색 파스텔 톤 배경 */
+            background-color: #F0F9FF; 
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-cute {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 눈 내리는 애니메이션 효과 (하얀 톤에 맞춤) */
+        @keyframes snowfall {
+            0% { transform: translateY(-10px) translateX(0); opacity: 0.8; }
+            50% { transform: translateY(50vh) translateX(15px); opacity: 0.9; }
+            100% { transform: translateY(100vh) translateX(-10px); opacity: 0; }
+        }
+        .snowflake {
+            position: absolute;
+            color: #FFFFFF;
+            font-size: 14px;
+            pointer-events: none;
+            animation: snowfall linear infinite;
+            text-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
+        }
+        /* 바텀 시트 부드러운 슬라이드 애니메이션 */
+        .bottom-sheet {
+            transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+        .bottom-sheet.closed {
+            transform: translateY(100%);
+        }
+        .bottom-sheet.open {
+            transform: translateY(0);
+        }
+        /* 코인 부족 시 흔들림 애니메이션 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+        /* 커스텀 탭 활성화 스타일 (파스텔 블루 포인트) */
+        .tab-active {
+            border-bottom: 3px solid #3B82F6;
+            color: #1E3A8A;
+            font-weight: bold;
+            background-color: #ffffff;
+        }
+        .tab-inactive {
+            color: #94A3B8;
+            border-bottom: 3px solid transparent;
+            background-color: #F8FAFC;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center bg-slate-200 overflow-hidden">
+
+    <!-- 모바일 앱 컨테이너 -->
+    <div class="w-full max-w-md bg-[#F4F9FA] min-h-screen relative flex flex-col overflow-hidden shadow-2xl border-x border-sky-100">
+        
+        <!-- 상단 플로팅 버튼들 (헤더 대체) -->
+        <div class="absolute top-5 left-4 z-40">
+            <div id="coin-badge" class="bg-white/90 backdrop-blur-md border border-sky-200 px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm transition-colors duration-300">
+                <span class="text-base">🪙</span>
+                <span id="coin-count" class="font-bold text-sm text-sky-700">3</span>
+            </div>
+        </div>
+        <div class="absolute top-5 right-4 z-40">
+            <button id="open-shop-btn" class="bg-blue-500/90 backdrop-blur-md hover:bg-blue-600 active:scale-95 text-white px-3.5 py-1.5 rounded-xl font-cute text-sm shadow-md flex items-center gap-1.5 transition border border-blue-400">
+                <i data-lucide="store" class="w-4 h-4"></i> 상점
+            </button>
+        </div>
+
+        <!-- 알림 토스트 -->
+        <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-sm pointer-events-none flex flex-col items-center gap-2"></div>
+
+        <!-- [탭 1: 홈 & 전체 트리 배경] -->
+        <section id="view-home" class="absolute inset-0 w-full h-full flex flex-col">
+            
+            <!-- 3D 트리스마스 트리 영역 (전체 배경) -->
+            <div id="tree-canvas-container" class="absolute inset-0 w-full h-full z-0 touch-none cursor-grab active:cursor-grabbing bg-gradient-to-b from-sky-50 to-[#E0F2FE]"></div>
+            
+            <div id="snow-container" class="absolute inset-0 pointer-events-none z-10"></div>
+            
+            <!-- 트리에 달린 달력 (3D 회전과 연동됨) -->
+            <div id="calendar-perspective-wrapper" class="absolute inset-0 pointer-events-none z-20 flex items-center justify-center" style="perspective: 800px;">
+                <div id="tree-calendar-board" class="bg-white/85 backdrop-blur-md p-4 rounded-3xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.2)] border border-white pointer-events-auto transform-gpu flex flex-col transition-transform w-11/12 max-w-[300px]">
+                    <div class="flex items-center justify-between mb-3 w-full">
+                        <button id="prev-month-btn" class="p-1.5 rounded-lg hover:bg-sky-100 text-sky-600 transition"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+                        <h2 id="calendar-month-label" class="font-cute text-xl text-slate-700 drop-shadow-sm">2026년 12월</h2>
+                        <button id="next-month-btn" class="p-1.5 rounded-lg hover:bg-sky-100 text-sky-600 transition"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+                    </div>
+                    <div class="grid grid-cols-7 w-full text-center text-[11px] font-bold text-slate-400 mb-2">
+                        <span class="text-red-400">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-blue-400">토</span>
+                    </div>
+                    <div id="calendar-grid" class="grid grid-cols-7 gap-1.5 w-full text-center text-sm">
+                        <!-- 달력 동적 생성 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 스와이프 안내 및 피드백 -->
+            <div class="absolute top-1/2 left-2 -translate-y-1/2 flex items-center pointer-events-none z-10 opacity-30">
+                <i data-lucide="chevron-left" class="w-8 h-8 text-sky-900 drop-shadow-md"></i>
+            </div>
+            <div class="absolute top-1/2 right-2 -translate-y-1/2 flex items-center pointer-events-none z-10 opacity-30">
+                <i data-lucide="chevron-right" class="w-8 h-8 text-sky-900 drop-shadow-md"></i>
+            </div>
+
+            <div id="swipe-feedback" class="absolute bottom-24 left-1/2 -translate-x-1/2 bg-slate-800/60 backdrop-blur-md text-white px-4 py-1.5 rounded-full text-xs font-bold opacity-0 transition-opacity z-20 pointer-events-none">
+                다음 날짜로 이동
+            </div>
+        </section>
+
+        <!-- [탭 2: 세부 일정 창 (상단 탭 구조 적용)] -->
+        <section id="view-schedule" class="hidden absolute inset-0 pt-20 pb-24 z-10 bg-slate-50/95 backdrop-blur-sm overflow-y-auto flex-col px-4">
+            
+            <!-- 상단 탭 헤더 -->
+            <div class="flex w-full rounded-2xl shadow-sm border border-sky-100 overflow-hidden mb-4 shrink-0">
+                <button onclick="switchSubTab('add')" id="subtab-add" class="flex-1 py-3 text-sm transition font-cute tab-active">
+                    일정 추가
+                </button>
+                <button onclick="switchSubTab('quest')" id="subtab-quest" class="flex-1 py-3 text-sm transition font-cute tab-inactive border-l border-sky-50">
+                    일일 퀘스트
+                </button>
+            </div>
+
+            <!-- 서브 탭 1: 일정 추가 -->
+            <div id="subview-add" class="space-y-4 pb-10">
+                <div class="bg-white rounded-2xl p-4 border border-sky-100 shadow-sm">
+                    <div class="flex items-center gap-2 mb-3">
+                        <i data-lucide="calendar-check" class="w-5 h-5 text-blue-500"></i>
+                        <h2 class="font-cute text-lg text-slate-700">선택된 날짜: <span id="selected-date-text" class="text-blue-600"></span></h2>
+                    </div>
+
+                    <!-- 일정 입력 폼 -->
+                    <form id="add-schedule-form" class="mt-2 space-y-2">
+                        <label class="block text-xs font-bold text-slate-500">새로운 일정 등록하기 (+2 코인)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="schedule-input" placeholder="일정을 입력하세요" required
+                                class="flex-1 bg-slate-50 border border-sky-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-blue-400 transition shadow-inner">
+                            <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-cute px-4 py-2.5 rounded-xl shadow-sm active:scale-95 transition flex items-center gap-1 shrink-0 border-b-2 border-blue-700">
+                                추가
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- 해당 날짜 일정 리스트 -->
+                <div class="bg-white rounded-2xl p-4 border border-sky-100 shadow-sm">
+                    <h3 class="font-cute text-base text-slate-700 mb-3 flex items-center gap-1.5">
+                        <i data-lucide="list-todo" class="w-5 h-5 text-sky-500"></i> 오늘의 일정
+                    </h3>
+                    <div id="schedule-list" class="space-y-2.5">
+                        <!-- 일정 항목 동적 렌더링 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 서브 탭 2: 일일 퀘스트 -->
+            <div id="subview-quest" class="hidden space-y-4 pb-10">
+                <div class="bg-white rounded-2xl p-4 border border-blue-100 shadow-sm">
+                    <div class="text-center mb-4">
+                        <h2 class="font-cute text-xl text-blue-800">🌱 오늘의 일일 퀘스트</h2>
+                        <p class="text-xs text-blue-600/80 mt-1">간단한 미션을 달성하고 코인을 모아봐요!</p>
+                    </div>
+                    <div id="daily-quest-list" class="space-y-3">
+                        <!-- 일일 퀘스트 동적 렌더링 -->
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 하단 탐색바 -->
+        <nav class="fixed bottom-0 w-full max-w-md bg-white/90 backdrop-blur-lg border-t border-sky-100 px-6 py-2.5 flex justify-around items-center z-30 shadow-[0_-10px_20px_rgba(0,0,0,0.02)] rounded-t-3xl">
+            <button onclick="switchMainTab('home')" id="nav-home" class="flex flex-col items-center gap-1 text-blue-600 font-bold transition">
+                <div class="p-1.5 rounded-2xl bg-blue-50">
+                    <i data-lucide="trees" class="w-6 h-6"></i>
+                </div>
+                <span class="text-[11px]">나의 트리</span>
+            </button>
+
+            <button onclick="switchMainTab('schedule')" id="nav-schedule" class="flex flex-col items-center gap-1 text-slate-400 hover:text-blue-500 transition">
+                <div class="p-1.5 rounded-2xl">
+                    <i data-lucide="calendar-days" class="w-6 h-6"></i>
+                </div>
+                <span class="text-[11px]">일정 & 퀘스트</span>
+            </button>
+        </nav>
+
+        <!-- 트리스마스 상점 바텀 시트 -->
+        <div id="shop-backdrop" onclick="closeShopSheet()" class="fixed inset-0 bg-slate-900/30 backdrop-blur-sm z-50 hidden transition-opacity"></div>
+        
+        <div id="shop-bottom-sheet" class="bottom-sheet closed fixed bottom-0 w-full max-w-md bg-white rounded-t-3xl z-50 shadow-2xl border-t-[6px] border-blue-400 max-h-[85vh] flex flex-col">
+            <div class="p-4 border-b border-sky-100 flex items-center justify-between bg-blue-50/70 rounded-t-3xl">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl drop-shadow-sm">🎁</span>
+                    <div>
+                        <h3 class="font-cute text-lg text-blue-800">트리스마스 상점</h3>
+                        <p class="text-[11px] text-blue-600/80">차분하고 예쁜 트리 테마와 오너먼트</p>
+                    </div>
+                </div>
+                <button onclick="closeShopSheet()" class="p-2 bg-white rounded-full text-slate-400 hover:text-slate-800 shadow-sm border border-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="shop-status-banner" class="mx-4 mt-4 px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between shadow-sm">
+                <span id="shop-rule-text"></span>
+                <span class="font-bold text-sm">보유: <span id="shop-coin-display"></span> 🪙</span>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-5">
+                <!-- 테마 구매 섹션 -->
+                <div>
+                    <h4 class="font-cute text-sm text-slate-700 mb-2 flex items-center gap-1"><i data-lucide="palette" class="w-4 h-4 text-blue-400"></i> 파스텔 트리 테마</h4>
+                    <div id="shop-themes-grid" class="grid grid-cols-2 gap-3"></div>
+                </div>
+                <!-- 오너먼트 구매 섹션 -->
+                <div>
+                    <h4 class="font-cute text-sm text-slate-700 mb-2 flex items-center gap-1"><i data-lucide="star" class="w-4 h-4 text-blue-400"></i> 장식 구매</h4>
+                    <div id="shop-ornaments-grid" class="grid grid-cols-2 gap-3"></div>
+                </div>
+                <div class="pb-10"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 앱 상태 관리 및 공휴일 데이터
+        // ==========================================
+        const state = {
+            coins: 3, 
+            selectedDate: '2026-12-09',
+            currentCalYear: 2026,
+            currentCalMonth: 11, // 12월
+            schedules: [
+                { id: 1, date: '2026-12-09', text: '친구랑 같이 방과후 숙제하기', completed: false }
+            ],
+            dailyQuests: {},
+            
+            // 상점 아이템 (파스텔/차분한 톤)
+            shopThemes: [
+                { id: 'theme-snow', name: '눈꽃 화이트', price: 10, owned: false, color: 0xF8FAFC, isEquipped: false },
+                { id: 'theme-blue', name: '파스텔 블루', price: 15, owned: false, color: 0xBAE6FD, isEquipped: false },
+            ],
+            shopOrnaments: [
+                { id: 'orn-silver', name: '실버 방울', price: 5, owned: false, color: 0xE2E8F0 },
+                { id: 'orn-sky', name: '스카이 블루', price: 5, owned: false, color: 0x38BDF8 },
+                { id: 'orn-pink', name: '연보라 캔디', price: 5, owned: false, color: 0xC084FC },
+                { id: 'orn-gold', name: '따뜻한 골드', price: 5, owned: false, color: 0xFCD34D }
+            ],
+            currentTreeColor: 0x15803D // 기본 크리스마스 트리 색상 (초록색)
+        };
+
+        const holidays = {
+            '01-01': '신정', '03-01': '삼일절', '05-05': '어린이날',
+            '06-06': '현충일', '08-15': '광복절', '10-03': '개천절',
+            '10-09': '한글날', '12-25': '크리스마스'
+        };
+
+        const defaultDailyQuests = [
+            { text: '물 3잔 마시기 💧', coin: 1 },
+            { text: '10분 가벼운 스트레칭 🧘', coin: 1 },
+            { text: '책 10페이지 읽기 📖', coin: 1 }
+        ];
+
+        // ==========================================
+        // 2. Three.js 3D 멋진 트리 시뮬레이션
+        // ==========================================
+        let scene, camera, renderer, treeGroup;
+        let treeLeaves = [];
+        let ornamentMeshes = [];
+        
+        let isDragging = false;
+        let previousX = 0;
+        let targetRotationY = 0;
+
+        function initThreeJS() {
+            const container = document.getElementById('tree-canvas-container');
+            
+            scene = new THREE.Scene();
+            // 차분한 하얀/파란 조명
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8); 
+            scene.add(ambientLight);
+            
+            const pointLight = new THREE.PointLight(0xffffff, 1.0, 50); 
+            pointLight.position.set(5, 5, 8);
+            scene.add(pointLight);
+
+            const pointLight2 = new THREE.PointLight(0xbae6fd, 0.8, 50); 
+            pointLight2.position.set(-5, 3, -5);
+            scene.add(pointLight2);
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(0, 4.0, 14); // 거리를 약간 조정하여 트리가 꽉 차보이게
+
+            renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            treeGroup = new THREE.Group();
+            scene.add(treeGroup);
+
+            // 트리 화분 및 기둥
+            const potGeo = new THREE.CylinderGeometry(0.8, 0.6, 1, 16);
+            const potMat = new THREE.MeshLambertMaterial({ color: 0xCBD5E1 }); // 깔끔한 회색 화분
+            const pot = new THREE.Mesh(potGeo, potMat);
+            pot.position.y = 0.5;
+            treeGroup.add(pot);
+
+            const trunkGeo = new THREE.CylinderGeometry(0.3, 0.3, 1.5, 8);
+            const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5C4033 });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 1.5;
+            treeGroup.add(trunk);
+
+            // 멋진 트리 잎 생성
+            createTreeLeaves(state.currentTreeColor);
+
+            // 드래그 이벤트
+            container.addEventListener('pointerdown', onPointerDown);
+            container.addEventListener('pointermove', onPointerMove);
+            container.addEventListener('pointerup', onPointerUp);
+            container.addEventListener('pointerleave', onPointerUp);
+
+            createSnowHTML();
+            animate3D();
+        }
+
+        function createTreeLeaves(hexColor) {
+            treeLeaves.forEach(leaf => treeGroup.remove(leaf));
+            treeLeaves = [];
+
+            const leafMat = new THREE.MeshLambertMaterial({ color: hexColor });
+            
+            // 5단으로 층을 나누어 더 멋진 트리 형태 구성
+            const layers = 5;
+            for(let i=0; i<layers; i++) {
+                const radius = 3.5 - (i * 0.6);
+                const height = 2.2;
+                const yPos = 2.2 + (i * 1.1);
+                
+                const geo = new THREE.ConeGeometry(radius, height, 10);
+                const mesh = new THREE.Mesh(geo, leafMat);
+                mesh.position.y = yPos;
+                // 가지가 겹쳐 자연스럽도록 미세한 회전
+                mesh.rotation.y = Math.random() * Math.PI;
+                
+                treeGroup.add(mesh);
+                treeLeaves.push(mesh);
+            }
+
+            // 트리의 하이라이트: 꼭대기 별
+            const starGroup = new THREE.Group();
+            const starMat = new THREE.MeshLambertMaterial({ color: 0xFDE047, emissive: 0xFCD34D, emissiveIntensity: 0.8 });
+            const starGeo = new THREE.OctahedronGeometry(0.6, 0);
+            const starMesh = new THREE.Mesh(starGeo, starMat);
+            starMesh.scale.set(1, 1.3, 0.4); // 별 모양으로 찌그러뜨리기
+            starGroup.add(starMesh);
+            
+            starGroup.position.y = 2.2 + (layers * 1.1);
+            treeGroup.add(starGroup);
+            treeLeaves.push(starGroup);
+
+            update3DOrnaments();
+        }
+
+        function update3DOrnaments() {
+            ornamentMeshes.forEach(m => treeGroup.remove(m));
+            ornamentMeshes = [];
+
+            const ownedOrnaments = state.shopOrnaments.filter(o => o.owned);
+            ownedOrnaments.forEach((orn, idx) => {
+                const geo = new THREE.SphereGeometry(0.3, 16, 16);
+                const mat = new THREE.MeshPhongMaterial({ color: orn.color, shininess: 150 });
+                const mesh = new THREE.Mesh(geo, mat);
+                
+                const angle = idx * (Math.PI * 0.85);
+                const radius = 2.0 + (idx % 2) * 0.4;
+                const yPos = 3.0 + (idx % 4) * 0.9;
+
+                mesh.position.set(Math.cos(angle) * radius, yPos, Math.sin(angle) * radius);
+                treeGroup.add(mesh);
+                ornamentMeshes.push(mesh);
+            });
+        }
+
+        // HTML 눈송이 이펙트
+        function createSnowHTML() {
+            const container = document.getElementById('snow-container');
+            container.innerHTML = '';
+            for(let i = 0; i < 20; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.innerHTML = '❄';
+                flake.style.left = Math.random() * 100 + '%';
+                flake.style.top = -20 + 'px';
+                flake.style.animationDuration = (Math.random() * 3 + 4) + 's';
+                flake.style.animationDelay = Math.random() * 5 + 's';
+                flake.style.opacity = Math.random();
+                flake.style.transform = `scale(${Math.random() * 0.5 + 0.5})`;
+                container.appendChild(flake);
+            }
+        }
+
+        function onPointerDown(e) {
+            isDragging = true;
+            previousX = e.clientX;
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging) return;
+            const deltaX = e.clientX - previousX;
+            targetRotationY += deltaX * 0.015;
+            previousX = e.clientX;
+        }
+
+        function onPointerUp() {
+            if (!isDragging) return;
+            isDragging = false;
+
+            const threshold = 0.6;
+            if (targetRotationY > threshold) {
+                changeDateBySwipe(1); // 우측 스와이프: 다음날
+            } else if (targetRotationY < -threshold) {
+                changeDateBySwipe(-1); // 좌측 스와이프: 이전날
+            }
+            
+            targetRotationY = 0; 
+        }
+
+        function changeDateBySwipe(direction) {
+            const parts = state.selectedDate.split('-');
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+            d.setDate(d.getDate() + direction);
+            
+            const newDateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            state.selectedDate = newDateStr;
+            state.currentCalYear = d.getFullYear();
+            state.currentCalMonth = d.getMonth();
+            
+            const feedback = document.getElementById('swipe-feedback');
+            feedback.textContent = direction > 0 ? '다음 날짜로 이동' : '이전 날짜로 이동';
+            feedback.style.opacity = '1';
+            setTimeout(() => { feedback.style.opacity = '0'; }, 1000);
+
+            renderAll();
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            if (treeGroup) {
+                // 부드러운 회전
+                treeGroup.rotation.y += (targetRotationY - treeGroup.rotation.y) * 0.1;
+                
+                // 잔잔하게 위아래로 움직임
+                const time = Date.now() * 0.001;
+                treeGroup.position.y = Math.sin(time) * 0.05;
+
+                // 트리에 달린 달력(HTML)을 3D 트리의 회전과 연동
+                const board = document.getElementById('tree-calendar-board');
+                if (board) {
+                    const rotDeg = treeGroup.rotation.y * (180 / Math.PI);
+                    // 시각적 편안함을 위해 회전 각도를 조금 줄여서 적용
+                    board.style.transform = `rotateY(${rotDeg * 0.6}deg)`;
+                }
+            }
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // ==========================================
+        // 3. UI 렌더링 및 로직
+        // ==========================================
+        window.onload = function() {
+            lucide.createIcons();
+            initThreeJS();
+            renderAll();
+            setupEventListeners();
+        };
+
+        function updateCoinUI() {
+            const coinBadge = document.getElementById('coin-badge');
+            const coinCountEl = document.getElementById('coin-count');
+            const shopCoinDisplay = document.getElementById('shop-coin-display');
+            const shopStatusBanner = document.getElementById('shop-status-banner');
+            const shopRuleText = document.getElementById('shop-rule-text');
+
+            coinCountEl.textContent = state.coins;
+            shopCoinDisplay.textContent = state.coins;
+
+            // 코인 규칙
+            if (state.coins < 5) {
+                coinBadge.className = 'bg-red-50 backdrop-blur-md border border-red-300 px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm transition-all duration-300';
+                coinCountEl.className = 'font-bold text-sm text-red-600';
+
+                shopStatusBanner.className = 'mx-4 mt-4 px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between bg-red-50 text-red-600 border border-red-200';
+                shopRuleText.textContent = `⚠️ 코인이 부족해요! (${5 - state.coins}코인 필요)`;
+            } else {
+                coinBadge.className = 'bg-white/90 backdrop-blur-md border border-sky-200 px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm transition-all duration-300';
+                coinCountEl.className = 'font-bold text-sm text-sky-700';
+
+                shopStatusBanner.className = 'mx-4 mt-4 px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between bg-blue-50 text-blue-700 border border-blue-200';
+                shopRuleText.textContent = '🎉 장식품을 구매할 수 있어요!';
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-red-500 border-red-400' : 'bg-blue-500 border-blue-400';
+            
+            toast.className = `${bgClass} text-white border px-4 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 transition-all duration-300 transform translate-y-0 opacity-100 z-50`;
+            toast.innerHTML = `<span>${message}</span>`;
+            
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2000);
+        }
+
+        function renderAll() {
+            updateCoinUI();
+            
+            const parts = state.selectedDate.split('-');
+            const mdStr = `${parts[1]}-${parts[2]}`;
+            const isHoliday = holidays[mdStr];
+            
+            const dateStr = `${parseInt(parts[1])}월 ${parseInt(parts[2])}일`;
+            
+            // 선택된 날짜 텍스트 업데이트
+            const selectedTextEl = document.getElementById('selected-date-text');
+            selectedTextEl.innerHTML = isHoliday 
+                ? `<span class="text-red-500">${dateStr} (${isHoliday})</span>`
+                : dateStr;
+
+            renderCalendar(); // 트리에 달린 달력 렌더링
+            renderSchedules();
+            renderDailyQuests();
+            renderShop();
+        }
+
+        // 트리에 달린 달력 렌더링
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            document.getElementById('calendar-month-label').textContent = `${state.currentCalYear}년 ${state.currentCalMonth + 1}월`;
+            grid.innerHTML = '';
+
+            const firstDay = new Date(state.currentCalYear, state.currentCalMonth, 1).getDay();
+            const daysInMonth = new Date(state.currentCalYear, state.currentCalMonth + 1, 0).getDate();
+
+            for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement('div'));
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const mStr = String(state.currentCalMonth + 1).padStart(2, '0');
+                const dStr = String(day).padStart(2, '0');
+                const dateStr = `${state.currentCalYear}-${mStr}-${dStr}`;
+                const mdStr = `${mStr}-${dStr}`;
+                
+                const isSelected = dateStr === state.selectedDate;
+                const isHoliday = holidays[mdStr] || new Date(state.currentCalYear, state.currentCalMonth, day).getDay() === 0;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                
+                let textClass = isHoliday ? 'text-red-400' : 'text-slate-600';
+                if(isSelected) textClass = 'text-white font-bold';
+
+                btn.className = `relative py-2 rounded-xl transition flex flex-col items-center justify-center font-medium ${
+                    isSelected ? 'bg-blue-500 shadow-md' : 'hover:bg-slate-100'
+                }`;
+                btn.innerHTML = `<span class="${textClass}">${day}</span>`;
+
+                if (state.schedules.some(s => s.date === dateStr)) {
+                    btn.innerHTML += `<span class="w-1.5 h-1.5 rounded-full mt-0.5 ${isSelected ? 'bg-white' : 'bg-blue-400'}"></span>`;
+                }
+
+                btn.onclick = () => {
+                    state.selectedDate = dateStr;
+                    renderAll();
+                };
+                grid.appendChild(btn);
+            }
+        }
+
+        function renderSchedules() {
+            const listEl = document.getElementById('schedule-list');
+            const filtered = state.schedules.filter(s => s.date === state.selectedDate);
+            
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div class="text-center py-5 text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-sky-100">등록된 일정이 없어요.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = '';
+            filtered.forEach(item => {
+                const div = document.createElement('div');
+                div.className = `flex items-center justify-between p-3 rounded-xl border transition ${
+                    item.completed ? 'bg-slate-50 border-slate-200 opacity-60' : 'bg-white border-blue-100 shadow-sm'
+                }`;
+                div.innerHTML = `
+                    <button type="button" onclick="toggleSchedule(${item.id})" class="flex items-center gap-3 flex-1 text-left">
+                        <div class="w-5 h-5 rounded-md flex items-center justify-center border transition ${
+                            item.completed ? 'bg-blue-400 border-blue-400 text-white' : 'border-blue-300 bg-blue-50/50'
+                        }">
+                            ${item.completed ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                        </div>
+                        <p class="text-sm font-medium ${item.completed ? 'line-through text-slate-400' : 'text-slate-700'}">${item.text}</p>
+                    </button>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${item.completed ? 'bg-slate-200 text-slate-500' : 'bg-blue-100 text-blue-600'}">
+                            ${item.completed ? '완료' : '+2🪙'}
+                        </span>
+                        <button onclick="deleteSchedule(${item.id})" class="p-1 text-slate-300 hover:text-red-400 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                `;
+                listEl.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function renderDailyQuests() {
+            if (!state.dailyQuests[state.selectedDate]) {
+                state.dailyQuests[state.selectedDate] = defaultDailyQuests.map((q, idx) => ({
+                    id: `dq-${state.selectedDate}-${idx}`,
+                    text: q.text,
+                    coin: q.coin,
+                    completed: false
+                }));
+            }
+
+            const listEl = document.getElementById('daily-quest-list');
+            listEl.innerHTML = '';
+            const quests = state.dailyQuests[state.selectedDate];
+
+            quests.forEach(q => {
+                const div = document.createElement('div');
+                div.className = `flex items-center justify-between p-3.5 rounded-xl border transition ${
+                    q.completed ? 'bg-slate-50 border-slate-100 opacity-70' : 'bg-white border-blue-200 shadow-sm'
+                }`;
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-6 h-6 rounded-full flex items-center justify-center border transition ${
+                            q.completed ? 'bg-sky-400 border-sky-400 text-white' : 'border-sky-300 bg-sky-50/50'
+                        }">
+                            ${q.completed ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
+                        </div>
+                        <p class="text-sm font-bold ${q.completed ? 'text-slate-400 line-through' : 'text-slate-700'}">${q.text}</p>
+                    </div>
+                    ${q.completed 
+                        ? `<span class="text-xs font-bold text-sky-500 bg-sky-50 px-2 py-1 rounded-lg">완료</span>`
+                        : `<button onclick="completeQuest('${q.id}')" class="bg-blue-100 hover:bg-blue-200 text-blue-700 text-xs font-bold px-3 py-1.5 rounded-lg transition active:scale-95">도전 (+${q.coin}🪙)</button>`
+                    }
+                `;
+                listEl.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function renderShop() {
+            const themesGrid = document.getElementById('shop-themes-grid');
+            themesGrid.innerHTML = '';
+            state.shopThemes.forEach(item => {
+                const canAfford = state.coins >= item.price;
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-xl border-2 text-center transition ${
+                    item.isEquipped ? 'bg-blue-50 border-blue-300 shadow-sm' : 'bg-white border-slate-100'
+                }`;
+                div.innerHTML = `
+                    <div class="w-full h-12 rounded-lg mb-2 shadow-inner border border-slate-200" style="background-color: #${item.color.toString(16).padStart(6,'0')}"></div>
+                    <h5 class="text-xs font-bold text-slate-700 mb-2 truncate">${item.name}</h5>
+                    ${item.isEquipped 
+                        ? '<span class="text-[10px] font-bold text-blue-600 bg-blue-100 px-2 py-1 rounded-full">적용중</span>'
+                        : item.owned 
+                            ? `<button onclick="equipTheme('${item.id}')" class="w-full py-1.5 text-[11px] font-bold bg-slate-100 rounded-lg text-slate-600">적용하기</button>`
+                            : `<button onclick="buyTheme('${item.id}')" class="w-full py-1.5 text-[11px] font-bold rounded-lg transition ${canAfford ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-400'}">🪙 ${item.price} 구매</button>`
+                    }
+                `;
+                themesGrid.appendChild(div);
+            });
+
+            const ornGrid = document.getElementById('shop-ornaments-grid');
+            ornGrid.innerHTML = '';
+            state.shopOrnaments.forEach(item => {
+                const canAfford = state.coins >= item.price;
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-xl border-2 text-center transition ${item.owned ? 'bg-sky-50 border-sky-200' : 'bg-white border-slate-100'}`;
+                div.innerHTML = `
+                    <div class="w-8 h-8 rounded-full mx-auto mb-2 shadow-md border-2 border-white/50" style="background-color: #${item.color.toString(16).padStart(6,'0')}"></div>
+                    <h5 class="text-xs font-bold text-slate-700 mb-2">${item.name}</h5>
+                    ${item.owned 
+                        ? '<span class="text-[10px] font-bold text-sky-600 bg-sky-100 px-2 py-1 rounded-full">장식됨</span>'
+                        : `<button onclick="buyOrnament('${item.id}')" class="w-full py-1.5 text-[11px] font-bold rounded-lg transition ${canAfford ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-400'}">🪙 ${item.price} 구매</button>`
+                    }
+                `;
+                ornGrid.appendChild(div);
+            });
+        }
+
+        // ==========================================
+        // 4. 액션 로직 (상호작용)
+        // ==========================================
+        window.toggleSchedule = function(id) {
+            const target = state.schedules.find(s => s.id === id);
+            if (!target) return;
+            target.completed = !target.completed;
+            if (target.completed) {
+                state.coins += 2;
+                showToast('일정 완료! 🪙 +2 코인!');
+            } else {
+                state.coins = Math.max(0, state.coins - 2);
+            }
+            renderAll();
+        };
+
+        window.deleteSchedule = function(id) {
+            state.schedules = state.schedules.filter(s => s.id !== id);
+            renderAll();
+        };
+
+        window.completeQuest = function(questId) {
+            const quests = state.dailyQuests[state.selectedDate];
+            const target = quests.find(q => q.id === questId);
+            if(target && !target.completed) {
+                target.completed = true;
+                state.coins += target.coin;
+                showToast(`퀘스트 달성! 🪙 +${target.coin} 코인!`);
+                renderAll();
+            }
+        };
+
+        window.buyTheme = function(id) {
+            const item = state.shopThemes.find(i => i.id === id);
+            if(!item || item.owned) return;
+            if(state.coins < item.price) {
+                triggerCoinShake(); return;
+            }
+            state.coins -= item.price;
+            item.owned = true;
+            equipTheme(id);
+            showToast('새로운 파스텔 테마를 구매했어요!');
+        };
+
+        window.equipTheme = function(id) {
+            state.shopThemes.forEach(t => t.isEquipped = false);
+            const item = state.shopThemes.find(i => i.id === id);
+            if(item) {
+                item.isEquipped = true;
+                createTreeLeaves(item.color); 
+                renderAll();
+            }
+        };
+
+        window.buyOrnament = function(id) {
+            const item = state.shopOrnaments.find(i => i.id === id);
+            if(!item || item.owned) return;
+            if(state.coins < item.price) {
+                triggerCoinShake(); return;
+            }
+            state.coins -= item.price;
+            item.owned = true;
+            update3DOrnaments();
+            showToast(`'${item.name}' 구매! 트리에 장식되었어요.`);
+            renderAll();
+        };
+
+        function triggerCoinShake() {
+            const badge = document.getElementById('coin-badge');
+            badge.classList.remove('animate-shake');
+            void badge.offsetWidth; 
+            badge.classList.add('animate-shake');
+            showToast('코인이 부족해요! 일정을 완료해 코인을 모아보세요.', 'error');
+        }
+
+        // ==========================================
+        // 5. 탭(화면) 전환 로직
+        // ==========================================
+        window.switchMainTab = function(tab) {
+            const vHome = document.getElementById('view-home');
+            const vSched = document.getElementById('view-schedule');
+            const nHome = document.getElementById('nav-home');
+            const nSched = document.getElementById('nav-schedule');
+            const treeCal = document.getElementById('calendar-perspective-wrapper');
+
+            if(tab === 'home') {
+                vSched.classList.add('hidden');
+                vSched.classList.remove('flex');
+                treeCal.classList.remove('hidden'); // 홈 화면에서는 트리의 달력이 보임
+
+                nHome.className = 'flex flex-col items-center gap-1 text-blue-600 font-bold transition';
+                nHome.querySelector('div').className = 'p-1.5 rounded-2xl bg-blue-50';
+                nSched.className = 'flex flex-col items-center gap-1 text-slate-400 hover:text-blue-500 transition';
+                nSched.querySelector('div').className = 'p-1.5 rounded-2xl';
+            } else {
+                vSched.classList.remove('hidden');
+                vSched.classList.add('flex');
+                treeCal.classList.add('hidden'); // 일정 창 진입 시 배경 트리만 남고 달력은 숨김
+
+                nSched.className = 'flex flex-col items-center gap-1 text-blue-600 font-bold transition';
+                nSched.querySelector('div').className = 'p-1.5 rounded-2xl bg-blue-50';
+                nHome.className = 'flex flex-col items-center gap-1 text-slate-400 hover:text-blue-500 transition';
+                nHome.querySelector('div').className = 'p-1.5 rounded-2xl';
+            }
+        };
+
+        window.switchSubTab = function(subtab) {
+            const addBtn = document.getElementById('subtab-add');
+            const questBtn = document.getElementById('subtab-quest');
+            const vAdd = document.getElementById('subview-add');
+            const vQuest = document.getElementById('subview-quest');
+
+            if(subtab === 'add') {
+                addBtn.className = 'flex-1 py-3 text-sm transition font-cute tab-active';
+                questBtn.className = 'flex-1 py-3 text-sm transition font-cute tab-inactive border-l border-sky-50';
+                vAdd.classList.remove('hidden');
+                vQuest.classList.add('hidden');
+            } else {
+                questBtn.className = 'flex-1 py-3 text-sm transition font-cute tab-active border-l border-sky-50';
+                addBtn.className = 'flex-1 py-3 text-sm transition font-cute tab-inactive';
+                vQuest.classList.remove('hidden');
+                vAdd.classList.add('hidden');
+            }
+        };
+
+        window.openShopSheet = function() {
+            renderAll();
+            document.getElementById('shop-backdrop').classList.remove('hidden');
+            const sheet = document.getElementById('shop-bottom-sheet');
+            sheet.classList.remove('closed');
+            sheet.classList.add('open');
+        };
+
+        window.closeShopSheet = function() {
+            document.getElementById('shop-backdrop').classList.add('hidden');
+            const sheet = document.getElementById('shop-bottom-sheet');
+            sheet.classList.remove('open');
+            sheet.classList.add('closed');
+        };
+
+        function setupEventListeners() {
+            document.getElementById('open-shop-btn').addEventListener('click', openShopSheet);
+            
+            document.getElementById('add-schedule-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const input = document.getElementById('schedule-input');
+                if (!input.value.trim()) return;
+                state.schedules.unshift({
+                    id: Date.now(),
+                    date: state.selectedDate,
+                    text: input.value.trim(),
+                    completed: false
+                });
+                input.value = '';
+                renderAll();
+                showToast('일정이 추가되었어요!');
+            });
+
+            document.getElementById('prev-month-btn').addEventListener('click', () => {
+                state.currentCalMonth--;
+                if (state.currentCalMonth < 0) { state.currentCalMonth = 11; state.currentCalYear--; }
+                renderCalendar();
+            });
+
+            document.getElementById('next-month-btn').addEventListener('click', () => {
+                state.currentCalMonth++;
+                if (state.currentCalMonth > 11) { state.currentCalMonth = 0; state.currentCalYear++; }
+                renderCalendar();
+            });
+            
+            window.addEventListener('resize', () => {
+                if(camera && renderer) {
+                    const container = document.getElementById('tree-canvas-container');
+                    if(container) {
+                        camera.aspect = container.clientWidth / container.clientHeight;
+                        camera.updateProjectionMatrix();
+                        renderer.setSize(container.clientWidth, container.clientHeight);
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

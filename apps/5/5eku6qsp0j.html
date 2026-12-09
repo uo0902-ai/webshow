@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>겨울 간식, 놀거리</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 겨울 BGM 및 효과음을 위한 Tone.js 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 깔끔한 한글 폰트 (Pretendard / Noto Sans KR) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top, #e0f2fe 0%, #f8fafc 50%, #dbeafe 100%);
+            overflow-x: hidden;
+        }
+
+        /* 입체적인 다중 눈 내리는 애니메이션 효과 (좌우 흔들림 + 회전) */
+        @keyframes fall-sway-left {
+            0% {
+                transform: translate3d(0, -10vh, 0) rotate(0deg);
+                opacity: 0;
+            }
+            15% {
+                opacity: 0.95;
+            }
+            50% {
+                transform: translate3d(-22px, 50vh, 0) rotate(180deg);
+            }
+            85% {
+                opacity: 0.85;
+            }
+            100% {
+                transform: translate3d(12px, 110vh, 0) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        @keyframes fall-sway-right {
+            0% {
+                transform: translate3d(0, -10vh, 0) rotate(0deg);
+                opacity: 0;
+            }
+            15% {
+                opacity: 0.95;
+            }
+            50% {
+                transform: translate3d(24px, 50vh, 0) rotate(-180deg);
+            }
+            85% {
+                opacity: 0.85;
+            }
+            100% {
+                transform: translate3d(-14px, 110vh, 0) rotate(-360deg);
+                opacity: 0;
+            }
+        }
+
+        /* 반짝이는 눈송이 결정 효과 */
+        @keyframes float-pulse {
+            0%, 100% {
+                transform: translateY(0px) scale(1);
+            }
+            50% {
+                transform: translateY(-6px) scale(1.04);
+            }
+        }
+
+        .snowflake {
+            position: absolute;
+            top: -10vh;
+            user-select: none;
+            pointer-events: none;
+            will-change: transform, opacity;
+            text-shadow: 0 0 6px rgba(147, 197, 253, 0.6);
+        }
+
+        .snow-crystal-float {
+            animation: float-pulse 4s ease-in-out infinite;
+        }
+
+        /* 커스텀 스크롤바 (깔끔한 파란색 테마) */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #bfdbfe;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #60a5fa;
+        }
+
+        /* 카드 등장 애니메이션 */
+        @keyframes slideUpFade {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .card-animate {
+            animation: slideUpFade 0.35s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center items-center p-0 sm:p-4 text-slate-800 relative">
+
+    <!-- 배경 전체 다중 눈송이 컨테이너 -->
+    <div id="bg-snow-container" class="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true"></div>
+
+    <!-- 스마트폰 앱 프레임 (고급스러운 글래스 테두리 & 입체 그림자) -->
+    <div class="relative w-full max-w-md h-[100dvh] sm:h-[830px] bg-gradient-to-b from-blue-50/90 via-white to-blue-50/80 sm:rounded-[2.75rem] sm:shadow-[0_25px_60px_-15px_rgba(37,99,235,0.22)] sm:border-[5px] sm:border-white ring-1 ring-blue-200/80 flex flex-col overflow-hidden z-10">
+
+        <!-- 앱 화면 내부 전용 다중 눈송이 컨테이너 (화면 1, 3에서 눈이 펑펑 내리는 효과) -->
+        <div id="app-snow-container" class="absolute inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true"></div>
+
+        <!-- =========================================================
+             [한눈에 보는 상단 바]
+             옆으로 넘기는 서랍 대신 상단에서 BGM, 전체보기, 즐겨찾기를 한눈에 조작
+        ========================================================== -->
+        <header class="px-5 pt-4 pb-2 flex items-center justify-between gap-2 z-20">
+            <div class="flex items-center gap-1.5">
+                <button onclick="showAllResults(currentMode)" class="px-3 py-1.5 rounded-full bg-white/90 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-xs font-extrabold shadow-2xs transition flex items-center gap-1">
+                    <span>📋</span>
+                    <span>전체 한눈에 보기</span>
+                </button>
+                <button onclick="showFavoritesOnly()" class="px-3 py-1.5 rounded-full bg-white/90 hover:bg-rose-500 text-rose-600 hover:text-white border border-rose-200 text-xs font-extrabold shadow-2xs transition flex items-center gap-1">
+                    <span>❤️</span>
+                    <span>찜 (<span id="top-fav-count">0</span>)</span>
+                </button>
+            </div>
+
+            <!-- 겨울 신나는 캐롤 BGM 켜기/끄기 버튼 -->
+            <button id="bgm-toggle-btn" onclick="toggleBGM()" class="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-xs transition flex items-center gap-1.5">
+                <span id="bgm-icon">🔇</span>
+                <span id="bgm-text">신나는 캐롤 켜기</span>
+            </button>
+        </header>
+
+        <!-- =========================================================
+             메인 화면 영역 (화면 1: 처음 화면 / 화면 3: 겨울 할일 창)
+        ========================================================== -->
+        <main id="home-view" class="flex-1 flex flex-col justify-between px-5 py-3 overflow-y-auto relative z-10">
+            <!-- 상단 상태 뱃지 & 눈송이 전체보기 버튼 -->
+            <div class="flex items-center justify-between mb-2">
+                <span id="mode-badge" class="px-3 py-1 rounded-full bg-white/90 backdrop-blur-xs border border-blue-200 text-blue-700 text-xs font-extrabold shadow-2xs">
+                    ❄️ 겨울간식 모드
+                </span>
+                <button onclick="triggerQuickRecommendation()" class="text-[11px] font-bold text-blue-600 hover:text-blue-800 bg-white/80 px-2.5 py-1 rounded-full border border-blue-100 transition">
+                    ❄️ 눈송이 전체 추천
+                </button>
+            </div>
+
+            <!-- 중앙 타이틀 & 검색 입력창 -->
+            <div class="flex flex-col items-center my-1">
+                <!-- 네모 박스 제목 ("겨울 간식" / "겨울 할일") -->
+                <div class="w-56 py-3 px-5 bg-white/95 backdrop-blur-md border-2 border-blue-500 rounded-2xl shadow-[0_10px_25px_-5px_rgba(59,130,246,0.2)] text-center mb-4 transition-all duration-300 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-500"></div>
+                    <h1 id="main-title" class="text-xl font-black text-blue-600 tracking-wide">
+                        겨울 간식
+                    </h1>
+                </div>
+
+                <!-- 입력창 (검색창) -->
+                <form onsubmit="handleSearch(event)" class="w-full relative mb-3">
+                    <div class="flex items-center w-full bg-white/95 backdrop-blur-md border-2 border-blue-400 focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-100 rounded-full px-4 py-2.5 shadow-md shadow-blue-100/60 transition-all">
+                        <span class="text-blue-500 pr-2 text-sm">❄️</span>
+                        <!-- 실제 글자를 입력하는 칸 -->
+                        <input 
+                            type="text" 
+                            id="search-input" 
+                            placeholder="간식 입력 (예: 호빵, 붕어빵, 피자)" 
+                            class="w-full px-1 text-sm font-medium text-slate-700 placeholder-slate-400 focus:outline-none bg-transparent"
+                            autocomplete="off"
+                        />
+                        <!-- 돋보기(검색) 버튼 -->
+                        <button type="submit" class="w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center hover:scale-105 active:scale-95 transition shrink-0 shadow-xs" aria-label="검색하기">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+                            </svg>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- 인기 추천 키워드 칩 -->
+                <div id="quick-chips" class="flex flex-wrap justify-center gap-1.5 mb-3">
+                    <!-- JS로 모드에 맞게 렌더링 -->
+                </div>
+            </div>
+
+            <!-- [한눈에 보는 추천 요약 그리드] 옆으로 넘기지 않고 메인에서 모든 항목을 바로 확인 -->
+            <div class="bg-white/90 backdrop-blur-md rounded-3xl p-3.5 border-2 border-blue-100 shadow-sm mb-2">
+                <div class="flex items-center justify-between mb-2.5 px-1">
+                    <span id="overview-title" class="text-xs font-black text-blue-700">✨ 한눈에 보는 겨울 간식 (눌러서 상세보기)</span>
+                    <button onclick="pickRandomOne()" class="text-[11px] bg-blue-600 text-white font-bold px-2.5 py-1 rounded-full hover:bg-blue-700 transition">
+                        🎲 랜덤 뽑기
+                    </button>
+                </div>
+                <div id="home-overview-grid" class="grid grid-cols-2 gap-2">
+                    <!-- JS로 현재 모드의 모든 카테고리를 한눈에 보이게 렌더링 -->
+                </div>
+            </div>
+        </main>
+
+        <!-- =========================================================
+             검색 후 화면 영역 (화면 2: 검색 후 화면 / 화면 4: 겨울 할일 검색 후 화면)
+        ========================================================== -->
+        <section id="result-view" class="hidden flex-1 flex flex-col bg-slate-50/85 backdrop-blur-xs overflow-hidden relative z-10">
+            <!-- 상단 검색바 -->
+            <div class="p-4 pt-2 bg-white/95 backdrop-blur-md border-b border-blue-100 shadow-xs z-10">
+                <div class="flex items-center gap-2">
+                    <!-- 뒤로가기 버튼 -->
+                    <button onclick="goHome()" class="px-3 py-2 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 active:scale-95 transition text-xs font-extrabold flex items-center gap-1 shrink-0" title="처음 화면으로">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                        </svg>
+                        <span>홈</span>
+                    </button>
+
+                    <!-- 상단 검색창 -->
+                    <form onsubmit="handleSearchFromResult(event)" class="flex-1 flex items-center bg-blue-50/80 border-2 border-blue-200 focus-within:border-blue-500 focus-within:bg-white rounded-full px-3.5 py-1.5 transition">
+                        <input 
+                            type="text" 
+                            id="result-search-input" 
+                            placeholder="다시 검색하기..." 
+                            class="w-full px-1 text-sm font-medium text-slate-700 bg-transparent focus:outline-none"
+                        />
+                        <button type="submit" class="text-blue-600 hover:text-blue-800 pl-1">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 상태 표시 및 랜덤 추천 버튼 -->
+                <div class="flex items-center justify-between mt-2.5 px-1 gap-1.5">
+                    <span id="result-status-text" class="text-xs font-extrabold text-blue-600 truncate">
+                        ❄️ 추천 결과입니다
+                    </span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="toggleFavoritesView()" id="header-fav-btn" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold px-2.5 py-1 rounded-full transition flex items-center gap-1">
+                            <span>❤️</span>
+                            <span>즐겨찾기 (<span id="header-fav-count">0</span>)</span>
+                        </button>
+                        <button onclick="pickRandomOne()" class="text-xs bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white font-bold px-2.5 py-1 rounded-full shadow-sm active:scale-95 transition flex items-center gap-1">
+                            <span>🎲</span>
+                            <span>랜덤</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 즐겨찾기(찜하기) 간단 사용법 안내 바 -->
+                <div class="mt-2 px-3 py-1 rounded-xl bg-blue-50/90 border border-blue-100 flex items-center justify-between text-[11px] text-blue-700">
+                    <span>💡 <b>즐겨찾기:</b> 카드 옆 <b>🤍 찜</b> 버튼을 누르면 저장돼요!</span>
+                    <button onclick="showFavoritesOnly()" class="underline font-extrabold text-blue-600 hover:text-blue-800 shrink-0 ml-2">모아보기</button>
+                </div>
+            </div>
+
+            <!-- 결과 카드 리스트 영역 -->
+            <div id="result-cards-container" class="flex-1 overflow-y-auto p-4 space-y-3">
+                <!-- 자바스크립트로 결과 카드들이 동적으로 렌더링됩니다 -->
+            </div>
+        </section>
+
+        <!-- =========================================================
+             하단 탭 바 (설계도 2/3, 3/3 하단: [겨울 간식 | 겨울 할일] 2분할 탭)
+        ========================================================== -->
+        <footer class="grid grid-cols-2 border-t-2 border-blue-200 bg-white z-20 shadow-[0_-4px_15px_rgba(59,130,246,0.06)]">
+            <button 
+                id="tab-snack" 
+                onclick="switchMode('snack')" 
+                class="py-4 text-center font-black text-base transition-all border-r border-blue-100 bg-blue-600 text-white flex items-center justify-center gap-1.5"
+            >
+                <span>🍠</span>
+                <span>겨울 간식</span>
+            </button>
+            <button 
+                id="tab-activity" 
+                onclick="switchMode('activity')" 
+                class="py-4 text-center font-bold text-base transition-all bg-blue-50/70 text-blue-700 hover:bg-blue-100 flex items-center justify-center gap-1.5"
+            >
+                <span>⛄</span>
+                <span>겨울 할일</span>
+            </button>
+        </footer>
+
+    </div>
+
+    <!-- 커스텀 알림/추천 모달 -->
+    <div id="random-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-[2rem] max-w-xs w-full p-6 text-center shadow-2xl border-2 border-blue-200 transform transition-all scale-95 opacity-0 relative overflow-hidden" id="random-modal-card">
+            <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-500"></div>
+            <div id="modal-emoji" class="w-20 h-20 mx-auto rounded-3xl bg-blue-50 border border-blue-100 flex items-center justify-center text-5xl mb-3 shadow-inner">🥟</div>
+            <div class="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-extrabold mb-2" id="modal-category">
+                오늘의 겨울 간식 추천
+            </div>
+            <h3 id="modal-title" class="text-2xl font-black text-slate-800 mb-2">김치 호빵</h3>
+            <p id="modal-desc" class="text-xs text-slate-600 leading-relaxed mb-5 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                매콤달콤한 김치 속이 꽉 차서 추운 겨울에 호호 불어 먹기 딱 좋아요!
+            </p>
+            <div class="flex gap-2">
+                <button onclick="pickRandomOne()" class="flex-1 py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-700 font-bold text-xs transition">
+                    🎲 다시 뽑기
+                </button>
+                <button onclick="closeRandomModal()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition">
+                    좋아요!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================
+         * 1. 앱 데이터 정의 (설계도 2/3 및 3/3의 손글씨 항목 완벽 반영)
+         * =========================================================
+         */
+        const appData = {
+            snack: [
+                {
+                    id: 'hoppang',
+                    title: '호빵',
+                    emoji: '🥟',
+                    subItems: ['김치 호빵', '고기 호빵', '단팥 호빵', '야채 호빵'],
+                    summary: '김치호빵, 고기호빵 등 따끈따끈한 겨울 대표 간식',
+                    detailDescription: '편의점 찜기에서 갓 꺼낸 모락모락 김이 나는 호빵이에요! 매콤한 김치호빵과 든든한 고기호빵 중 취향대로 골라 호호 불어 먹어보세요.',
+                    tip: '추천 조합: 따뜻한 우유나 보리차와 함께 먹으면 더욱 맛있어요!'
+                },
+                {
+                    id: 'bungeoppang',
+                    title: '붕어빵',
+                    emoji: '🐟',
+                    subItems: ['팥 붕어빵', '슈크림 붕어빵', '피자 붕어빵'],
+                    summary: '팥 붕어빵, 슈크림 붕어빵 — 겉바속촉 길거리 간식',
+                    detailDescription: '겨울철 지나가다 냄새를 맡으면 그냥 지나칠 수 없는 국민 간식! 달콤한 통팥이 들어간 팥붕과 부드러운 슈크림이 가득한 슈붕을 즐겨보세요.',
+                    tip: '추천 팁: 꼬리 부분까지 바삭하게 구워진 붕어빵을 골라보세요!'
+                },
+                {
+                    id: 'pizza',
+                    title: '피자',
+                    emoji: '🍕',
+                    subItems: ['불고기 피자', '페퍼로니 피자', '치즈 피자'],
+                    summary: '불고기 피자, 페퍼로니 피자 — 친구·가족과 함께 먹는 간식',
+                    detailDescription: '추운 겨울 집 안에서 따뜻하게 배달시켜 먹기 좋은 메뉴예요. 달짝지근한 불고기 피자와 짭짤한 페퍼로니 피자는 언제 먹어도 최고예요.',
+                    tip: '추천 팁: 남은 피자는 에어프라이어에 3분만 돌리면 갓 구운 것처럼 바삭해져요!'
+                },
+                {
+                    id: 'drinks',
+                    title: '음료수',
+                    emoji: '☕',
+                    subItems: ['코코아', '유자차', '핫초코', '따뜻한 꿀물'],
+                    summary: '코코아, 유자차 등 추운 몸을 녹여주는 따뜻한 음료',
+                    detailDescription: '꽁꽁 언 손을 녹여주는 달콤한 코코아와 비타민이 풍부해 감기 예방에 좋은 상큼한 유자차예요.',
+                    tip: '추천 팁: 코코아 위에 마시멜로우를 동동 띄워 마시면 달콤함이 두 배!'
+                },
+                {
+                    id: 'etc_snack',
+                    title: '기타 겨울 간식',
+                    emoji: '🍠',
+                    subItems: ['군고구마', '어묵꼬치', '떡볶이', '호떡'],
+                    summary: '군고구마, 어묵, 호떡 등 그 외 다양한 겨울 먹거리',
+                    detailDescription: '노릇노릇 구운 달콤한 군고구마, 따끈한 국물이 일품인 길거리 어묵, 달콤한 꿀이 흐르는 씨앗호떡까지 겨울엔 맛있는 간식이 가득해요.',
+                    tip: '추천 팁: 군고구마에 동치미나 김치를 곁들이면 환상의 궁합!'
+                }
+            ],
+            activity: [
+                {
+                    id: 'ski',
+                    title: '스키',
+                    emoji: '🎿',
+                    subItems: ['스키 장소 추천', '초보자 슬로프', '눈썰매장'],
+                    location: '📍 강원도 평창·홍천 / 경기도 광주(곤지암)·이천',
+                    summary: '스키 장소 추천 — 하얀 설원 위를 달리는 짜릿한 겨울 스포츠',
+                    detailDescription: '강원도 평창(용평·휘닉스), 홍천(비발디파크), 경기도 광주(곤지암) 등 수도권에서 1~2시간 거리의 스키장에서 시원한 겨울 바람을 가르며 스키와 보드를 타보세요!',
+                    tip: '추천 장소: 초보자라면 서울·경기권에서 가까운 곤지암·지산 리조트나 강촌 엘리시안을 추천해요!'
+                },
+                {
+                    id: 'snowball',
+                    title: '눈싸움',
+                    emoji: '❄️',
+                    subItems: ['눈싸움 장소 추천', '눈집게 놀이', '팀 대항 눈싸움'],
+                    location: '📍 우리 동네 공원 잔디광장 / 학교 운동장 / 한강공원 공터',
+                    summary: '눈싸움 장소 추천 — 친구들과 신나게 즐기는 눈밭 놀이',
+                    detailDescription: '눈이 펑펑 내린 날, 차가 다니지 않는 안전한 학교 운동장이나 동네 근린공원 잔디광장, 한강공원 넓은 공터에서 친구들과 함께 신나는 눈싸움을 해보세요.',
+                    tip: '안전 주의: 얼음이 섞인 단단한 눈뭉치는 위험하니 부드러운 눈으로만 던져요!'
+                },
+                {
+                    id: 'snow_view',
+                    title: '눈 구경',
+                    emoji: '🏔️',
+                    subItems: ['눈 잘 오는 지역 추천', '설경 명소 산책', '겨울 야경 구경'],
+                    location: '📍 강원도 대관령·태백산 / 서울 남산·북촌 / 제주 한라산',
+                    summary: '눈 잘 오는 지역 추천 — 소복이 쌓인 아름다운 겨울 풍경 감상',
+                    detailDescription: '눈이 많이 내리는 강원도 대관령 양떼목장, 태백산 설경이나 도심 속 서울 남산공원, 전주 한옥마을 등에서 온 세상이 하얗게 변한 멋진 설경을 구경하며 사진을 남겨보세요.',
+                    tip: '추천 팁: 눈이 내린 다음 날 맑은 아침에 나가면 가장 깨끗한 설경을 볼 수 있어요!'
+                },
+                {
+                    id: 'snowman',
+                    title: '눈사람 만들기',
+                    emoji: '⛄',
+                    subItems: ['눈사람 만들기 쉬운 장소 추천', '오리 눈집게 활용', '나뭇가지·목도리 꾸미기'],
+                    location: '📍 아파트 단지 내 안전한 마당 / 동네 놀이터 / 학교 화단 옆',
+                    summary: '눈사람 만들기 쉬운 장소 추천 — 나만의 귀여운 눈사람 완성하기',
+                    detailDescription: '햇볕이 바로 들지 않아 눈이 보송보송하게 잘 남아 있는 아파트 단지 내 공터, 동네 놀이터, 공원 산책로 옆 잔디밭에서 눈을 굴려 나만의 개성 있는 눈사람을 만들어보세요.',
+                    tip: '만들기 팁: 살짝 습기가 있는 눈이 잘 뭉쳐져서 눈사람 만들기에 딱 좋아요!'
+                },
+                {
+                    id: 'etc_activity',
+                    title: '기타 겨울 할일',
+                    emoji: '⛸️',
+                    subItems: ['야외 스케이트장', '얼음 썰매 타기', '겨울 별자리 관측'],
+                    location: '📍 서울광장·올림픽공원 스케이트장 / 경기도 양평 얼음썰매장',
+                    summary: '스케이트, 썰매 타기 등 겨울에만 할 수 있는 특별한 활동',
+                    detailDescription: '겨울철 개장하는 서울광장이나 올림픽공원 야외 스케이트장, 경기도 양평·포천의 전통 얼음썰매장에서 신나게 겨울 스포츠를 즐겨보세요.',
+                    tip: '준비물: 장갑과 목도리, 핫팩을 챙기면 훨씬 따뜻하게 즐길 수 있어요!'
+                }
+            ]
+        };
+
+        // 모드별 빠른 추천 키워드
+        const quickKeywords = {
+            snack: ['호빵', '붕어빵', '피자', '코코아'],
+            activity: ['스키', '눈싸움', '눈 구경', '눈사람']
+        };
+
+        /**
+         * =========================================================
+         * 2. 상태 관리 변수
+         * =========================================================
+         */
+        let currentMode = 'snack'; // 'snack' (겨울 간식) 또는 'activity' (겨울 할일)
+        let expandedCardIds = new Set(); // '더보기' 버튼으로 펼쳐진 카드 ID 저장
+        let favoriteIds = new Set(); // '찜하기(❤️)' 저장된 카드 ID
+        let isShowingFavorites = false;
+
+        /**
+         * =========================================================
+         * 2-1. 신나는 겨울 캐롤 BGM 및 눈송이 벨 효과음 (Web Audio API + Tone.js 보강)
+         * =========================================================
+         */
+        let isBgmPlaying = false;
+        let bgmTimer = null;
+        let audioCtx = null;
+
+        // 브라우저 기본 Web Audio API 컨텍스트 초기화 및 잠금 해제
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        // 음계 주파수 변환 테이블
+        const noteFreqs = {
+            'G3': 196.00, 'B3': 246.94,
+            'C4': 261.63, 'D4': 293.66, 'E4': 329.63, 'F4': 349.23, 'G4': 392.00, 'A4': 440.00, 'B4': 493.88,
+            'C5': 523.25, 'D5': 587.33, 'E5': 659.25, 'F5': 698.46, 'G5': 783.99, 'A5': 880.00,
+            'C6': 1046.50, 'D6': 1174.66, 'E6': 1318.51, 'G6': 1567.98, 'A6': 1760.00
+        };
+
+        // 맑고 또렷한 오르골/실로폰 음 재생 함수
+        function playToneNote(noteName, duration = 0.22, volume = 0.25, type = 'triangle') {
+            const ctx = getAudioContext();
+            const freq = noteFreqs[noteName];
+            if (!freq) return;
+
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+        }
+
+        // 경쾌한 썰매 방울(징글벨) 소리 재생 함수
+        function playSleighBell(volume = 0.06) {
+            const ctx = getAudioContext();
+            const now = ctx.currentTime;
+            const bufferSize = ctx.sampleRate * 0.08;
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(6500, now);
+            filter.Q.setValueAtTime(4.0, now);
+
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+
+            noise.start(now);
+        }
+
+        // 버튼 터치 시 맑은 효과음 재생
+        function playClickSound(note = 'C6') {
+            try {
+                playToneNote(note, 0.18, 0.22, 'sine');
+            } catch (e) {
+                // 오디오 제한 환경 예외 처리
+            }
+        }
+
+        // 신나는 겨울 캐롤(징글벨 멜로디 + 반주 + 썰매방울) 켜기/끄기
+        function toggleBGM() {
+            const ctx = getAudioContext();
+            const btn = document.getElementById('bgm-toggle-btn');
+            const icon = document.getElementById('bgm-icon');
+            const text = document.getElementById('bgm-text');
+
+            if (!isBgmPlaying) {
+                // 신나는 징글벨(Jingle Bells) 캐롤 멜로디 & 화음 진행
+                const carolSteps = [
+                    // 1~2마디: 징글벨 징글벨
+                    { note: 'E5', dur: 0.22, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'E5', dur: 0.22, chord: ['G3', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'E5', dur: 0.42, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: null, chord: ['G3', 'E4', 'G4'], bell: true },
+                    { note: null },
+
+                    { note: 'E5', dur: 0.22, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'E5', dur: 0.22, chord: ['G3', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'E5', dur: 0.42, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: null, chord: ['G3', 'E4', 'G4'], bell: true },
+                    { note: null },
+
+                    // 3~4마디: 징글 올 더 웨이
+                    { note: 'E5', dur: 0.22, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'G5', dur: 0.22, chord: ['G3', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'C5', dur: 0.35, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'D5', dur: 0.22, chord: ['G3', 'D4', 'G4'], bell: true },
+                    { note: null },
+
+                    { note: 'E5', dur: 0.65, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: null, chord: ['G3', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: null, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'G4', dur: 0.22, chord: ['G3', 'D4', 'G4'], bell: true },
+                    { note: null },
+
+                    // 5~6마디: 오 왓 펀 잇 이즈 투 라이드
+                    { note: 'F5', dur: 0.22, chord: ['F4', 'A4', 'C5'], bell: true },
+                    { note: null },
+                    { note: 'F5', dur: 0.22, chord: ['C4', 'A4', 'C5'], bell: true },
+                    { note: null },
+                    { note: 'F5', dur: 0.35, chord: ['F4', 'A4', 'C5'], bell: true },
+                    { note: null },
+                    { note: 'F5', dur: 0.22, chord: ['C4', 'A4', 'C5'], bell: true },
+                    { note: null },
+
+                    { note: 'F5', dur: 0.22, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'E5', dur: 0.22, chord: ['G3', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'E5', dur: 0.22, chord: ['C4', 'E4', 'G4'], bell: true },
+                    { note: null },
+                    { note: 'E5', dur: 0.14, chord: ['G3', 'E4', 'G4'], bell: true },
+                    { note: 'E5', dur: 0.14 },
+
+                    // 7~8마디: 인 어 원 호스 오픈 슬레이 헤이!
+                    { note: 'E5', dur: 0.22, chord: ['G3', 'B3', 'D4'], bell: true },
+                    { note: null },
+                    { note: 'D5', dur: 0.22, chord: ['D4', 'G4', 'B4'], bell: true },
+                    { note: null },
+                    { note: 'D5', dur: 0.22, chord: ['G3', 'B3', 'D4'], bell: true },
+                    { note: null },
+                    { note: 'E5', dur: 0.22, chord: ['D4', 'G4', 'B4'], bell: true },
+                    { note: null },
+
+                    { note: 'D5', dur: 0.42, chord: ['G3', 'B3', 'F4'], bell: true },
+                    { note: null },
+                    { note: null, chord: ['D4', 'G4', 'B4'], bell: true },
+                    { note: null },
+                    { note: 'G5', dur: 0.45, chord: ['G3', 'B3', 'F4'], bell: true },
+                    { note: null },
+                    { note: null, chord: ['G3', 'B3', 'D4'], bell: true },
+                    { note: null }
+                ];
+
+                let step = 0;
+
+                const playStep = () => {
+                    const current = carolSteps[step % carolSteps.length];
+                    if (current.note) {
+                        playToneNote(current.note, current.dur || 0.22, 0.28, 'triangle');
+                    }
+                    if (current.chord) {
+                        current.chord.forEach(cNote => {
+                            playToneNote(cNote, 0.24, 0.08, 'sine');
+                        });
+                    }
+                    if (current.bell) {
+                        playSleighBell(0.05);
+                    }
+                    step++;
+                };
+
+                // 버튼 누르자마자 첫 음 즉시 재생 후 일정 간격(210ms, 약 142BPM)으로 루프
+                playStep();
+                bgmTimer = setInterval(playStep, 210);
+
+                isBgmPlaying = true;
+                icon.textContent = '🎄';
+                text.textContent = '캐롤 끄기';
+                btn.className = 'px-3 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold shadow-xs transition flex items-center gap-1.5 animate-bounce';
+            } else {
+                if (bgmTimer) {
+                    clearInterval(bgmTimer);
+                    bgmTimer = null;
+                }
+                isBgmPlaying = false;
+                icon.textContent = '🔇';
+                text.textContent = '신나는 캐롤 켜기';
+                btn.className = 'px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-xs transition flex items-center gap-1.5';
+            }
+        }
+
+        /**
+         * =========================================================
+         * 3. 풍성한 다중 눈송이 생성 (배경 + 앱 내부 화면 동시 생성)
+         * =========================================================
+         */
+        function populateSnow(containerId, count, minSize, maxSize) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+
+            const snowSymbols = ['❄', '❅', '❆', '✻', '✼', '•'];
+            const colors = ['#60a5fa', '#93c5fd', '#3b82f6', '#bae6fd', '#7dd3fc'];
+
+            for (let i = 0; i < count; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                
+                // 다양한 눈송이 모양과 색상 조합
+                const symbol = snowSymbols[i % snowSymbols.length];
+                flake.textContent = symbol;
+                flake.style.color = colors[i % colors.length];
+
+                // 입체감을 위해 크기, 투명도, 속도, 좌우 흔들림 방향을 다양하게 배분
+                const left = Math.random() * 100;
+                const size = Math.random() * (maxSize - minSize) + minSize;
+                const duration = Math.random() * 7 + 5.5; // 5.5초 ~ 12.5초
+                const delay = Math.random() * -12;
+                const swayAnimation = i % 2 === 0 ? 'fall-sway-left' : 'fall-sway-right';
+                const opacity = (Math.random() * 0.45 + 0.45).toFixed(2);
+
+                flake.style.left = `${left}%`;
+                flake.style.fontSize = `${size}px`;
+                flake.style.opacity = opacity;
+                flake.style.animation = `${swayAnimation} ${duration}s linear ${delay}s infinite`;
+
+                container.appendChild(flake);
+            }
+        }
+
+        function initAllSnowflakes() {
+            // 1) PC 전체 배경 화면에 내리는 풍성한 눈송이 45개
+            populateSnow('bg-snow-container', 45, 10, 24);
+            // 2) 스마트폰 앱 화면 내부에 흩날리는 눈송이 32개
+            populateSnow('app-snow-container', 32, 9, 20);
+        }
+
+        /**
+         * =========================================================
+         * 4. 빠른 추천 키워드 칩 렌더링
+         * =========================================================
+         */
+        function renderQuickChips() {
+            const container = document.getElementById('quick-chips');
+            const words = quickKeywords[currentMode];
+            container.innerHTML = words.map(word => `
+                <button 
+                    type="button"
+                    onclick="searchByChip('${word}')"
+                    class="px-3 py-1 rounded-full bg-white/90 hover:bg-blue-600 text-blue-600 hover:text-white border border-blue-200 text-xs font-bold shadow-2xs transition active:scale-95"
+                >
+                    #${word}
+                </button>
+            `).join('');
+        }
+
+        function searchByChip(keyword) {
+            playClickSound('E6');
+            isShowingFavorites = false;
+            document.getElementById('search-input').value = keyword;
+            document.getElementById('result-search-input').value = keyword;
+            renderResults(keyword);
+            showResultScreen();
+        }
+
+        /**
+         * =========================================================
+         * 4-1. 메인 화면 '한눈에 보는 추천 요약 그리드' 렌더링
+         * =========================================================
+         */
+        function renderHomeOverview() {
+            const grid = document.getElementById('home-overview-grid');
+            const titleEl = document.getElementById('overview-title');
+            const items = appData[currentMode];
+
+            titleEl.textContent = currentMode === 'snack'
+                ? '✨ 한눈에 보는 겨울 간식 (눌러서 상세보기)'
+                : '✨ 한눈에 보는 겨울 할일 (눌러서 상세보기)';
+
+            grid.innerHTML = items.map(item => `
+                <button 
+                    type="button"
+                    onclick="openSingleItemDetail('${item.id}')"
+                    class="flex items-center gap-2.5 p-2.5 rounded-2xl bg-blue-50/70 hover:bg-blue-100/90 border border-blue-100 text-left transition active:scale-95 group"
+                >
+                    <span class="w-9 h-9 rounded-xl bg-white flex items-center justify-center text-xl shadow-2xs shrink-0 group-hover:scale-110 transition">
+                        ${item.emoji}
+                    </span>
+                    <div class="min-w-0">
+                        <div class="text-xs font-black text-slate-800 truncate group-hover:text-blue-700">${item.title}</div>
+                        <div class="text-[10px] text-slate-500 truncate">${item.subItems.slice(0, 2).join(', ')}</div>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        function openSingleItemDetail(id) {
+            playClickSound('G6');
+            isShowingFavorites = false;
+            expandedCardIds.add(id);
+            document.getElementById('search-input').value = '';
+            document.getElementById('result-search-input').value = '';
+            renderResults('');
+            showResultScreen();
+        }
+
+        /**
+         * =========================================================
+         * 5. 전체보기 / 즐겨찾기 화면 전환
+         * =========================================================
+         */
+        function showAllResults(mode) {
+            playClickSound('D6');
+            isShowingFavorites = false;
+            switchMode(mode);
+            document.getElementById('search-input').value = '';
+            document.getElementById('result-search-input').value = '';
+            renderResults('');
+            showResultScreen();
+        }
+
+        function showFavoritesOnly() {
+            playClickSound('A5');
+            isShowingFavorites = true;
+            document.getElementById('result-search-input').value = '';
+            renderResults('');
+            showResultScreen();
+        }
+
+        function toggleFavoritesView() {
+            playClickSound('A5');
+            isShowingFavorites = !isShowingFavorites;
+            const query = document.getElementById('result-search-input').value.trim();
+            renderResults(query);
+        }
+
+        /**
+         * =========================================================
+         * 6. 하단 탭 전환 (겨울 간식 모드 <-> 겨울 할일 모드)
+         * =========================================================
+         */
+        function switchMode(mode) {
+            playClickSound(mode === 'snack' ? 'C6' : 'E6');
+            currentMode = mode;
+            isShowingFavorites = false;
+            const mainTitle = document.getElementById('main-title');
+            const modeBadge = document.getElementById('mode-badge');
+            const searchInput = document.getElementById('search-input');
+            const tabSnack = document.getElementById('tab-snack');
+            const tabActivity = document.getElementById('tab-activity');
+
+            if (mode === 'snack') {
+                mainTitle.textContent = '겨울 간식';
+                modeBadge.textContent = '❄️ 겨울간식 모드';
+                searchInput.placeholder = '간식 입력 (예: 호빵, 붕어빵, 피자)';
+                
+                tabSnack.className = 'py-4 text-center font-black text-base transition-all border-r border-blue-100 bg-blue-600 text-white flex items-center justify-center gap-1.5';
+                tabActivity.className = 'py-4 text-center font-bold text-base transition-all bg-blue-50/70 text-blue-700 hover:bg-blue-100 flex items-center justify-center gap-1.5';
+            } else {
+                mainTitle.textContent = '겨울 할일';
+                modeBadge.textContent = '⛄ 겨울할일 모드';
+                searchInput.placeholder = '할일 입력 (예: 스키, 눈싸움, 눈사람)';
+
+                tabActivity.className = 'py-4 text-center font-black text-base transition-all bg-blue-600 text-white flex items-center justify-center gap-1.5';
+                tabSnack.className = 'py-4 text-center font-bold text-base transition-all border-r border-blue-100 bg-blue-50/70 text-blue-700 hover:bg-blue-100 flex items-center justify-center gap-1.5';
+            }
+
+            renderQuickChips();
+            renderHomeOverview();
+
+            const resultView = document.getElementById('result-view');
+            if (!resultView.classList.contains('hidden')) {
+                document.getElementById('result-search-input').value = '';
+                renderResults('');
+            }
+        }
+
+        /**
+         * =========================================================
+         * 7. 화면 전환 (처음 화면 <-> 검색 후 결과 화면)
+         * =========================================================
+         */
+        function showResultScreen() {
+            document.getElementById('home-view').classList.add('hidden');
+            document.getElementById('result-view').classList.remove('hidden');
+        }
+
+        function goHome() {
+            playClickSound('C6');
+            isShowingFavorites = false;
+            document.getElementById('result-view').classList.add('hidden');
+            document.getElementById('home-view').classList.remove('hidden');
+        }
+
+        /**
+         * =========================================================
+         * 8. 기능 2 & 3: 입력창 검색 및 결과 카드 렌더링 (더보기 & 찜하기 포함)
+         * =========================================================
+         */
+        function handleSearch(event) {
+            event.preventDefault();
+            playClickSound('G6');
+            isShowingFavorites = false;
+            const query = document.getElementById('search-input').value.trim();
+            document.getElementById('result-search-input').value = query;
+            renderResults(query);
+            showResultScreen();
+        }
+
+        function handleSearchFromResult(event) {
+            event.preventDefault();
+            playClickSound('G6');
+            isShowingFavorites = false;
+            const query = document.getElementById('result-search-input').value.trim();
+            document.getElementById('search-input').value = query;
+            renderResults(query);
+        }
+
+        function triggerQuickRecommendation() {
+            playClickSound('E6');
+            isShowingFavorites = false;
+            document.getElementById('search-input').value = '';
+            document.getElementById('result-search-input').value = '';
+            renderResults('');
+            showResultScreen();
+        }
+
+        function renderResults(query) {
+            const container = document.getElementById('result-cards-container');
+            const statusText = document.getElementById('result-status-text');
+            const modeName = currentMode === 'snack' ? '겨울 간식' : '겨울 할일';
+
+            // 찜하기 목록 모드일 경우 전체 데이터에서 필터링, 아니면 현재 모드에서 필터링
+            let sourceItems = isShowingFavorites 
+                ? [...appData.snack, ...appData.activity].filter(item => favoriteIds.has(item.id))
+                : appData[currentMode];
+
+            const filtered = sourceItems.filter(item => {
+                if (!query) return true;
+                const q = query.toLowerCase();
+                const inTitle = item.title.toLowerCase().includes(q);
+                const inSub = item.subItems.some(sub => sub.toLowerCase().includes(q));
+                const inSummary = item.summary.toLowerCase().includes(q);
+                return inTitle || inSub || inSummary;
+            });
+
+            if (isShowingFavorites) {
+                statusText.textContent = `❤️ 즐겨찾기 목록 (${filtered.length}개)`;
+            } else if (query) {
+                statusText.textContent = `🔍 '${query}' 검색 결과 (${filtered.length}건)`;
+            } else {
+                statusText.textContent = `❄️ 추천 ${modeName} 목록 (${filtered.length}가지)`;
+            }
+
+            const headerFavBtn = document.getElementById('header-fav-btn');
+            if (headerFavBtn) {
+                headerFavBtn.className = isShowingFavorites
+                    ? 'text-xs bg-rose-500 text-white border border-rose-500 font-bold px-2.5 py-1.5 rounded-full shadow-xs transition flex items-center gap-1'
+                    : 'text-xs bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold px-2.5 py-1.5 rounded-full transition flex items-center gap-1';
+            }
+
+            container.innerHTML = '';
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl p-8 text-center border-2 border-blue-100 shadow-xs my-4 card-animate">
+                        <div class="text-5xl mb-3">${isShowingFavorites ? '💙' : '⛄'}</div>
+                        <h3 class="text-base font-black text-slate-800 mb-1">
+                            ${isShowingFavorites ? '아직 찜한 항목이 없어요' : `'${query}'에 대한 결과가 없어요`}
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-5 leading-relaxed">
+                            ${isShowingFavorites ? '마음에 드는 간식이나 할일 카드의 하트(♡)를 눌러 저장해 보세요!' : '다른 단어로 검색하거나 전체 추천 목록을 확인해 보세요!'}
+                        </p>
+                        <button onclick="showAllResults('${currentMode}')" class="px-5 py-2.5 bg-blue-600 text-white text-xs font-bold rounded-full hover:bg-blue-700 shadow-xs transition">
+                            전체 ${modeName} 보기
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach((item, index) => {
+                const isExpanded = expandedCardIds.has(item.id);
+                const isFav = favoriteIds.has(item.id);
+                const card = document.createElement('div');
+                card.style.animationDelay = `${index * 0.05}s`;
+                card.className = 'card-animate bg-white rounded-3xl p-4 border-2 border-blue-100 hover:border-blue-300 shadow-xs hover:shadow-md transition-all';
+
+                const subTagsHtml = item.subItems.map(sub => `
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-xl bg-blue-50/90 text-blue-700 text-xs font-bold border border-blue-100/80">
+                        └ ${sub}
+                    </span>
+                `).join('');
+
+                const locationBadgeHtml = item.location ? `
+                    <div class="mt-2.5 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200/80 text-xs font-bold text-sky-800 flex items-center gap-1.5">
+                        <span>${item.location}</span>
+                    </div>
+                ` : '';
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2.5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-sky-100 flex items-center justify-center text-2xl shrink-0 border border-blue-100 shadow-2xs">
+                                ${item.emoji}
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <h3 class="text-lg font-black text-slate-800">${item.title}</h3>
+                                    <button onclick="toggleFavorite('${item.id}')" class="px-2 py-0.5 rounded-full border text-[11px] font-bold transition flex items-center gap-0.5 ${
+                                        isFav 
+                                        ? 'bg-rose-50 border-rose-200 text-rose-600' 
+                                        : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-500'
+                                    }" title="즐겨찾기 저장">
+                                        <span>${isFav ? '❤️' : '🤍'}</span>
+                                        <span>${isFav ? '저장됨' : '찜'}</span>
+                                    </button>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-0.5 leading-snug">${item.summary}</p>
+                            </div>
+                        </div>
+
+                        <!-- '더보기 누르면 -> 추가 설명 보임' 버튼 -->
+                        <button 
+                            onclick="toggleMoreInfo('${item.id}')" 
+                            class="shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold transition flex items-center gap-1 shadow-2xs ${
+                                isExpanded 
+                                ? 'bg-blue-600 text-white' 
+                                : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                            }"
+                        >
+                            <span>${isExpanded ? '접기' : '더보기'}</span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- 겨울 놀거리 추천 장소 위치 표시 -->
+                    ${locationBadgeHtml}
+
+                    <!-- 세부 추천 항목 -->
+                    <div class="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-slate-100">
+                        ${subTagsHtml}
+                    </div>
+
+                    <!-- 더보기 클릭 시 펼쳐지는 추가 설명 영역 -->
+                    <div id="detail-${item.id}" class="${isExpanded ? 'block' : 'hidden'} mt-3 p-3.5 rounded-2xl bg-gradient-to-br from-blue-50/90 to-sky-50/70 border border-blue-100 text-xs text-slate-700 leading-relaxed space-y-1.5">
+                        <p class="font-medium text-slate-800">${item.detailDescription}</p>
+                        <p class="text-blue-600 font-extrabold pt-1 border-t border-blue-100/80">✨ ${item.tip}</p>
+                    </div>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        function toggleMoreInfo(id) {
+            playClickSound('D6');
+            if (expandedCardIds.has(id)) {
+                expandedCardIds.delete(id);
+            } else {
+                expandedCardIds.add(id);
+            }
+            const currentQuery = document.getElementById('result-search-input').value.trim();
+            renderResults(currentQuery);
+        }
+
+        function toggleFavorite(id) {
+            playClickSound('A6');
+            if (favoriteIds.has(id)) {
+                favoriteIds.delete(id);
+            } else {
+                favoriteIds.add(id);
+            }
+            const topCount = document.getElementById('top-fav-count');
+            if (topCount) topCount.textContent = favoriteIds.size;
+            const headerCount = document.getElementById('header-fav-count');
+            if (headerCount) headerCount.textContent = favoriteIds.size;
+            const currentQuery = document.getElementById('result-search-input').value.trim();
+            renderResults(currentQuery);
+        }
+
+        /**
+         * =========================================================
+         * 9. 오늘의 랜덤 추천 모달
+         * =========================================================
+         */
+        function pickRandomOne() {
+            playClickSound('G6');
+            const items = appData[currentMode];
+            const randomCategory = items[Math.floor(Math.random() * items.length)];
+            const randomSub = randomCategory.subItems[Math.floor(Math.random() * randomCategory.subItems.length)];
+
+            document.getElementById('modal-emoji').textContent = randomCategory.emoji;
+            document.getElementById('modal-category').textContent = currentMode === 'snack' ? '오늘의 겨울 간식 추천' : '오늘의 겨울 할일 추천';
+            document.getElementById('modal-title').textContent = randomSub;
+            document.getElementById('modal-desc').textContent = randomCategory.detailDescription;
+
+            const modal = document.getElementById('random-modal');
+            const card = document.getElementById('random-modal-card');
+            modal.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                card.classList.remove('scale-95', 'opacity-0');
+                card.classList.add('scale-100', 'opacity-100');
+            });
+        }
+
+        function closeRandomModal() {
+            const modal = document.getElementById('random-modal');
+            const card = document.getElementById('random-modal-card');
+            card.classList.remove('scale-100', 'opacity-100');
+            card.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200);
+        }
+
+        // 앱 초기화 실행
+        window.onload = function() {
+            initAllSnowflakes();
+            renderQuickChips();
+            renderHomeOverview();
+        };
+    </script>
+</body>
+</html>

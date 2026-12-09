@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Winter A - 겨울 소리 & ASMR</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js 로드 (외부 오디오 파일 없이 자체 겨울 소리 및 멜로디 합성) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Inter 및 귀여운 손글씨 느낌을 살리는 Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #0b2216; /* 어두운 초록색 기본 배경 */
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* 눈 내리는 애니메이션 효과 */
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: white;
+            user-select: none;
+            pointer-events: none;
+            z-index: 1;
+            animation: fall linear infinite;
+        }
+
+        @keyframes fall {
+            0% { transform: translateY(-10vh) rotate(0deg); opacity: 0.8; }
+            100% { transform: translateY(105vh) rotate(360deg); opacity: 0.2; }
+        }
+
+        /* 트리 반짝임 효과 */
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.4; transform: scale(0.95); }
+            50% { opacity: 1; transform: scale(1.1); }
+        }
+        .twinkle-light {
+            animation: twinkle 2s infinite ease-in-out;
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(11, 34, 22, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #dc2626;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center items-center p-0 sm:p-4 relative">
+
+    <!-- 눈 내리는 배경 컨테이너 -->
+    <div id="snow-container"></div>
+
+    <!-- 스마트폰 프레임 컨테이너 -->
+    <div class="w-full max-w-md min-h-screen sm:min-h-[820px] sm:h-[820px] bg-gradient-to-b from-[#0d2b1d] via-[#123826] to-[#091c13] sm:rounded-[3rem] sm:border-[8px] sm:border-[#1f2937] shadow-2xl relative overflow-hidden flex flex-col z-10">
+        
+        <!-- 크리스마스 트리 배경 그래픽 (SVG) -->
+        <div class="absolute inset-0 pointer-events-none flex justify-center items-end opacity-25 overflow-hidden">
+            <svg viewBox="0 0 400 600" class="w-full h-full object-cover">
+                <!-- 트리 기둥 -->
+                <rect x="175" y="500" width="50" height="80" fill="#4a2e1b" rx="5"/>
+                <!-- 트리 잎사귀 층 -->
+                <polygon points="200,60 80,220 320,220" fill="#15803d"/>
+                <polygon points="200,150 50,350 350,350" fill="#166534"/>
+                <polygon points="200,250 20,500 380,500" fill="#14532d"/>
+                <!-- 꼭대기 별 -->
+                <polygon points="200,25 210,50 235,50 215,65 222,90 200,75 178,90 185,65 165,50 190,50" fill="#facc15" class="twinkle-light"/>
+                <!-- 빨강 & 금색 장식 방울 -->
+                <circle cx="160" cy="180" r="10" fill="#ef4444" class="twinkle-light"/>
+                <circle cx="240" cy="190" r="9" fill="#facc15" class="twinkle-light" style="animation-delay: 0.5s;"/>
+                <circle cx="130" cy="300" r="12" fill="#facc15" class="twinkle-light" style="animation-delay: 1s;"/>
+                <circle cx="260" cy="310" r="11" fill="#ef4444" class="twinkle-light" style="animation-delay: 0.3s;"/>
+                <circle cx="200" cy="270" r="10" fill="#ef4444" class="twinkle-light" style="animation-delay: 0.8s;"/>
+                <circle cx="110" cy="440" r="14" fill="#ef4444" class="twinkle-light" style="animation-delay: 0.2s;"/>
+                <circle cx="290" cy="430" r="13" fill="#facc15" class="twinkle-light" style="animation-delay: 1.2s;"/>
+                <circle cx="200" cy="410" r="12" fill="#ef4444" class="twinkle-light" style="animation-delay: 0.6s;"/>
+            </svg>
+        </div>
+
+        <!-- 상단 상태바 & 다운로드 저장공간 게이지 -->
+        <header class="relative z-20 px-6 pt-5 pb-2 flex justify-between items-center border-b border-emerald-800/60 bg-[#0b2216]/70 backdrop-blur-md">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="goHome()">
+                <!-- 설계도 1번 눈사람 로고 SVG -->
+                <div class="w-9 h-9 bg-red-600 rounded-full flex items-center justify-center shadow-md border-2 border-white/80">
+                    <svg viewBox="0 0 40 40" class="w-7 h-7">
+                        <circle cx="20" cy="27" r="9" fill="white"/>
+                        <circle cx="20" cy="14" r="6.5" fill="white"/>
+                        <circle cx="18" cy="13" r="1" fill="#1e293b"/>
+                        <circle cx="22" cy="13" r="1" fill="#1e293b"/>
+                        <polygon points="20,14 25,15 20,16" fill="#f97316"/>
+                        <circle cx="20" cy="24" r="1" fill="#1e293b"/>
+                        <circle cx="20" cy="28" r="1" fill="#1e293b"/>
+                    </svg>
+                </div>
+                <span class="font-extrabold text-lg tracking-tight text-white">Winter <span class="text-red-500">A</span></span>
+            </div>
+
+            <!-- 조건 2: 다운로드 저장공간 표시 (최대 20칸) -->
+            <button onclick="openDownloadManager()" class="flex items-center gap-1.5 bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-600/50 px-3 py-1.5 rounded-full text-xs font-bold transition shadow-sm">
+                <span class="text-red-400">📥 보관함</span>
+                <span id="storage-counter" class="text-emerald-200">0 / 20칸</span>
+            </button>
+        </header>
+
+        <!-- 메인 콘텐츠 영역 (화면 1 & 화면 2 전환) -->
+        <main class="relative z-20 flex-1 overflow-y-auto px-6 py-5 flex flex-col">
+            
+            <!-- ==================== [화면 1 : 처음 화면] ==================== -->
+            <div id="screen-1" class="flex-1 flex flex-col">
+                <!-- 앱 타이틀 -->
+                <div class="text-center mt-2 mb-5">
+                    <h1 class="text-4xl font-black tracking-wide text-white drop-shadow-md">
+                        winter <span class="text-red-500">A</span> ❄️
+                    </h1>
+                    <p class="text-xs text-emerald-200/80 mt-1">겨울에 듣는 포근한 소리와 ASMR</p>
+                </div>
+
+                <!-- 부품 3: 입력창 (검색창) -->
+                <div class="relative mb-7">
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="검색창: 원하는 소리나 캐롤 검색..." 
+                        onkeyup="handleSearch(event)"
+                        class="w-full bg-white/95 text-slate-900 placeholder-slate-500 font-medium pl-4 pr-11 py-3 rounded-2xl border-2 border-red-500/80 shadow-lg focus:outline-none focus:ring-4 focus:ring-red-500/30 transition"
+                    >
+                    <button onclick="triggerSearch()" class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 bg-red-600 hover:bg-red-700 text-white rounded-xl flex items-center justify-center transition shadow">
+                        🔍
+                    </button>
+                </div>
+
+                <!-- 소리 메뉴 섹션 -->
+                <div class="flex-1 flex flex-col justify-center">
+                    <h2 class="text-center text-sm font-bold text-emerald-200 tracking-widest uppercase mb-4 flex items-center justify-center gap-2">
+                        <span class="w-6 h-[1px] bg-emerald-500/50"></span>
+                        소리 메뉴
+                        <span class="w-6 h-[1px] bg-emerald-500/50"></span>
+                    </h2>
+
+                    <!-- 2열 그리드 메뉴 버튼들 (음식, 캐롤, 자연, 출시 예정) -->
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <!-- 메뉴 1: 음식 -->
+                        <button onclick="openCategory('음식')" class="group bg-gradient-to-br from-red-600 to-red-800 hover:from-red-500 hover:to-red-700 border-2 border-red-400/50 rounded-3xl p-5 flex flex-col items-center justify-center gap-2 shadow-xl transform active:scale-95 transition">
+                            <span class="text-4xl group-hover:scale-110 transition">🍲</span>
+                            <span class="text-xl font-extrabold text-white">음식</span>
+                            <span class="text-[11px] text-red-100/80">붕어빵 · 군고구마</span>
+                        </button>
+
+                        <!-- 메뉴 2: 캐롤 -->
+                        <button onclick="openCategory('캐롤')" class="group bg-gradient-to-br from-emerald-700 to-emerald-900 hover:from-emerald-600 hover:to-emerald-800 border-2 border-emerald-400/50 rounded-3xl p-5 flex flex-col items-center justify-center gap-2 shadow-xl transform active:scale-95 transition">
+                            <span class="text-4xl group-hover:scale-110 transition">🎄</span>
+                            <span class="text-xl font-extrabold text-white">캐롤</span>
+                            <span class="text-[11px] text-emerald-100/80">오르골 · 종소리</span>
+                        </button>
+
+                        <!-- 메뉴 3: 자연 -->
+                        <button onclick="openCategory('자연')" class="group bg-gradient-to-br from-emerald-800 to-teal-950 hover:from-emerald-700 hover:to-teal-900 border-2 border-emerald-400/40 rounded-3xl p-5 flex flex-col items-center justify-center gap-2 shadow-xl transform active:scale-95 transition">
+                            <span class="text-4xl group-hover:scale-110 transition">🔥</span>
+                            <span class="text-xl font-extrabold text-white">자연</span>
+                            <span class="text-[11px] text-emerald-100/80">눈 밟기 · 장작불</span>
+                        </button>
+
+                        <!-- 메뉴 4: 전체보기 (검색 대체용 빠른 접근) -->
+                        <button onclick="openCategory('전체')" class="group bg-gradient-to-br from-amber-600 to-red-700 hover:from-amber-500 hover:to-red-600 border-2 border-amber-300/50 rounded-3xl p-5 flex flex-col items-center justify-center gap-2 shadow-xl transform active:scale-95 transition">
+                            <span class="text-4xl group-hover:scale-110 transition">🎧</span>
+                            <span class="text-xl font-extrabold text-white">전체 소리</span>
+                            <span class="text-[11px] text-amber-100/80">모두 모아듣기</span>
+                        </button>
+                    </div>
+
+                    <!-- 하단 가로 긴 버튼: 출시 예정 -->
+                    <button onclick="openCategory('출시 예정')" class="w-full bg-slate-900/80 hover:bg-slate-800/90 border-2 border-dashed border-emerald-500/60 rounded-3xl py-4 px-6 flex items-center justify-between shadow-lg transform active:scale-98 transition">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">🎁</span>
+                            <div class="text-left">
+                                <div class="text-lg font-extrabold text-emerald-100">출시 예정</div>
+                                <div class="text-xs text-emerald-400">곧 업데이트될 겨울 ASMR 미리보기</div>
+                            </div>
+                        </div>
+                        <span class="text-emerald-400 font-bold text-lg">→</span>
+                    </button>
+                </div>
+
+                <!-- 우측 하단 + 버튼 (기능 2 & 부품 2: 더보기 메뉴 - 원하는 소리 추가/만들기) -->
+                <div class="mt-6 flex justify-end">
+                    <button onclick="openAddModal()" title="더보기 메뉴: 새로운 소리 추가/만들기" class="w-14 h-14 bg-red-600 hover:bg-red-500 text-white rounded-full shadow-2xl border-2 border-white flex items-center justify-center text-3xl font-bold transform hover:rotate-90 active:scale-90 transition">
+                        +
+                    </button>
+                </div>
+            </div>
+
+            <!-- ==================== [화면 2 : 각 메뉴 클릭 시 나오는 화면] ==================== -->
+            <div id="screen-2" class="hidden flex-1 flex flex-col">
+                <!-- 상단 헤더: 뒤로가기 + 메뉴 표시 박스 -->
+                <div class="flex items-center gap-3 mb-4">
+                    <button onclick="goHome()" class="w-10 h-10 bg-emerald-950/90 hover:bg-red-600 text-white rounded-2xl border border-emerald-600/50 flex items-center justify-center font-bold shadow transition">
+                        ←
+                    </button>
+                    <div class="flex-1 bg-white/10 backdrop-blur-md border-2 border-red-500/70 rounded-2xl px-4 py-2.5 flex items-center justify-between shadow">
+                        <span class="font-extrabold text-lg text-white">메뉴 : <span id="current-menu-title" class="text-red-400">캐롤</span></span>
+                        <span class="text-xs bg-emerald-800/80 text-emerald-200 px-2.5 py-1 rounded-full">트리 배경</span>
+                    </div>
+                </div>
+
+                <!-- 화면 2 내부 검색 필터 (입력창) -->
+                <div class="relative mb-4">
+                    <input 
+                        type="text" 
+                        id="sub-search-input" 
+                        placeholder="이 메뉴 안에서 소리 검색..." 
+                        oninput="filterCurrentList()"
+                        class="w-full bg-emerald-950/80 text-white placeholder-emerald-400/70 text-sm pl-4 pr-10 py-2.5 rounded-xl border border-emerald-600/60 focus:outline-none focus:border-red-400 transition"
+                    >
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-sm">🔍</span>
+                </div>
+
+                <!-- 부품 1: 체크리스트(목록) - 노래 제목과 특징 탭 카드 리스트 -->
+                <div id="sound-list-container" class="flex-1 overflow-y-auto space-y-3.5 pr-1 pb-4">
+                    <!-- 자바스크립트로 소리 카드들이 렌더링됩니다 -->
+                </div>
+
+                <!-- 하단 추가하기 안내 바 -->
+                <div class="pt-2 border-t border-emerald-800/60 flex justify-between items-center">
+                    <span class="text-xs text-emerald-300">원하는 소리가 없나요?</span>
+                    <button onclick="openAddModal()" class="text-xs bg-red-600 hover:bg-red-500 text-white font-bold px-3.5 py-2 rounded-xl shadow transition">
+                        + 새 소리 만들기
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- 하단 현재 재생 중인 오디오 미니 플레이어 바 -->
+        <div id="mini-player" class="hidden relative z-30 bg-red-950/95 border-t-2 border-red-500 px-5 py-3 flex items-center justify-between backdrop-blur-md">
+            <div class="flex items-center gap-3 overflow-hidden">
+                <div class="w-9 h-9 bg-red-600 rounded-xl flex items-center justify-center text-lg animate-pulse shrink-0">
+                    🎵
+                </div>
+                <div class="truncate">
+                    <div id="player-title" class="text-sm font-extrabold text-white truncate">재생 중인 소리</div>
+                    <div id="player-feature" class="text-[11px] text-red-200 truncate">특징 설명</div>
+                </div>
+            </div>
+            <button onclick="stopSound()" class="bg-white text-red-700 hover:bg-red-100 font-extrabold text-xs px-3.5 py-2 rounded-xl shadow shrink-0 transition">
+                ⏹ 정지
+            </button>
+        </div>
+
+    </div>
+
+    <!-- ==================== [모달 1: 더보기 메뉴 - 새 소리 추가/만들기] ==================== -->
+    <div id="add-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-[#0f2e1f] border-2 border-red-500 rounded-3xl w-full max-w-sm p-6 shadow-2xl text-white">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-black text-white flex items-center gap-2">
+                    <span>✨</span> 나만의 겨울 소리 만들기
+                </h3>
+                <button onclick="closeAddModal()" class="text-emerald-300 hover:text-white text-xl font-bold">✕</button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">카테고리 메뉴 선택</label>
+                    <select id="new-sound-category" class="w-full bg-emerald-950 border border-emerald-600 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500">
+                        <option value="캐롤">🎄 캐롤</option>
+                        <option value="음식">🍲 음식</option>
+                        <option value="자연">🔥 자연</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">노래 / 소리 제목</label>
+                    <input type="text" id="new-sound-title" placeholder="예: 눈 오는 날의 핫초코" class="w-full bg-emerald-950 border border-emerald-600 rounded-xl px-3 py-2.5 text-sm text-white placeholder-emerald-500 focus:outline-none focus:border-red-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">특징 탭 (분위기 태그)</label>
+                    <input type="text" id="new-sound-tag" placeholder="예: 달콤함 · 따뜻함" class="w-full bg-emerald-950 border border-emerald-600 rounded-xl px-3 py-2.5 text-sm text-white placeholder-emerald-500 focus:outline-none focus:border-red-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">상세 설명</label>
+                    <textarea id="new-sound-desc" rows="2" placeholder="이 소리의 매력을 적어주세요!" class="w-full bg-emerald-950 border border-emerald-600 rounded-xl px-3 py-2 text-sm text-white placeholder-emerald-500 focus:outline-none focus:border-red-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">🔗 실제 SNS / 유튜브 링크 (선택)</label>
+                    <input type="text" id="new-sound-sns-url" placeholder="예: https://youtu.be/... 또는 SNS 영상 주소" class="w-full bg-emerald-950 border border-emerald-600 rounded-xl px-3 py-2.5 text-sm text-white placeholder-emerald-500 focus:outline-none focus:border-red-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">기본 배경 효과음 (링크 없을 시 재생)</label>
+                    <select id="new-sound-synth" class="w-full bg-emerald-950 border border-emerald-600 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500">
+                        <option value="carol_last">🎵 Last Christmas 오르골 (리버브)</option>
+                        <option value="carol_jingle">🔔 징글벨 & 썰매 방울소리</option>
+                        <option value="carol_silent">🌙 고요한 밤 따뜻한 피아노</option>
+                        <option value="fire_crackle">🔥 타닥타닥 장작불 & 불꽃 튀는 소리</option>
+                        <option value="snow_step">❄️ 뽀드득 뽀드득 눈 밟는 발걸음</option>
+                        <option value="food_boil">🍲 보글보글 국물 & 지글지글 굽는 소리</option>
+                        <option value="food_crunch">🍠 바삭바삭 군고구마 & 붕어빵</option>
+                        <option value="wind_howl">🌬️ 창밖 겨울 밤바람 소리</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-6 flex gap-2">
+                <button onclick="closeAddModal()" class="flex-1 bg-emerald-900 hover:bg-emerald-800 text-emerald-200 font-bold py-3 rounded-2xl text-sm transition">
+                    취소
+                </button>
+                <button onclick="saveNewSound()" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-extrabold py-3 rounded-2xl text-sm shadow-lg transition">
+                    소리 추가하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== [모달 2: 조건 2 - 저장공간 20칸 초과 시 프리미엄 구매 안내] ==================== -->
+    <div id="premium-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-red-900 to-[#11291d] border-2 border-amber-400 rounded-3xl w-full max-w-sm p-6 shadow-2xl text-center text-white">
+            <div class="w-16 h-16 bg-amber-400/20 border-2 border-amber-400 rounded-full flex items-center justify-center text-3xl mx-auto mb-3">
+                👑
+            </div>
+            <h3 class="text-xl font-black text-amber-300 mb-2">다운로드 저장공간 꽉 참!</h3>
+            <p class="text-sm text-white/90 leading-relaxed mb-4">
+                무료 다운로드 저장공간(<span class="font-bold text-amber-300">20칸</span>)이 모두 찼습니다.<br>
+                무제한으로 겨울 소리를 저장하려면 <span class="font-bold text-red-300">Winter A 프리미엄</span>을 구매해 주세요!
+            </p>
+            <div class="bg-black/30 rounded-2xl p-3 mb-5 text-xs text-emerald-200 space-y-1">
+                <div>✅ 다운로드 저장공간 무제한 확장</div>
+                <div>✅ 출시 예정 프리미엄 ASMR 선공개</div>
+            </div>
+            <div class="flex flex-col gap-2">
+                <button onclick="upgradePremium()" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3 rounded-2xl text-sm shadow-lg transition">
+                    👑 프리미엄 구매하기 (무제한 해제)
+                </button>
+                <button onclick="openDownloadManagerFromPremium()" class="w-full bg-white/10 hover:bg-white/20 text-white font-bold py-2.5 rounded-2xl text-xs transition">
+                    보관함 비우기 (기존 파일 삭제)
+                </button>
+                <button onclick="closePremiumModal()" class="text-xs text-emerald-300 hover:text-white mt-1">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== [모달 3: 다운로드 보관함 관리] ==================== -->
+    <div id="storage-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-[#0f2e1f] border-2 border-emerald-500 rounded-3xl w-full max-w-sm p-6 shadow-2xl text-white max-h-[80vh] flex flex-col">
+            <div class="flex justify-between items-center mb-2">
+                <h3 class="text-lg font-black text-white">📥 내 다운로드 보관함</h3>
+                <button onclick="closeDownloadManager()" class="text-emerald-300 hover:text-white text-xl font-bold">✕</button>
+            </div>
+            <p id="storage-modal-sub" class="text-xs text-emerald-300 mb-4">현재 0 / 20칸 사용 중</p>
+            
+            <div id="downloaded-list" class="flex-1 overflow-y-auto space-y-2 pr-1 mb-4">
+                <!-- 다운로드된 항목 렌더링 -->
+            </div>
+
+            <button onclick="closeDownloadManager()" class="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-2xl text-sm transition">
+                확인
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== [모달 4: 실제 SNS 실시간 사운드 플레이어 창] ==================== -->
+    <div id="sns-player-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-[#0f2e1f] border-2 border-red-500 rounded-3xl w-full max-w-sm p-5 shadow-2xl text-white">
+            <div class="flex justify-between items-center mb-3">
+                <div class="flex items-center gap-2 overflow-hidden">
+                    <span id="sns-badge" class="bg-red-600 text-[10px] font-black px-2 py-0.5 rounded-full shrink-0">SNS LIVE</span>
+                    <h3 id="sns-modal-title" class="text-sm font-black text-white truncate">실제 SNS 소리 재생</h3>
+                </div>
+                <button onclick="closeSnsModal()" class="text-emerald-300 hover:text-white text-xl font-bold ml-2">✕</button>
+            </div>
+            
+            <!-- 실제 SNS/유튜브 임베드 오디오·영상 프레임 -->
+            <div class="w-full aspect-video bg-black rounded-2xl overflow-hidden border border-emerald-700/70 mb-3 relative">
+                <iframe id="sns-iframe" class="w-full h-full" src="" title="SNS Sound Player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-xs">
+                <span id="sns-source-label" class="text-emerald-300 truncate">출처: 유튜브/SNS 인기 겨울 ASMR</span>
+                <a id="sns-external-link" href="#" target="_blank" rel="noopener noreferrer" class="bg-white/10 hover:bg-white/20 text-white font-bold px-3 py-1.5 rounded-xl shrink-0 transition">
+                    원본 SNS 열기 ↗
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 커스텀 알림 토스트 메시지 (alert 대체) -->
+    <div id="toast-msg" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 border border-red-400 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-2xl transition-all">
+        알림 메시지
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. 초기 데이터 설정 (모든 메뉴에 실제 SNS 인기 트랙 ID & 출처 연동)
+           ========================================================================== */
+        let soundsData = [
+            // 캐롤 메뉴 (6종)
+            {
+                id: 1,
+                category: '캐롤',
+                title: 'Last Christmas (SNS 감성 오르골 Ver.)',
+                feature: 'YouTube · 120만 조회',
+                desc: 'SNS 릴스·쇼츠에서 가장 많이 쓰이는 따뜻한 크리스마스 오르골 커버 음원입니다.',
+                synthType: 'carol_last',
+                snsPlatform: 'YouTube Shorts',
+                youtubeId: 'E8gmARGvPlI',
+                snsUrl: 'https://www.youtube.com/watch?v=E8gmARGvPlI',
+                isComingSoon: false
+            },
+            {
+                id: 2,
+                category: '캐롤',
+                title: '징글벨 락 & 썰매 방울 캐롤',
+                feature: 'TikTok · 크리스마스',
+                desc: '틱톡과 인스타 릴스 겨울 브이로그 단골 배경음악! 경쾌한 썰매 방울과 기타 선율입니다.',
+                synthType: 'carol_jingle',
+                snsPlatform: 'TikTok / YouTube',
+                youtubeId: 'R_vmuL0gjU0',
+                snsUrl: 'https://www.youtube.com/watch?v=R_vmuL0gjU0',
+                isComingSoon: false
+            },
+            {
+                id: 3,
+                category: '캐롤',
+                title: '고요한 밤 거룩한 밤 (재즈 피아노)',
+                feature: 'Instagram · 수면 유도',
+                desc: '눈 내리는 밤 창가에서 듣는 SNS 인기 감성 재즈 피아노 캐롤입니다.',
+                synthType: 'carol_silent',
+                snsPlatform: 'Instagram Reels',
+                youtubeId: 'nEH7_2c644Q',
+                snsUrl: 'https://www.youtube.com/watch?v=nEH7_2c644Q',
+                isComingSoon: false
+            },
+            {
+                id: 12,
+                category: '캐롤',
+                title: 'We Wish You a Merry Christmas',
+                feature: 'YouTube · 파티 감성',
+                desc: '크리스마스 홈파티 릴스에 빠지지 않는 신나는 합창 & 오르골 캐롤입니다.',
+                synthType: 'carol_wish',
+                snsPlatform: 'YouTube',
+                youtubeId: 'g-OF7KGyDis',
+                snsUrl: 'https://www.youtube.com/watch?v=g-OF7KGyDis',
+                isComingSoon: false
+            },
+            {
+                id: 13,
+                category: '캐롤',
+                title: 'All I Want For Christmas Is You (오르골)',
+                feature: 'TikTok · 겨울 대표곡',
+                desc: '겨울이 오면 SNS 차트를 휩쓰는 대표 캐롤의 영롱한 오르골 버전입니다.',
+                synthType: 'carol_look',
+                snsPlatform: 'TikTok / YouTube',
+                youtubeId: 'aAkMkVFwAoo',
+                snsUrl: 'https://www.youtube.com/watch?v=aAkMkVFwAoo',
+                isComingSoon: false
+            },
+            {
+                id: 14,
+                category: '캐롤',
+                title: '루돌프 사슴코 (크리스마스 로파이)',
+                feature: 'YouTube · 공부할 때',
+                desc: '공부할 때 틀어놓기 좋은 Lo-Fi 비트와 믹스된 SNS 인기 캐롤 트랙입니다.',
+                synthType: 'carol_rudolph',
+                snsPlatform: 'YouTube Lo-Fi',
+                youtubeId: '0bhsXykXxfg',
+                snsUrl: 'https://www.youtube.com/watch?v=0bhsXykXxfg',
+                isComingSoon: false
+            },
+
+            // 음식 메뉴 (6종)
+            {
+                id: 4,
+                category: '음식',
+                title: '길거리 붕어빵 굽는 소리 ASMR',
+                feature: 'YouTube ASMR · 바삭함',
+                desc: '조회수 폭발한 겨울 길거리 간식 먹방 ASMR! 무쇠틀에서 바삭하게 익는 실제 소리입니다.',
+                synthType: 'food_crunch',
+                snsPlatform: 'YouTube ASMR',
+                youtubeId: '1A1sS6s7R8I',
+                snsUrl: 'https://www.youtube.com/results?search_query=붕어빵+굽는+소리+ASMR',
+                isComingSoon: false
+            },
+            {
+                id: 5,
+                category: '음식',
+                title: '모락모락 군고구마 껍질 까기 & 먹방',
+                feature: 'TikTok ASMR · 달콤함',
+                desc: '화덕에서 갓 구운 군고구마 껍질을 바스락 벗겨 한입 베어 무는 리얼 사운드입니다.',
+                synthType: 'food_crunch',
+                snsPlatform: 'TikTok ASMR',
+                youtubeId: 'jNQXAC9IVRw',
+                snsUrl: 'https://www.youtube.com/results?search_query=군고구마+ASMR',
+                isComingSoon: false
+            },
+            {
+                id: 6,
+                category: '음식',
+                title: '겨울 포장마차 어묵 국물 끓는 소리',
+                feature: 'Instagram · 따뜻한 국물',
+                desc: '추운 겨울밤 포장마차 냄비에서 보글보글 끓어오르는 생생한 현장 녹음 ASMR입니다.',
+                synthType: 'food_boil',
+                snsPlatform: 'Instagram Reels',
+                youtubeId: '5qap5aO4i9A',
+                snsUrl: 'https://www.youtube.com/results?search_query=포장마차+어묵+국물+ASMR',
+                isComingSoon: false
+            },
+            {
+                id: 15,
+                category: '음식',
+                title: '지글지글 겨울밤 군밤 굽기 ASMR',
+                feature: 'YouTube · 타닥타닥',
+                desc: '달궈진 팬 위에서 알밤이 타닥타닥 익어가는 고소한 겨울 간식 ASMR입니다.',
+                synthType: 'fire_crackle',
+                snsPlatform: 'YouTube ASMR',
+                youtubeId: 'L_LUpnjgPso',
+                snsUrl: 'https://www.youtube.com/results?search_query=군밤+굽는+소리+ASMR',
+                isComingSoon: false
+            },
+            {
+                id: 16,
+                category: '음식',
+                title: '핫초코 & 마시멜로 ASMR',
+                feature: 'TikTok · 홈카페',
+                desc: 'SNS 홈카페 계정의 인기 영상! 따뜻한 코코아에 마시멜로가 녹아내리는 소리입니다.',
+                synthType: 'food_boil',
+                snsPlatform: 'TikTok Homecafe',
+                youtubeId: 'jfKfPfyJRdk',
+                snsUrl: 'https://www.youtube.com/results?search_query=핫초코+마시멜로+ASMR',
+                isComingSoon: false
+            },
+            {
+                id: 17,
+                category: '음식',
+                title: '김치찌개 뚝배기 보글보글 리얼 사운드',
+                feature: 'YouTube · 식욕 자극',
+                desc: '한국인이라면 참을 수 없는 뚝배기 끓는 소리 실제 녹음본입니다.',
+                synthType: 'food_boil',
+                snsPlatform: 'YouTube ASMR',
+                youtubeId: 'rUxyKA_-grg',
+                snsUrl: 'https://www.youtube.com/results?search_query=뚝배기+끓는+소리+ASMR',
+                isComingSoon: false
+            },
+
+            // 자연 메뉴 (5종)
+            {
+                id: 7,
+                category: '자연',
+                title: '뽀드득 뽀드득 눈 밟는 소리 (실제 녹음)',
+                feature: 'YouTube ASMR · 발걸음',
+                desc: '아무도 밟지 않은 하얀 눈밭을 걸을 때 나는 실제 현장 녹음 ASMR입니다.',
+                synthType: 'snow_step',
+                snsPlatform: 'YouTube Nature',
+                youtubeId: '7NOSDKb0HlU',
+                snsUrl: 'https://www.youtube.com/results?search_query=눈+밟는+소리+ASMR',
+                isComingSoon: false
+            },
+            {
+                id: 8,
+                category: '자연',
+                title: '벽난로 장작불 타는 소리 4K ASMR',
+                feature: 'YouTube · 불멍 500만뷰',
+                desc: '전 세계인들이 불멍할 때 틀어놓는 실제 참나무 벽난로 장작 타는 소리입니다.',
+                synthType: 'fire_crackle',
+                snsPlatform: 'YouTube 4K ASMR',
+                youtubeId: 'L_LUpnjgPso',
+                snsUrl: 'https://www.youtube.com/watch?v=L_LUpnjgPso',
+                isComingSoon: false
+            },
+            {
+                id: 9,
+                category: '자연',
+                title: '한겨울 밤 눈보라 & 창밖 바람 소리',
+                feature: 'TikTok · 수면 백색소음',
+                desc: '이불 속에서 들으면 꿀잠 오는 실제 겨울 밤바람 & 눈보라 녹음 사운드입니다.',
+                synthType: 'wind_howl',
+                snsPlatform: 'TikTok Sleep',
+                youtubeId: 'sGkh1W5cbH4',
+                snsUrl: 'https://www.youtube.com/watch?v=sGkh1W5cbH4',
+                isComingSoon: false
+            },
+            {
+                id: 18,
+                category: '자연',
+                title: '처마 끝 고드름 녹아 떨어지는 물방울',
+                feature: 'Instagram · 맑은 자연음',
+                desc: '겨울 햇살 아래 고드름이 녹으며 맑은 물방울이 떨어지는 실제 자연 ASMR입니다.',
+                synthType: 'water_drop',
+                snsPlatform: 'Instagram Nature',
+                youtubeId: 'eKFTSSKCzWA',
+                snsUrl: 'https://www.youtube.com/results?search_query=고드름+물방울+ASMR',
+                isComingSoon: false
+            },
+            {
+                id: 19,
+                category: '자연',
+                title: '눈 내리는 겨울 숲속 걷기 ASMR',
+                feature: 'YouTube · 힐링 산책',
+                desc: '눈이 소복이 쌓인 고요한 침엽수림 속을 거니는 실제 바이노럴 녹음입니다.',
+                synthType: 'wind_howl',
+                snsPlatform: 'YouTube Binaural',
+                youtubeId: 'xNN7iTA57jM',
+                snsUrl: 'https://www.youtube.com/results?search_query=겨울+숲속+눈+소리+ASMR',
+                isComingSoon: false
+            },
+
+            // 출시 예정 메뉴 (2종)
+            {
+                id: 10,
+                category: '출시 예정',
+                title: '산타 마을 눈보라 입체음향 (D-7)',
+                feature: '업데이트 예정 · SNS 투표 1위',
+                desc: '곧 출시될 새로운 겨울 자연 ASMR입니다. 기대해 주세요!',
+                synthType: 'wind_howl',
+                snsPlatform: 'Coming Soon',
+                youtubeId: '',
+                snsUrl: '',
+                isComingSoon: true
+            },
+            {
+                id: 11,
+                category: '출시 예정',
+                title: '편의점 호빵 찜기 김 빠지는 소리 (D-14)',
+                feature: '업데이트 예정 · 겨울간식',
+                desc: '편의점 앞 호빵 찜기의 따뜻한 소리가 곧 추가됩니다.',
+                synthType: 'food_boil',
+                snsPlatform: 'Coming Soon',
+                youtubeId: '',
+                snsUrl: '',
+                isComingSoon: true
+            }
+        ];
+
+        // 상태 변수
+        let currentCategory = '캐롤';
+        let downloadedIds = []; // 다운로드된 소리 ID 목록 (최대 20칸 제한 조건)
+        const MAX_FREE_SLOTS = 20;
+        let isPremium = false;
+
+        // 오디오 재생 상태 변수 (다중 오디오 노드 관리로 현실감 극대화)
+        let currentPlayingId = null;
+        let audioIntervals = [];
+        let activeNodes = [];
+        let transportEventId = null;
+
+        /* ==========================================================================
+           2. 배경 눈송이 애니메이션 초기화
+           ========================================================================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            createSnowflakes();
+            updateStorageUI();
+        });
+
+        function createSnowflakes() {
+            const snowContainer = document.getElementById('snow-container');
+            if (!snowContainer) return;
+            const flakes = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 28; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.innerText = flakes[Math.floor(Math.random() * flakes.length)];
+                flake.style.left = Math.random() * 100 + 'vw';
+                flake.style.fontSize = (Math.random() * 12 + 10) + 'px';
+                flake.style.animationDuration = (Math.random() * 6 + 6) + 's';
+                flake.style.animationDelay = (Math.random() * 5) + 's';
+                snowContainer.appendChild(flake);
+            }
+        }
+
+        /* ==========================================================================
+           3. 화면 전환 로직 (화면 1 <-> 화면 2)
+           ========================================================================== */
+        function openCategory(category) {
+            currentCategory = category;
+            document.getElementById('current-menu-title').innerText = category;
+            document.getElementById('sub-search-input').value = '';
+
+            document.getElementById('screen-1').classList.add('hidden');
+            document.getElementById('screen-2').classList.remove('hidden');
+
+            renderSoundList();
+        }
+
+        function goHome() {
+            document.getElementById('screen-2').classList.add('hidden');
+            document.getElementById('screen-1').classList.remove('hidden');
+            document.getElementById('search-input').value = '';
+        }
+
+        /* ==========================================================================
+           4. 기능 3 & 부품 3: 입력창(검색창) 기능
+           ========================================================================== */
+        function handleSearch(event) {
+            if (event.key === 'Enter') {
+                triggerSearch();
+            }
+        }
+
+        function triggerSearch() {
+            const keyword = document.getElementById('search-input').value.trim();
+            currentCategory = '검색 결과';
+            document.getElementById('current-menu-title').innerText = keyword ? `"${keyword}"` : '전체 검색';
+            document.getElementById('sub-search-input').value = keyword;
+
+            document.getElementById('screen-1').classList.add('hidden');
+            document.getElementById('screen-2').classList.remove('hidden');
+
+            renderSoundList(keyword);
+        }
+
+        function filterCurrentList() {
+            const keyword = document.getElementById('sub-search-input').value.trim();
+            renderSoundList(keyword);
+        }
+
+        /* ==========================================================================
+           5. 화면 2 리스트 렌더링 (부품 1: 체크리스트 목록 - 노래제목 & 특징 탭)
+           ========================================================================== */
+        function renderSoundList(searchKeyword = '') {
+            const container = document.getElementById('sound-list-container');
+            container.innerHTML = '';
+
+            // 카테고리 및 검색어 필터링
+            const filtered = soundsData.filter(item => {
+                const matchCategory = 
+                    currentCategory === '전체' || 
+                    currentCategory === '검색 결과' || 
+                    item.category === currentCategory;
+                
+                const q = searchKeyword.toLowerCase();
+                const matchKeyword = !q || 
+                    item.title.toLowerCase().includes(q) || 
+                    item.feature.toLowerCase().includes(q) ||
+                    item.desc.toLowerCase().includes(q);
+
+                return matchCategory && matchKeyword;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 bg-white/5 rounded-3xl border border-emerald-700/50">
+                        <div class="text-4xl mb-2">⛄</div>
+                        <p class="text-sm font-bold text-emerald-200">찾으시는 소리가 아직 없어요.</p>
+                        <p class="text-xs text-emerald-400 mt-1">아래 '+ 새 소리 만들기'로 직접 추가해 보세요!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(sound => {
+                const isPlaying = currentPlayingId === sound.id;
+                const isDownloaded = downloadedIds.includes(sound.id);
+
+                // 설계도 화면 2의 박스 구조: 상단 좌측 [노래제목], 우측 [특징 탭], 하단 [설명 및 재생/다운로드]
+                const card = document.createElement('div');
+                card.className = `rounded-2xl border-2 transition-all overflow-hidden shadow-lg ${
+                    isPlaying 
+                    ? 'bg-red-950/90 border-red-400 ring-2 ring-red-400/40' 
+                    : 'bg-[#0b2418]/90 hover:bg-[#103020] border-emerald-600/70'
+                }`;
+
+                card.innerHTML = `
+                    <!-- 상단 탭 헤더 영역 (설계도 그림의 노래제목 + 특징 탭 구조) -->
+                    <div class="flex items-stretch border-b border-emerald-700/60">
+                        <div class="flex-1 px-4 py-2.5 bg-white/5 font-extrabold text-sm text-white flex items-center gap-2 truncate">
+                            <span>${getCategoryIcon(sound.category)}</span>
+                            <span class="truncate">${sound.title}</span>
+                        </div>
+                        <div class="px-3 py-2.5 bg-red-600/90 text-white text-[11px] font-bold flex items-center justify-center shrink-0 border-l border-emerald-700/60">
+                            ${sound.feature}
+                        </div>
+                    </div>
+
+                    <!-- 하단 상세 설명 및 컨트롤 버튼 영역 -->
+                    <div class="p-4">
+                        <div class="flex items-center gap-1.5 mb-1.5">
+                            <span class="text-[10px] font-extrabold bg-emerald-900/90 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-md">
+                                🌐 ${sound.snsPlatform || 'SNS 인기 사운드'}
+                            </span>
+                        </div>
+                        <p class="text-xs text-emerald-100/90 leading-relaxed mb-3">
+                            ${sound.desc}
+                        </p>
+                        
+                        <div class="flex items-center justify-between gap-2">
+                            ${sound.isComingSoon ? `
+                                <span class="w-full text-center py-2 rounded-xl bg-slate-800 text-emerald-300 text-xs font-bold border border-emerald-700/50">
+                                    ⏳ 곧 출시될 예정입니다
+                                </span>
+                            ` : `
+                                <!-- 실제 SNS 음원/영상 재생 버튼 -->
+                                <button onclick="playRealSnsSound(${sound.id})" class="flex-1 py-2.5 px-3 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 shadow transition bg-red-600 hover:bg-red-500 text-white">
+                                    <span>▶ SNS 실제 소리</span>
+                                </button>
+
+                                <!-- 오프라인/자체 합성 ASMR 바로 듣기 버튼 -->
+                                <button onclick="togglePlaySound(${sound.id})" title="데이터 없이 바로 듣는 ASMR" class="py-2.5 px-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center shadow transition ${
+                                    isPlaying 
+                                    ? 'bg-white text-red-700' 
+                                    : 'bg-emerald-800 hover:bg-emerald-700 text-emerald-100'
+                                }">
+                                    <span>${isPlaying ? '⏹' : '🎧'}</span>
+                                </button>
+
+                                <!-- 기능 1 & 조건 2: 다운로드 버튼 (20칸 제한 체크) -->
+                                <button onclick="downloadSound(${sound.id})" class="py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1 border transition ${
+                                    isDownloaded
+                                    ? 'bg-emerald-700/60 border-emerald-400 text-emerald-200'
+                                    : 'bg-emerald-950 hover:bg-emerald-800 border-emerald-500/70 text-white'
+                                }">
+                                    <span>${isDownloaded ? '✅ 저장됨' : '📥'}</span>
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function getCategoryIcon(category) {
+            if (category === '캐롤') return '🎄';
+            if (category === '음식') return '🍲';
+            if (category === '자연') return '❄️';
+            return '🎁';
+        }
+
+        /* ==========================================================================
+           6. 조건 1: 실제 같은 겨울 소리 합성 엔진 (Tone.js 다중 레이어 & 리버브)
+           ========================================================================== */
+        async function togglePlaySound(id) {
+            // 이미 재생 중인 곡을 다시 누르면 정지
+            if (currentPlayingId === id) {
+                stopSound();
+                return;
+            }
+
+            // 기존 재생 소리 정지
+            stopSound(false);
+
+            const sound = soundsData.find(s => s.id === id);
+            if (!sound) return;
+
+            try {
+                await Tone.start();
+            } catch (e) {
+                console.error(e);
+            }
+
+            currentPlayingId = id;
+
+            // 미니 플레이어 표시 업데이트
+            document.getElementById('mini-player').classList.remove('hidden');
+            document.getElementById('player-title').innerText = sound.title;
+            document.getElementById('player-feature').innerText = sound.feature;
+
+            // 사운드 타입별 고품질 현실감 신디사이저 실행
+            switch (sound.synthType) {
+                case 'carol_last':
+                    playFullCarolScore('last_christmas', 108, false);
+                    break;
+                case 'carol_jingle':
+                    playFullCarolScore('jingle_bells', 132, true); // 썰매 방울소리 레이어 포함
+                    break;
+                case 'carol_silent':
+                    playFullCarolScore('silent_night', 84, false);
+                    break;
+                case 'carol_wish':
+                    playFullCarolScore('we_wish', 124, false);
+                    break;
+                case 'carol_look':
+                    playFullCarolScore('all_i_want', 136, true);
+                    break;
+                case 'carol_rudolph':
+                    playFullCarolScore('rudolph', 126, false);
+                    break;
+                case 'fire_crackle':
+                    playRealisticFireplace();
+                    break;
+                case 'snow_step':
+                    playRealisticSnowSteps();
+                    break;
+                case 'food_boil':
+                    playRealisticBoiling();
+                    break;
+                case 'food_crunch':
+                    playRealisticCrunch();
+                    break;
+                case 'water_drop':
+                    playRealisticWaterDrops();
+                    break;
+                case 'wind_howl':
+                default:
+                    playRealisticWinterWind();
+                    break;
+            }
+
+            if (!document.getElementById('screen-2').classList.contains('hidden')) {
+                renderSoundList(document.getElementById('sub-search-input').value.trim());
+            }
+        }
+
+        // 1) 실제 노래 악보(1절 전체 멜로디 + 박자/음표 길이 + 코드 진행 반주) 연주 엔진 (Web Audio API 정밀 스케줄링)
+        function playFullCarolScore(songKey, bpm, withSleighBells) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioCtx();
+            if (ctx.state === 'suspended') {
+                ctx.resume();
+            }
+
+            // 마스터 컴프레서 & 게인 (소리 깨짐 완벽 방지)
+            const compressor = ctx.createDynamicsCompressor();
+            compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+            compressor.knee.setValueAtTime(12, ctx.currentTime);
+            compressor.ratio.setValueAtTime(4, ctx.currentTime);
+            compressor.attack.setValueAtTime(0.005, ctx.currentTime);
+            compressor.release.setValueAtTime(0.15, ctx.currentTime);
+
+            const masterGain = ctx.createGain();
+            masterGain.gain.setValueAtTime(0.65, ctx.currentTime);
+
+            compressor.connect(masterGain);
+            masterGain.connect(ctx.destination);
+
+            // 음이름 -> 주파수(Hz) 변환 헬퍼
+            const noteToFreq = (note) => {
+                if (!note) return 0;
+                const notes = { 'C': 0, 'C#': 1, 'D': 2, 'D#': 3, 'E': 4, 'F': 5, 'F#': 6, 'G': 7, 'G#': 8, 'A': 9, 'A#': 10, 'B': 11 };
+                const match = note.match(/^([A-G]#?)(\d)$/);
+                if (!match) return 440;
+                const semitone = notes[match[1]];
+                const octave = parseInt(match[2], 10);
+                const midi = (octave + 1) * 12 + semitone;
+                return 440 * Math.pow(2, (midi - 69) / 12);
+            };
+
+            // 개별 오르골/벨 음표 재생 함수 (부드러운 엔벨로프로 클리핑 방지)
+            const triggerTone = (freq, startTime, duration, type = 'sine', peakGain = 0.22) => {
+                if (!freq || ctx.state === 'closed') return;
+                const osc = ctx.createOscillator();
+                const overtone = ctx.createOscillator();
+                const env = ctx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, startTime);
+
+                // 오르골 특유의 영롱한 배음(1옥타브 위) 살짝 추가
+                overtone.type = 'sine';
+                overtone.frequency.setValueAtTime(freq * 2, startTime);
+                const overtoneGain = ctx.createGain();
+                overtoneGain.gain.setValueAtTime(0.18, startTime);
+
+                env.gain.setValueAtTime(0.0001, startTime);
+                env.gain.linearRampToValueAtTime(peakGain, startTime + 0.018);
+                env.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(0.12, duration));
+
+                osc.connect(env);
+                overtone.connect(overtoneGain);
+                overtoneGain.connect(env);
+                env.connect(compressor);
+
+                osc.start(startTime);
+                overtone.start(startTime);
+                osc.stop(startTime + Math.max(0.15, duration) + 0.02);
+                overtone.stop(startTime + Math.max(0.15, duration) + 0.02);
+            };
+
+            // 썰매 방울소리 재생 함수
+            const triggerBell = (startTime) => {
+                if (ctx.state === 'closed') return;
+                [3136, 4186, 5274].forEach((f) => {
+                    const osc = ctx.createOscillator();
+                    const env = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, startTime);
+                    env.gain.setValueAtTime(0.0001, startTime);
+                    env.gain.linearRampToValueAtTime(0.035, startTime + 0.005);
+                    env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.09);
+                    osc.connect(env);
+                    env.connect(compressor);
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.1);
+                });
+            };
+
+            // 곡별 실제 1절 멜로디 악보 (note: 음이름 또는 null(쉼표), beats: 박자 길이)
+            const scores = {
+                last_christmas: {
+                    melody: [
+                        { note: 'E5', beats: 1.5 }, { note: 'E5', beats: 0.5 }, { note: 'D5', beats: 1 }, { note: 'A4', beats: 1 },
+                        { note: 'E5', beats: 0.5 }, { note: 'E5', beats: 0.5 }, { note: 'F#5', beats: 0.5 }, { note: 'D5', beats: 1.5 }, { note: null, beats: 1 },
+                        { note: 'B4', beats: 0.5 }, { note: 'B4', beats: 0.5 }, { note: 'E5', beats: 0.5 }, { note: 'F#5', beats: 0.5 }, { note: 'D5', beats: 1.5 }, { note: 'B4', beats: 0.5 },
+                        { note: 'C#5', beats: 0.5 }, { note: 'D5', beats: 0.5 }, { note: 'C#5', beats: 0.5 }, { note: 'B4', beats: 1.5 }, { note: null, beats: 1 },
+                        { note: 'F#5', beats: 1.5 }, { note: 'E5', beats: 1.5 }, { note: null, beats: 1 },
+                        { note: 'B4', beats: 0.5 }, { note: 'C#5', beats: 0.5 }, { note: 'D5', beats: 0.5 }, { note: 'C#5', beats: 0.5 }, { note: 'B4', beats: 1 }, { note: 'A4', beats: 1 },
+                        { note: 'D5', beats: 0.5 }, { note: 'E5', beats: 0.5 }, { note: 'F#5', beats: 0.5 }, { note: 'G5', beats: 0.5 }, { note: 'F#5', beats: 0.5 }, { note: 'E5', beats: 0.5 }, { note: 'D5', beats: 1 },
+                        { note: 'E5', beats: 1 }, { note: 'D5', beats: 2 }, { note: null, beats: 1 }
+                    ],
+                    chords: [
+                        ['D3', 'F#3', 'A3'], ['D3', 'F#3', 'A3'],
+                        ['B2', 'D3', 'F#3'], ['B2', 'D3', 'F#3'],
+                        ['E3', 'G3', 'B3'], ['E3', 'G3', 'B3'],
+                        ['A2', 'C#3', 'E3'], ['A2', 'C#3', 'E3']
+                    ]
+                },
+                jingle_bells: {
+                    melody: [
+                        { note: 'E5', beats: 1 }, { note: 'E5', beats: 1 }, { note: 'E5', beats: 2 },
+                        { note: 'E5', beats: 1 }, { note: 'E5', beats: 1 }, { note: 'E5', beats: 2 },
+                        { note: 'E5', beats: 1 }, { note: 'G5', beats: 1 }, { note: 'C5', beats: 1.5 }, { note: 'D5', beats: 0.5 },
+                        { note: 'E5', beats: 3 }, { note: null, beats: 1 },
+                        { note: 'F5', beats: 1 }, { note: 'F5', beats: 1 }, { note: 'F5', beats: 1.5 }, { note: 'F5', beats: 0.5 },
+                        { note: 'F5', beats: 1 }, { note: 'E5', beats: 1 }, { note: 'E5', beats: 1 }, { note: 'E5', beats: 0.5 }, { note: 'E5', beats: 0.5 },
+                        { note: 'E5', beats: 1 }, { note: 'D5', beats: 1 }, { note: 'D5', beats: 1 }, { note: 'E5', beats: 1 },
+                        { note: 'D5', beats: 2 }, { note: 'G5', beats: 2 },
+                        { note: 'E5', beats: 1 }, { note: 'E5', beats: 1 }, { note: 'E5', beats: 2 },
+                        { note: 'E5', beats: 1 }, { note: 'E5', beats: 1 }, { note: 'E5', beats: 2 },
+                        { note: 'E5', beats: 1 }, { note: 'G5', beats: 1 }, { note: 'C5', beats: 1.5 }, { note: 'D5', beats: 0.5 },
+                        { note: 'E5', beats: 3 }, { note: null, beats: 1 },
+                        { note: 'F5', beats: 1 }, { note: 'F5', beats: 1 }, { note: 'F5', beats: 1.5 }, { note: 'F5', beats: 0.5 },
+                        { note: 'F5', beats: 1 }, { note: 'E5', beats: 1 }, { note: 'E5', beats: 1 }, { note: 'E5', beats: 0.5 }, { note: 'E5', beats: 0.5 },
+                        { note: 'G5', beats: 1 }, { note: 'G5', beats: 1 }, { note: 'F5', beats: 1 }, { note: 'D5', beats: 1 },
+                        { note: 'C5', beats: 3 }, { note: null, beats: 1 }
+                    ],
+                    chords: [
+                        ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'],
+                        ['F3', 'A3', 'C4'], ['C3', 'E3', 'G3'], ['D3', 'F#3', 'A3'], ['G3', 'B3', 'D4'],
+                        ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'],
+                        ['F3', 'A3', 'C4'], ['C3', 'E3', 'G3'], ['G3', 'B3', 'D4'], ['C3', 'E3', 'G3']
+                    ]
+                },
+                silent_night: {
+                    melody: [
+                        { note: 'G4', beats: 1.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 1 }, { note: 'E4', beats: 3 },
+                        { note: 'G4', beats: 1.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 1 }, { note: 'E4', beats: 3 },
+                        { note: 'D5', beats: 2 }, { note: 'D5', beats: 1 }, { note: 'B4', beats: 3 },
+                        { note: 'C5', beats: 2 }, { note: 'C5', beats: 1 }, { note: 'G4', beats: 3 },
+                        { note: 'A4', beats: 2 }, { note: 'A4', beats: 1 }, { note: 'C5', beats: 1.5 }, { note: 'B4', beats: 0.5 }, { note: 'A4', beats: 1 },
+                        { note: 'G4', beats: 1.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 1 }, { note: 'E4', beats: 3 },
+                        { note: 'A4', beats: 2 }, { note: 'A4', beats: 1 }, { note: 'C5', beats: 1.5 }, { note: 'B4', beats: 0.5 }, { note: 'A4', beats: 1 },
+                        { note: 'G4', beats: 1.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 1 }, { note: 'E4', beats: 3 },
+                        { note: 'D5', beats: 2 }, { note: 'D5', beats: 1 }, { note: 'F5', beats: 1.5 }, { note: 'D5', beats: 0.5 }, { note: 'B4', beats: 1 },
+                        { note: 'C5', beats: 3 }, { note: 'E5', beats: 3 },
+                        { note: 'C5', beats: 1.5 }, { note: 'G4', beats: 0.5 }, { note: 'E4', beats: 1 }, { note: 'G4', beats: 1.5 }, { note: 'F4', beats: 0.5 }, { note: 'D4', beats: 1 },
+                        { note: 'C4', beats: 4 }, { note: null, beats: 2 }
+                    ],
+                    chords: [
+                        ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['G3', 'B3', 'D4'], ['C3', 'E3', 'G3'],
+                        ['F3', 'A3', 'C4'], ['C3', 'E3', 'G3'], ['F3', 'A3', 'C4'], ['C3', 'E3', 'G3'],
+                        ['G3', 'B3', 'D4'], ['C3', 'E3', 'G3'], ['G3', 'B3', 'D4'], ['C3', 'E3', 'G3']
+                    ]
+                },
+                we_wish: {
+                    melody: [
+                        { note: 'D4', beats: 1 },
+                        { note: 'G4', beats: 1 }, { note: 'G4', beats: 0.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 0.5 }, { note: 'F#4', beats: 0.5 },
+                        { note: 'E4', beats: 1 }, { note: 'E4', beats: 1 }, { note: 'E4', beats: 1 },
+                        { note: 'A4', beats: 1 }, { note: 'A4', beats: 0.5 }, { note: 'B4', beats: 0.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 0.5 },
+                        { note: 'F#4', beats: 1 }, { note: 'D4', beats: 1 }, { note: 'D4', beats: 1 },
+                        { note: 'B4', beats: 1 }, { note: 'B4', beats: 0.5 }, { note: 'C5', beats: 0.5 }, { note: 'B4', beats: 0.5 }, { note: 'A4', beats: 0.5 },
+                        { note: 'G4', beats: 1 }, { note: 'E4', beats: 1 }, { note: 'D4', beats: 0.5 }, { note: 'D4', beats: 0.5 },
+                        { note: 'E4', beats: 1 }, { note: 'A4', beats: 1 }, { note: 'F#4', beats: 1 },
+                        { note: 'G4', beats: 2 }, { note: 'D4', beats: 1 },
+                        { note: 'G4', beats: 1 }, { note: 'G4', beats: 1 }, { note: 'G4', beats: 1 },
+                        { note: 'F#4', beats: 2 }, { note: 'F#4', beats: 1 },
+                        { note: 'G4', beats: 1 }, { note: 'F#4', beats: 1 }, { note: 'E4', beats: 1 },
+                        { note: 'D4', beats: 2 }, { note: 'A4', beats: 1 },
+                        { note: 'B4', beats: 1 }, { note: 'A4', beats: 1 }, { note: 'G4', beats: 1 },
+                        { note: 'D5', beats: 1 }, { note: 'D4', beats: 1 }, { note: 'D4', beats: 0.5 }, { note: 'D4', beats: 0.5 },
+                        { note: 'E4', beats: 1 }, { note: 'A4', beats: 1 }, { note: 'F#4', beats: 1 },
+                        { note: 'G4', beats: 3 }, { note: null, beats: 1 }
+                    ],
+                    chords: [
+                        ['G3', 'B3', 'D4'], ['C3', 'E3', 'G3'], ['A2', 'C#3', 'E3'], ['D3', 'F#3', 'A3'],
+                        ['B2', 'D3', 'F#3'], ['E3', 'G3', 'B3'], ['C3', 'E3', 'G3'], ['G3', 'B3', 'D4']
+                    ]
+                },
+                all_i_want: {
+                    melody: [
+                        { note: 'G4', beats: 0.5 }, { note: 'B4', beats: 0.5 }, { note: 'D5', beats: 0.5 }, { note: 'F#5', beats: 0.5 },
+                        { note: 'G5', beats: 1 }, { note: 'F#5', beats: 0.5 }, { note: 'E5', beats: 0.5 }, { note: 'D5', beats: 1.5 }, { note: null, beats: 0.5 },
+                        { note: 'A5', beats: 1 }, { note: 'G5', beats: 0.5 }, { note: 'G5', beats: 0.5 }, { note: 'F#5', beats: 0.5 }, { note: 'G5', beats: 0.5 }, { note: 'F#5', beats: 0.5 }, { note: 'E5', beats: 0.5 },
+                        { note: 'D5', beats: 3 }, { note: null, beats: 1 },
+                        { note: 'B5', beats: 1 }, { note: 'A5', beats: 0.5 }, { note: 'G5', beats: 0.5 }, { note: 'F#5', beats: 0.5 }, { note: 'G5', beats: 0.5 }, { note: 'F#5', beats: 0.5 }, { note: 'E5', beats: 0.5 },
+                        { note: 'D#5', beats: 1.5 }, { note: 'E5', beats: 0.5 }, { note: 'F#5', beats: 1 }, { note: 'B4', beats: 1 },
+                        { note: 'E5', beats: 1 }, { note: 'D5', beats: 1 }, { note: 'C5', beats: 1 }, { note: 'A4', beats: 1 },
+                        { note: 'G4', beats: 3 }, { note: null, beats: 1 }
+                    ],
+                    chords: [
+                        ['G3', 'B3', 'D4'], ['G3', 'B3', 'D4'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'],
+                        ['G3', 'B3', 'D4'], ['B2', 'D#3', 'F#3'], ['E3', 'G3', 'B3'], ['C3', 'D3', 'F#3']
+                    ]
+                },
+                rudolph: {
+                    melody: [
+                        { note: 'G4', beats: 0.5 }, { note: 'A4', beats: 1 }, { note: 'G4', beats: 0.5 }, { note: 'E4', beats: 1 }, { note: 'C5', beats: 1 },
+                        { note: 'A4', beats: 1 }, { note: 'G4', beats: 2.5 }, { note: null, beats: 0.5 },
+                        { note: 'G4', beats: 0.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 0.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 1 }, { note: 'C5', beats: 1 },
+                        { note: 'B4', beats: 3 }, { note: null, beats: 1 },
+                        { note: 'F4', beats: 0.5 }, { note: 'G4', beats: 1 }, { note: 'F4', beats: 0.5 }, { note: 'D4', beats: 1 }, { note: 'B4', beats: 1 },
+                        { note: 'A4', beats: 1 }, { note: 'G4', beats: 2.5 }, { note: null, beats: 0.5 },
+                        { note: 'G4', beats: 0.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 0.5 }, { note: 'A4', beats: 0.5 }, { note: 'G4', beats: 1 }, { note: 'A4', beats: 1 },
+                        { note: 'E4', beats: 3 }, { note: null, beats: 1 }
+                    ],
+                    chords: [
+                        ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['G3', 'B3', 'D4'],
+                        ['G3', 'B3', 'D4'], ['G3', 'B3', 'D4'], ['G3', 'B3', 'D4'], ['C3', 'E3', 'G3']
+                    ]
+                }
+            };
+
+            const score = scores[songKey] || scores.last_christmas;
+            const beatSec = 60 / bpm;
+
+            // 악보 전체 1회 연주 스케줄링 함수
+            const scheduleSongPass = (startBaseTime) => {
+                if (ctx.state === 'closed') return 0;
+                let cursor = startBaseTime;
+
+                // 멜로디 음표 배치
+                score.melody.forEach((item) => {
+                    const durSec = item.beats * beatSec;
+                    if (item.note) {
+                        triggerTone(noteToFreq(item.note), cursor, durSec * 1.15, 'sine', 0.22);
+                    }
+                    cursor += durSec;
+                });
+
+                const totalDuration = cursor - startBaseTime;
+                const totalBeats = Math.round(totalDuration / beatSec);
+
+                // 마디별 아르페지오 반주 및 썰매 방울 배치
+                for (let b = 0; b < totalBeats; b++) {
+                    const beatTime = startBaseTime + b * beatSec;
+                    const chordIdx = Math.floor(b / 4) % score.chords.length;
+                    const chord = score.chords[chordIdx];
+                    const noteInChord = chord[b % chord.length];
+                    triggerTone(noteToFreq(noteInChord), beatTime, beatSec * 0.9, 'triangle', 0.09);
+
+                    if (withSleighBells) {
+                        triggerBell(beatTime);
+                        triggerBell(beatTime + beatSec * 0.5);
+                    }
+                }
+
+                return totalDuration;
+            };
+
+            let nextPassStart = ctx.currentTime + 0.08;
+            const passDuration = scheduleSongPass(nextPassStart);
+            nextPassStart += passDuration;
+
+            // 곡이 끝나기 1.2초 전에 다음 반복을 미리 예약하여 끊김 없이 무한 재생
+            const loopTimer = setInterval(() => {
+                if (ctx.state === 'closed') return;
+                if (ctx.currentTime + 1.5 >= nextPassStart) {
+                    const dur = scheduleSongPass(nextPassStart);
+                    nextPassStart += dur;
+                }
+            }, 400);
+            audioIntervals.push(loopTimer);
+
+            activeNodes.push({
+                stop: () => {},
+                dispose: () => {
+                    if (ctx.state !== 'closed') {
+                        ctx.close().catch(() => {});
+                    }
+                }
+            });
+        }
+
+        // 2) 실제 장작불 ASMR (저주파 불길 베이스 + 불규칙하게 타닥타닥 튀는 불꽃)
+        function playRealisticFireplace() {
+            // 따뜻한 불길 베이스 (Brown Noise)
+            const baseFilter = new Tone.Filter(260, 'lowpass').toDestination();
+            const baseNoise = new Tone.Noise('brown').connect(baseFilter);
+            baseNoise.volume.value = -14;
+            baseNoise.start();
+
+            // 타닥타닥 불꽃 튀는 소리 (짧은 필터링 노이즈 버스트)
+            const crackleFilter = new Tone.Filter(1800, 'bandpass').toDestination();
+            const crackleEnv = new Tone.AmplitudeEnvelope({
+                attack: 0.002,
+                decay: 0.035,
+                sustain: 0,
+                release: 0.02
+            }).connect(crackleFilter);
+            const crackleNoise = new Tone.Noise('white').connect(crackleEnv);
+            crackleNoise.volume.value = -11;
+            crackleNoise.start();
+
+            activeNodes.push(baseFilter, baseNoise, crackleFilter, crackleEnv, crackleNoise);
+
+            const interval = setInterval(() => {
+                // 불길 일렁임
+                baseFilter.frequency.rampTo(200 + Math.random() * 140, 0.25);
+                // 랜덤 확률로 장작이 타닥! 하고 튐
+                if (Math.random() < 0.65) {
+                    crackleFilter.frequency.value = 1200 + Math.random() * 2200;
+                    crackleEnv.triggerAttackRelease(0.03);
+                    if (Math.random() < 0.35) {
+                        setTimeout(() => crackleEnv.triggerAttackRelease(0.02), 65);
+                    }
+                }
+            }, 180);
+            audioIntervals.push(interval);
+        }
+
+        // 3) 뽀드득 뽀드득 실제 눈 밟는 발걸음 소리 (발을 내딛고 체중이 실리는 2단계 마찰음)
+        function playRealisticSnowSteps() {
+            const snowFilter = new Tone.Filter(1400, 'bandpass').toDestination();
+            snowFilter.Q.value = 2.2;
+            const snowEnv = new Tone.AmplitudeEnvelope({
+                attack: 0.04,
+                decay: 0.16,
+                sustain: 0.05,
+                release: 0.12
+            }).connect(snowFilter);
+            const snowNoise = new Tone.Noise('pink').connect(snowEnv);
+            snowNoise.volume.value = -8;
+            snowNoise.start();
+
+            activeNodes.push(snowFilter, snowEnv, snowNoise);
+
+            const takeStep = () => {
+                // 발 내딛음 ("뽀-")
+                snowFilter.frequency.setValueAtTime(1100 + Math.random() * 200, Tone.now());
+                snowEnv.triggerAttackRelease(0.14);
+                // 체중 실리며 눈이 뭉쳐지는 소리 ("-드득")
+                setTimeout(() => {
+                    snowFilter.frequency.setValueAtTime(1650 + Math.random() * 250, Tone.now());
+                    snowEnv.triggerAttackRelease(0.12);
+                }, 130);
+            };
+
+            takeStep();
+            const interval = setInterval(takeStep, 820);
+            audioIntervals.push(interval);
+        }
+
+        // 4) 보글보글 국물 끓는 소리 (낮은 기포 파열음 + 따뜻한 수증기 소리)
+        function playRealisticBoiling() {
+            const steamFilter = new Tone.Filter(500, 'lowpass').toDestination();
+            const steamNoise = new Tone.Noise('brown').connect(steamFilter);
+            steamNoise.volume.value = -16;
+            steamNoise.start();
+
+            // 기포 터지는 소리 (Resonant Filter Sweep)
+            const bubbleFilter = new Tone.Filter(350, 'bandpass').toDestination();
+            bubbleFilter.Q.value = 6;
+            const bubbleEnv = new Tone.AmplitudeEnvelope({
+                attack: 0.01,
+                decay: 0.06,
+                sustain: 0,
+                release: 0.04
+            }).connect(bubbleFilter);
+            const bubbleNoise = new Tone.Noise('pink').connect(bubbleEnv);
+            bubbleNoise.volume.value = -9;
+            bubbleNoise.start();
+
+            activeNodes.push(steamFilter, steamNoise, bubbleFilter, bubbleEnv, bubbleNoise);
+
+            const interval = setInterval(() => {
+                if (Math.random() < 0.75) {
+                    const startFreq = 250 + Math.random() * 350;
+                    bubbleFilter.frequency.setValueAtTime(startFreq, Tone.now());
+                    bubbleFilter.frequency.exponentialRampToValueAtTime(startFreq * 2.2, Tone.now() + 0.06);
+                    bubbleEnv.triggerAttackRelease(0.05);
+                }
+            }, 140);
+            audioIntervals.push(interval);
+        }
+
+        // 5) 바삭바삭 붕어빵 / 군고구마 껍질 바스락거리는 소리
+        function playRealisticCrunch() {
+            const crunchFilter = new Tone.Filter(2400, 'highpass').toDestination();
+            const crunchEnv = new Tone.AmplitudeEnvelope({
+                attack: 0.005,
+                decay: 0.05,
+                sustain: 0,
+                release: 0.03
+            }).connect(crunchFilter);
+            const crunchNoise = new Tone.Noise('pink').connect(crunchEnv);
+            crunchNoise.volume.value = -12;
+            crunchNoise.start();
+
+            activeNodes.push(crunchFilter, crunchEnv, crunchNoise);
+
+            const interval = setInterval(() => {
+                if (Math.random() < 0.7) {
+                    crunchFilter.frequency.value = 1800 + Math.random() * 1500;
+                    crunchEnv.triggerAttackRelease(0.04);
+                }
+            }, 150);
+            audioIntervals.push(interval);
+        }
+
+        // 6) 고드름 녹아 떨어지는 맑은 물방울 소리 (실제 물방울 공기방울 공명 피치 스윕 + 처마 공간감)
+        function playRealisticWaterDrops() {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioCtx();
+            if (ctx.state === 'suspended') {
+                ctx.resume();
+            }
+
+            // 처마 밑 자연스러운 잔향(Delay + Lowpass)
+            const masterGain = ctx.createGain();
+            masterGain.gain.setValueAtTime(0.7, ctx.currentTime);
+
+            const delay = ctx.createDelay();
+            delay.delayTime.setValueAtTime(0.18, ctx.currentTime);
+            const feedback = ctx.createGain();
+            feedback.gain.setValueAtTime(0.28, ctx.currentTime);
+            const delayFilter = ctx.createBiquadFilter();
+            delayFilter.type = 'lowpass';
+            delayFilter.frequency.setValueAtTime(1800, ctx.currentTime);
+
+            delay.connect(delayFilter);
+            delayFilter.connect(feedback);
+            feedback.connect(delay);
+            delayFilter.connect(masterGain);
+            masterGain.connect(ctx.destination);
+
+            // 배경에 아주 잔잔하게 고드름 녹아 흐르는 미세 물소리 추가
+            const bufferSize = ctx.sampleRate * 2;
+            const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = (Math.random() * 2 - 1) * 0.15;
+            }
+            const trickleNoise = ctx.createBufferSource();
+            trickleNoise.buffer = noiseBuffer;
+            trickleNoise.loop = true;
+
+            const trickleFilter = ctx.createBiquadFilter();
+            trickleFilter.type = 'bandpass';
+            trickleFilter.frequency.setValueAtTime(950, ctx.currentTime);
+            trickleFilter.Q.setValueAtTime(1.5, ctx.currentTime);
+
+            const trickleGain = ctx.createGain();
+            trickleGain.gain.setValueAtTime(0.03, ctx.currentTime);
+
+            trickleNoise.connect(trickleFilter);
+            trickleFilter.connect(trickleGain);
+            trickleGain.connect(masterGain);
+            trickleNoise.start();
+
+            // 실제 물방울 1방울 물리 합성 함수 ("똑" / "또록" 공기방울 공명)
+            const triggerRealDrop = (delayOffset = 0, sizeScale = 1) => {
+                if (ctx.state === 'closed') return;
+                const now = ctx.currentTime + delayOffset;
+
+                const osc = ctx.createOscillator();
+                const env = ctx.createGain();
+
+                // 물방울 크기에 따라 기본 주파수(650Hz ~ 1150Hz)가 달라지고, 순간적으로 2.4배 급상승
+                const baseFreq = (680 + Math.random() * 480) * sizeScale;
+                const endFreq = baseFreq * (2.1 + Math.random() * 0.5);
+                const dropDur = 0.055 + Math.random() * 0.035;
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + dropDur);
+
+                const peak = 0.16 + Math.random() * 0.12;
+                env.gain.setValueAtTime(0.0001, now);
+                env.gain.linearRampToValueAtTime(peak, now + 0.006);
+                env.gain.exponentialRampToValueAtTime(0.0001, now + dropDur + 0.02);
+
+                osc.connect(env);
+                env.connect(masterGain);
+                env.connect(delay);
+
+                osc.start(now);
+                osc.stop(now + dropDur + 0.03);
+            };
+
+            // 첫 물방울 즉시 재생
+            triggerRealDrop(0.05, 1.0);
+
+            // 불규칙한 자연 리듬으로 고드름 물방울 낙하
+            const scheduleNext = () => {
+                if (ctx.state === 'closed') return;
+                triggerRealDrop(0, 0.9 + Math.random() * 0.25);
+
+                // 35% 확률로 작은 잔방울이 0.14초 뒤에 "또-독" 하고 연달아 떨어짐
+                if (Math.random() < 0.35) {
+                    triggerRealDrop(0.13 + Math.random() * 0.06, 1.25);
+                }
+
+                const nextWait = 450 + Math.random() * 1100;
+                const timerId = setTimeout(scheduleNext, nextWait);
+                audioIntervals.push(timerId);
+            };
+
+            const firstTimer = setTimeout(scheduleNext, 650);
+            audioIntervals.push(firstTimer);
+
+            activeNodes.push({
+                stop: () => {
+                    try { trickleNoise.stop(); } catch (e) {}
+                },
+                dispose: () => {
+                    if (ctx.state !== 'closed') {
+                        ctx.close().catch(() => {});
+                    }
+                }
+            });
+        }
+
+        // 7) 창밖으로 부는 깊고 부드러운 겨울 밤바람 소리
+        function playRealisticWinterWind() {
+            const windFilter = new Tone.Filter(380, 'bandpass').toDestination();
+            windFilter.Q.value = 1.8;
+            const windNoise = new Tone.Noise('pink').connect(windFilter);
+            windNoise.volume.value = -13;
+            windNoise.start();
+
+            activeNodes.push(windFilter, windNoise);
+
+            let phase = 0;
+            const interval = setInterval(() => {
+                phase += 0.25;
+                // 바람이 불어왔다 잦아드는 파도 곡선
+                const freq = 320 + Math.sin(phase) * 180 + Math.random() * 40;
+                windFilter.frequency.rampTo(freq, 0.45);
+            }, 450);
+            audioIntervals.push(interval);
+        }
+
+        function stopSound(refreshList = true) {
+            try {
+                if (transportEventId !== null) {
+                    Tone.Transport.clear(transportEventId);
+                    transportEventId = null;
+                }
+                Tone.Transport.stop();
+                Tone.Transport.cancel();
+            } catch (e) {}
+
+            audioIntervals.forEach(id => clearInterval(id));
+            audioIntervals = [];
+
+            const nodesToDispose = [...activeNodes];
+            activeNodes = [];
+
+            nodesToDispose.forEach(node => {
+                try {
+                    if (typeof node.stop === 'function') node.stop();
+                    if (typeof node.dispose === 'function' && !node.disposed) node.dispose();
+                } catch (e) {}
+            });
+
+            currentPlayingId = null;
+            document.getElementById('mini-player').classList.add('hidden');
+
+            if (refreshList && !document.getElementById('screen-2').classList.contains('hidden')) {
+                renderSoundList(document.getElementById('sub-search-input').value.trim());
+            }
+        }
+
+        /* ==========================================================================
+           7. 조건 2: 다운로드 저장공간 20칸 제한 & 프리미엄 구매 안내 로직
+           ========================================================================== */
+        function downloadSound(id) {
+            // 이미 다운로드된 경우 안내
+            if (downloadedIds.includes(id)) {
+                showToast('이미 보관함에 저장된 소리입니다! 📥');
+                return;
+            }
+
+            // [핵심 규칙 조건 2] 만약 소리 다운로드 저장공간이 꽉 차면(20칸) -> 프리미엄 구매를 요구한다!
+            if (!isPremium && downloadedIds.length >= MAX_FREE_SLOTS) {
+                document.getElementById('premium-modal').classList.remove('hidden');
+                return;
+            }
+
+            downloadedIds.push(id);
+            updateStorageUI();
+            renderSoundList(document.getElementById('sub-search-input').value.trim());
+            
+            const sound = soundsData.find(s => s.id === id);
+            showToast(`📥 "${sound.title}" 다운로드 완료! (${downloadedIds.length}/${isPremium ? '무제한' : '20칸'})`);
+        }
+
+        function updateStorageUI() {
+            const counter = document.getElementById('storage-counter');
+            if (isPremium) {
+                counter.innerText = `${downloadedIds.length} / 👑무제한`;
+            } else {
+                counter.innerText = `${downloadedIds.length} / ${MAX_FREE_SLOTS}칸`;
+            }
+        }
+
+        function closePremiumModal() {
+            document.getElementById('premium-modal').classList.add('hidden');
+        }
+
+        function upgradePremium() {
+            isPremium = true;
+            closePremiumModal();
+            updateStorageUI();
+            showToast('👑 Winter A 프리미엄 회원이 되셨습니다! 저장공간 무제한!');
+        }
+
+        function openDownloadManagerFromPremium() {
+            closePremiumModal();
+            openDownloadManager();
+        }
+
+        function openDownloadManager() {
+            const modal = document.getElementById('storage-modal');
+            const sub = document.getElementById('storage-modal-sub');
+            const list = document.getElementById('downloaded-list');
+
+            sub.innerText = isPremium 
+                ? `👑 프리미엄 무제한 이용 중 (현재 ${downloadedIds.length}개 저장됨)` 
+                : `현재 ${downloadedIds.length} / ${MAX_FREE_SLOTS}칸 사용 중`;
+
+            list.innerHTML = '';
+
+            if (downloadedIds.length === 0) {
+                list.innerHTML = `<p class="text-center text-xs text-emerald-400 py-8">다운로드한 소리가 없습니다.</p>`;
+            } else {
+                downloadedIds.forEach(id => {
+                    const sound = soundsData.find(s => s.id === id);
+                    if (!sound) return;
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-emerald-950/90 border border-emerald-700/60 px-3 py-2 rounded-xl text-xs';
+                    row.innerHTML = `
+                        <span class="truncate font-bold text-white pr-2">${getCategoryIcon(sound.category)} ${sound.title}</span>
+                        <button onclick="removeDownloaded(${id})" class="text-red-400 hover:text-red-300 font-bold shrink-0">삭제</button>
+                    `;
+                    list.appendChild(row);
+                });
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function removeDownloaded(id) {
+            downloadedIds = downloadedIds.filter(item => item !== id);
+            updateStorageUI();
+            openDownloadManager();
+            if (!document.getElementById('screen-2').classList.contains('hidden')) {
+                renderSoundList(document.getElementById('sub-search-input').value.trim());
+            }
+            showToast('보관함에서 삭제되었습니다.');
+        }
+
+        function closeDownloadManager() {
+            document.getElementById('storage-modal').classList.add('hidden');
+        }
+
+        /* ==========================================================================
+           8. 기능 2 & 부품 2: 더보기 메뉴 (+ 버튼) - 원하는 소리 추가 / 만들기
+           ========================================================================== */
+        function openAddModal() {
+            document.getElementById('add-modal').classList.remove('hidden');
+        }
+
+        function closeAddModal() {
+            document.getElementById('add-modal').classList.add('hidden');
+        }
+
+        function saveNewSound() {
+            const category = document.getElementById('new-sound-category').value;
+            const title = document.getElementById('new-sound-title').value.trim();
+            const feature = document.getElementById('new-sound-tag').value.trim() || '나만의 겨울 소리';
+            const desc = document.getElementById('new-sound-desc').value.trim() || '직접 추가한 특별한 겨울 ASMR입니다.';
+            const snsUrl = document.getElementById('new-sound-sns-url').value.trim();
+            const synthType = document.getElementById('new-sound-synth').value;
+
+            if (!title) {
+                showToast('노래나 소리 제목을 입력해 주세요! ✏️');
+                return;
+            }
+
+            // 입력된 SNS/유튜브 링크에서 영상 ID 추출
+            const extractedId = extractYoutubeId(snsUrl);
+
+            const newSound = {
+                id: Date.now(),
+                category: category,
+                title: title,
+                feature: feature,
+                desc: desc,
+                synthType: synthType,
+                snsPlatform: snsUrl ? '사용자 SNS 링크' : '커스텀 사운드',
+                youtubeId: extractedId || 'E8gmARGvPlI',
+                snsUrl: snsUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(title + ' ASMR')}`,
+                isComingSoon: false
+            };
+
+            soundsData.unshift(newSound);
+
+            // 입력 필드 초기화
+            document.getElementById('new-sound-title').value = '';
+            document.getElementById('new-sound-tag').value = '';
+            document.getElementById('new-sound-desc').value = '';
+            document.getElementById('new-sound-sns-url').value = '';
+
+            closeAddModal();
+            openCategory(category);
+            showToast(`✨ "${title}" 소리가 ${category} 메뉴에 추가되었습니다!`);
+        }
+
+        /* ==========================================================================
+           8-2. 실제 SNS 음원/영상 모달 플레이어 제어
+           ========================================================================== */
+        function extractYoutubeId(url) {
+            if (!url) return '';
+            const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+            const match = url.match(regExp);
+            return (match && match[1]) ? match[1] : '';
+        }
+
+        function playRealSnsSound(id) {
+            // 기존 자체 신디사이저 소리가 재생 중이면 정지
+            stopSound(false);
+
+            const sound = soundsData.find(s => s.id === id);
+            if (!sound) return;
+
+            const modal = document.getElementById('sns-player-modal');
+            const iframe = document.getElementById('sns-iframe');
+            const titleEl = document.getElementById('sns-modal-title');
+            const badgeEl = document.getElementById('sns-badge');
+            const sourceEl = document.getElementById('sns-source-label');
+            const extLink = document.getElementById('sns-external-link');
+
+            titleEl.innerText = sound.title;
+            badgeEl.innerText = sound.snsPlatform || 'SNS LIVE';
+            sourceEl.innerText = `출처: ${sound.snsPlatform || 'SNS'} 인기 사운드`;
+            extLink.href = sound.snsUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(sound.title)}`;
+
+            if (sound.youtubeId) {
+                iframe.src = `https://www.youtube.com/embed/${sound.youtubeId}?autoplay=1&rel=0`;
+            } else {
+                iframe.src = '';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeSnsModal() {
+            const modal = document.getElementById('sns-player-modal');
+            const iframe = document.getElementById('sns-iframe');
+            iframe.src = ''; // 닫을 때 소리도 함께 정지
+            modal.classList.add('hidden');
+        }
+
+        /* ==========================================================================
+           9. 토스트 알림 유틸리티
+           ========================================================================== */
+        let toastTimeout = null;
+        function showToast(message) {
+            const toast = document.getElementById('toast-msg');
+            toast.innerText = message;
+            toast.classList.remove('hidden');
+            
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
