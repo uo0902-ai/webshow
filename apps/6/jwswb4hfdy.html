@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>붕어빵집 finder</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 네이버 지도 공식 API v3 (ncpKeyId 연동 지원) + Leaflet 한국어 지도 폴백 -->
+  <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=YOUR_NAVER_CLIENT_ID"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- 귀여운 한글 폰트 (Jua & Noto Sans KR) -->
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #2b211a;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      user-select: none;
+    }
+    .font-jua {
+      font-family: 'Jua', sans-serif;
+    }
+    /* 설계도 화면 1: 따뜻한 갈색 배경 */
+    .bg-bungeo-brown {
+      background-color: #8D5B3C;
+      background-image: radial-gradient(#9c6746 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    /* 붕어빵 김(연기) 모락모락 애니메이션 */
+    @keyframes steamFloat {
+      0%, 100% { transform: translateY(0) scale(1); opacity: 0.7; }
+      50% { transform: translateY(-8px) scale(1.08); opacity: 1; }
+    }
+    .steam-1 { animation: steamFloat 2.5s ease-in-out infinite; }
+    .steam-2 { animation: steamFloat 2.5s ease-in-out 0.8s infinite; }
+    .steam-3 { animation: steamFloat 2.5s ease-in-out 1.6s infinite; }
+
+    /* 설계도 화면 2: 지도 위 빨간색 점 (펄스 효과 포함) */
+    .red-dot-marker {
+      width: 24px;
+      height: 24px;
+      background-color: #EF4444;
+      border: 3px solid #FFFFFF;
+      border-radius: 50%;
+      box-shadow: 0 3px 10px rgba(239, 68, 68, 0.7);
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+    }
+    .red-dot-marker:hover, .red-dot-marker.active {
+      transform: scale(1.35);
+      background-color: #DC2626;
+      z-index: 999 !important;
+    }
+    .red-dot-marker::after {
+      content: '';
+      position: absolute;
+      top: -6px; left: -6px; right: -6px; bottom: -6px;
+      border-radius: 50%;
+      border: 2px solid #EF4444;
+      animation: pulseRing 2s infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.8); opacity: 0.8; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+
+    /* 현재 내 위치 파란 점 (실시간 GPS 추적 펄스 효과) */
+    .my-location-marker {
+      width: 20px;
+      height: 20px;
+      background-color: #2563EB;
+      border: 3.5px solid #FFFFFF;
+      border-radius: 50%;
+      box-shadow: 0 0 14px rgba(37, 99, 235, 0.95);
+      position: relative;
+    }
+    .my-location-marker::after {
+      content: '';
+      position: absolute;
+      top: -8px; left: -8px; right: -8px; bottom: -8px;
+      border-radius: 50%;
+      background-color: rgba(59, 130, 246, 0.35);
+      animation: myLocPulse 2s infinite ease-out;
+    }
+    @keyframes myLocPulse {
+      0% { transform: scale(0.7); opacity: 0.9; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    /* 네이버 지도 스타일 건물/랜드마크/지하철역 라벨 */
+    .naver-poi-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #1e293b;
+      white-space: nowrap;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+      pointer-events: none;
+    }
+    .naver-subway-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1.5px solid #00A84D;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0f172a;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 168, 77, 0.25);
+      pointer-events: none;
+    }
+    .naver-subway-line7 {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background-color: #697215;
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 900;
+    }
+    .naver-subway-line1 {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background-color: #0052A4;
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 900;
+    }
+
+    /* 네이버 지도처럼 건물 윤곽과 도로가 선명하게 보이도록 타일 톤 보정 */
+    .naver-like-tiles {
+      filter: contrast(1.03) saturate(1.08);
+    }
+
+    /* 부천시 행정구역 일러스트 지도 캔버스 스타일 */
+    .bucheon-illust-bg {
+      background-color: #FDF3E7;
+      background-image: radial-gradient(#E8D3BA 1.2px, transparent 1.2px);
+      background-size: 22px 22px;
+      touch-action: none;
+    }
+    .dong-poly {
+      transition: fill 0.25s ease, stroke-width 0.2s ease;
+      cursor: pointer;
+    }
+    .dong-poly:hover {
+      fill: #FDE68A !important;
+    }
+    .dong-label {
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      fill: #5C3A21;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      pointer-events: none;
+    }
+
+    /* 네이버 지도 공식 로고 워터마크 스타일 */
+    .naver-map-badge {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #03C75A;
+      color: #03C75A;
+      font-weight: 900;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    /* 커스텀 스크롤바 숨김 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Leaflet 기본 컨트롤 정리 */
+    .leaflet-control-attribution { font-size: 9px !important; opacity: 0.6; }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+
+  <!-- 스마트폰 프레임 컨테이너 -->
+  <div id="app-frame" class="relative w-full h-[100dvh] sm:w-[400px] sm:h-[820px] sm:rounded-[40px] sm:border-[8px] sm:border-[#3d2e24] bg-[#FFF8F0] shadow-2xl overflow-hidden flex flex-col">
+
+    <!-- ========================================== -->
+    <!-- 화면 1: 처음 화면 (갈색 배경 + 붕어빵 + 찾기 시작) -->
+    <!-- ========================================== -->
+    <div id="screen-1" class="absolute inset-0 z-50 bg-bungeo-brown flex flex-col items-center justify-between py-12 px-6 transition-transform duration-500 ease-in-out">
+      
+      <!-- 상단 배지 -->
+      <div class="bg-[#6b4228]/80 text-[#FDE68A] px-4 py-1.5 rounded-full text-xs font-medium tracking-wide shadow-inner border border-[#a87351]/40">
+        따끈따끈 겨울 간식 지도 🐟
+      </div>
+
+      <!-- 중앙 붕어빵 일러스트 & 타이틀 (설계도 그림 완벽 재현) -->
+      <div class="relative flex flex-col items-center my-auto w-full">
+        <!-- 모락모락 김 SVG -->
+        <svg class="w-44 h-16 mb-[-10px] overflow-visible" viewBox="0 0 160 60" fill="none">
+          <path class="steam-1" d="M55 45 C45 32, 65 20, 52 8" stroke="#FFF8F0" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+          <path class="steam-2" d="M85 40 C95 25, 75 15, 88 4" stroke="#FFF8F0" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+          <path class="steam-3" d="M115 48 C105 35, 122 25, 112 12" stroke="#FFF8F0" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+        </svg>
+
+        <!-- 귀여운 붕어빵 SVG 캐릭터 -->
+        <div class="relative w-64 h-52 flex items-center justify-center drop-shadow-xl">
+          <svg viewBox="0 0 260 210" class="w-full h-full overflow-visible">
+            <!-- 붕어빵 몸통 & 꼬리 (노릇노릇한 황금갈색) -->
+            <g transform="rotate(-28 130 105)">
+              <!-- 꼬리 지느러미 -->
+              <path d="M175 105 L230 68 C236 64, 242 70, 238 78 L225 105 L238 132 C242 140, 236 146, 230 142 L175 105 Z" fill="#E59A3C" stroke="#4A2511" stroke-width="4" stroke-linejoin="round"/>
+              <!-- 꼬리 줄무늬 (설계도 디테일 1 1 1) -->
+              <line x1="195" y1="95" x2="218" y2="85" stroke="#4A2511" stroke-width="3" stroke-linecap="round"/>
+              <line x1="198" y1="105" x2="222" y2="105" stroke="#4A2511" stroke-width="3" stroke-linecap="round"/>
+              <line x1="195" y1="115" x2="218" y2="125" stroke="#4A2511" stroke-width="3" stroke-linecap="round"/>
+
+              <!-- 등 지느러미 -->
+              <path d="M95 56 C105 36, 135 36, 145 56" fill="#E59A3C" stroke="#4A2511" stroke-width="4" stroke-linecap="round"/>
+              <!-- 배 지느러미 -->
+              <path d="M105 154 C112 168, 130 168, 138 154" fill="#E59A3C" stroke="#4A2511" stroke-width="4" stroke-linecap="round"/>
+
+              <!-- 메인 몸통 -->
+              <ellipse cx="115" cy="105" rx="75" ry="52" fill="#F4B04F" stroke="#4A2511" stroke-width="4.5"/>
+              <!-- 배 쪽 밝은 하이라이트 -->
+              <path d="M55 122 C80 145, 145 145, 170 122" fill="none" stroke="#FAD089" stroke-width="6" stroke-linecap="round"/>
+
+              <!-- 입술 (붕어빵 뽀뽀 입술) -->
+              <path d="M40 97 C30 92, 28 103, 38 105 C28 107, 30 118, 40 113" fill="#F4B04F" stroke="#4A2511" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+
+              <!-- 귀여운 눈 -->
+              <circle cx="68" cy="92" r="5.5" fill="#4A2511"/>
+              <circle cx="66.5" cy="90.5" r="2" fill="#FFFFFF"/>
+              <!-- 발그레 볼터치 -->
+              <ellipse cx="72" cy="108" rx="7" ry="4" fill="#F87171" opacity="0.65"/>
+
+              <!-- 비늘 무늬 (설계도 물결 비늘) -->
+              <path d="M102 82 C108 90, 108 98, 102 105 C108 112, 108 120, 102 128" fill="none" stroke="#4A2511" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M124 85 C130 92, 130 99, 124 105 C130 111, 130 118, 124 125" fill="none" stroke="#4A2511" stroke-width="3.5" stroke-linecap="round"/>
+            </g>
+          </svg>
+
+          <!-- 설계도 배치대로 왼쪽 아래 '붕어빵집', 오른쪽 아래 '파인더' 텍스트 -->
+          <div class="font-jua text-3xl text-[#FFF8F0] drop-shadow-[0_3px_2px_rgba(74,37,17,0.9)] absolute bottom-3 left-1 -rotate-12 tracking-wider">
+            붕어빵집
+          </div>
+          <div class="font-jua text-3xl text-[#FDE047] drop-shadow-[0_3px_2px_rgba(74,37,17,0.9)] absolute bottom-2 right-2 -rotate-12 tracking-wider">
+            파인더
+          </div>
+        </div>
+      </div>
+
+      <!-- 찾기 시작 버튼 (설계도 하단 네모 버튼) -->
+      <div class="w-full flex flex-col items-center gap-3 mb-4">
+        <button onclick="startApp()" class="w-56 py-4 bg-[#FFF8F0] hover:bg-[#FEF3C7] active:scale-95 text-[#5C3A21] font-jua text-2xl rounded-2xl border-4 border-[#4A2511] shadow-[0_6px_0_#4A2511] transition-all cursor-pointer flex items-center justify-center gap-2">
+          <span>찾기 시작</span>
+          <span class="text-xl">🔍</span>
+        </button>
+        <p class="text-[#F5DEB3] text-xs opacity-90">실시간 GPS 내 위치를 찾아 주변 붕어빵집을 표시해요!</p>
+      </div>
+    </div>
+
+
+    <!-- ========================================== -->
+    <!-- 화면 2: 메인 지도 화면 (실시간 내 위치 + 빨간 점 + API 연동) -->
+    <!-- ========================================== -->
+    <div id="screen-2" class="relative w-full h-full flex flex-col bg-[#FFF8F0]">
+      
+      <!-- 상단 헤더 바 (조건 1: 내 장소 주위 붕어빵집만 찾기 필터 토글 + API 설정 버튼) -->
+      <header class="z-20 bg-[#8D5B3C] text-white px-3.5 py-2.5 flex items-center justify-between shadow-md gap-1.5">
+        <div class="flex items-center gap-1.5">
+          <span class="text-lg">🐟</span>
+          <h1 class="font-jua text-lg tracking-wide text-[#FFF8F0]">붕어빵집 finder</h1>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <!-- 네이버 지도 API 키 연결 버튼 -->
+          <button onclick="openApiConfigModal()" id="api-status-btn" title="지도 API 설정" class="text-[11px] bg-white/15 hover:bg-white/25 text-[#FFF8F0] font-bold px-2.5 py-1.5 rounded-full border border-white/25 active:scale-95 transition flex items-center gap-1">
+            <span id="api-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>API</span>
+          </button>
+          <!-- 조건 1 구현 버튼 -->
+          <button id="nearby-filter-btn" onclick="toggleNearbyFilter()" class="text-[11px] bg-[#FDE047] text-[#4A2511] font-bold px-2.5 py-1.5 rounded-full shadow active:scale-95 transition flex items-center gap-1">
+            <span id="filter-dot" class="w-2 h-2 rounded-full bg-red-500"></span>
+            <span id="filter-text">내 주위 1km</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 탭 1: 지도 화면 -->
+      <div id="tab-map" class="relative flex-1 w-full h-full">
+        <!-- 지도가 렌더링될 영역 -->
+        <div id="bucheon-map" class="w-full h-full z-10"></div>
+
+        <!-- 네이버 지도 워터마크 & GPS 상태 뱃지 -->
+        <div class="absolute bottom-4 left-3 z-20 pointer-events-none flex flex-col gap-1.5">
+          <div id="gps-status-pill" class="bg-blue-600/95 text-white text-[10.5px] font-bold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1.5 w-fit">
+            <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+            <span id="gps-status-text">GPS 현재 위치 확인 중...</span>
+          </div>
+          <div class="naver-map-badge flex items-center gap-1 w-fit" style="border-color:#8D5B3C; color:#8D5B3C;">
+            <span class="bg-[#8D5B3C] text-white px-1 rounded-xs text-[10px]">부천</span>
+            <span id="map-engine-label">부천시 행정 일러스트 지도</span>
+          </div>
+        </div>
+
+        <!-- 지도 위 안내 플로팅 뱃지 & 실시간 내 위치 버튼 -->
+        <div class="absolute top-3 left-3 right-3 z-20 pointer-events-none flex justify-between items-start gap-2">
+          <div class="bg-white/95 backdrop-blur-sm px-3 py-2 rounded-2xl shadow-md border border-[#E6D5C3] text-[11px] text-[#5C3A21] pointer-events-auto leading-tight">
+            <span class="inline-block w-2 h-2 rounded-full bg-blue-600 mr-1 align-middle"></span><strong>파란 점</strong>: 현재 내 위치<br>
+            <span class="inline-block w-2 h-2 rounded-full bg-red-500 mr-1 align-middle"></span><strong>빨간 점</strong>: 붕어빵집 위치 (드래그·확대 가능)
+          </div>
+          <!-- 실시간 내 위치 추적 및 이동 버튼 -->
+          <div class="pointer-events-auto flex flex-col gap-1.5">
+            <button onclick="locateRealTimeUser(true, true)" title="실시간 내 위치 찾기" class="bg-white p-2.5 rounded-2xl shadow-md border-2 border-blue-500 text-blue-600 hover:bg-blue-50 active:scale-95 transition flex flex-col items-center gap-0.5">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0013 3.06V1h-2v2.06A8.994 8.994 0 003.06 11H1v2h2.06A8.994 8.994 0 0011 20.94V23h2v-2.06A8.994 8.994 0 0020.94 13H23v-2h-2.06z"/>
+              </svg>
+              <span class="text-[9px] font-extrabold">내 위치</span>
+            </button>
+            <button id="manual-pin-btn" onclick="toggleManualLocationMode()" title="지도 터치로 내 위치 보정" class="bg-white px-2 py-1.5 rounded-xl shadow-md border border-gray-300 text-gray-700 hover:bg-gray-50 active:scale-95 transition text-[9.5px] font-bold">
+              📌 위치보정
+            </button>
+            <!-- 확대 / 축소 컨트롤 버튼 -->
+            <div class="flex flex-col bg-white rounded-2xl shadow-md border border-[#E6D5C3] overflow-hidden mt-0.5">
+              <button onclick="zoomMap(1)" title="지도 확대" class="w-full py-2 text-[#5C3A21] hover:bg-[#FDF6EE] active:bg-[#EFE2D3] font-black text-base leading-none border-b border-[#EFE2D3] transition">
+                ＋
+              </button>
+              <button onclick="zoomMap(-1)" title="지도 축소" class="w-full py-2 text-[#5C3A21] hover:bg-[#FDF6EE] active:bg-[#EFE2D3] font-black text-base leading-none transition">
+                －
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 새 붕어빵집 제보(등록) 플로팅 버튼 -->
+        <button onclick="openAddSpotModal()" class="absolute bottom-4 right-4 z-20 bg-[#8D5B3C] hover:bg-[#72472d] text-white px-4 py-2.5 rounded-full shadow-lg border-2 border-[#FFF8F0] font-jua text-sm flex items-center gap-1.5 active:scale-95 transition">
+          <span>➕ 붕어빵집 등록</span>
+        </button>
+
+        <!-- ======================================================== -->
+        <!-- 빨간 점을 누르면 위로 떠오르는 각이 둥근 모서리 창 (Bottom Sheet) -->
+        <!-- ======================================================== -->
+        <div id="spot-bottom-sheet" class="absolute bottom-0 left-0 right-0 z-30 bg-white rounded-t-[32px] shadow-[0_-8px_30px_rgba(0,0,0,0.18)] border-t-2 border-[#F3E5D8] transform translate-y-full transition-transform duration-300 ease-out max-h-[78%] flex flex-col">
+          <!-- 상단 드래그 핸들 & 닫기 버튼 -->
+          <div class="w-full pt-3 pb-1 px-5 flex items-center justify-between">
+            <div class="w-8"></div>
+            <div class="w-12 h-1.5 bg-gray-300 rounded-full"></div>
+            <button onclick="closeBottomSheet()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 text-sm font-bold">✕</button>
+          </div>
+
+          <!-- 바텀 시트 스크롤 내용 -->
+          <div class="px-5 pb-6 overflow-y-auto no-scrollbar space-y-4">
+            <!-- 가게 이름 & 거리 배지 -->
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span id="sheet-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">슈크림 맛집</span>
+                  <span id="sheet-distance" class="text-xs font-bold text-red-500">내 위치에서 110m</span>
+                </div>
+                <h2 id="sheet-title" class="font-jua text-2xl text-[#4A2511] mt-1">부천시청역 3번출구 황금잉어빵</h2>
+                <p id="sheet-address" class="text-xs text-gray-500 mt-0.5">경기도 부천시 원미구 길주로 210 앞</p>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-amber-500 font-bold text-sm">★ <span id="sheet-rating">4.9</span></div>
+                <div id="sheet-price" class="text-xs text-gray-600 font-medium mt-0.5">3개 2,000원</div>
+              </div>
+            </div>
+
+            <!-- 사진 영역 & 사진 업로드 기능 -->
+            <div class="relative w-full h-40 rounded-2xl overflow-hidden bg-[#FDF6EE] border-2 border-dashed border-[#D6BBA2] flex flex-col items-center justify-center group">
+              <img id="sheet-photo" src="" alt="붕어빵집 사진" class="hidden w-full h-full object-cover">
+              <div id="sheet-no-photo" class="flex flex-col items-center justify-center text-center p-4">
+                <span class="text-3xl mb-1">📸</span>
+                <p class="text-xs font-medium text-[#7A5236]">아직 등록된 현장 사진이 없어요!</p>
+                <p class="text-[11px] text-gray-400">따끈한 붕어빵 사진을 직접 올려보세요</p>
+              </div>
+              <label for="photo-upload-input" class="absolute bottom-2.5 right-2.5 bg-[#4A2511]/85 hover:bg-[#4A2511] text-white text-xs font-medium px-3 py-1.5 rounded-xl shadow cursor-pointer flex items-center gap-1.5 backdrop-blur-sm transition active:scale-95">
+                <span>📷 사진 업로드</span>
+              </label>
+              <input type="file" id="photo-upload-input" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+            </div>
+
+            <!-- 길찾기 버튼 & 내 리뷰 쓰기 버튼 -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="startNavigation()" class="py-3 px-4 bg-[#EF4444] hover:bg-[#DC2626] text-white font-jua text-base rounded-2xl shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition">
+                <span>🧭 길찾기</span>
+              </button>
+              <button onclick="openReviewModal()" class="py-3 px-4 bg-[#FDE047] hover:bg-[#FACC15] text-[#4A2511] font-jua text-base rounded-2xl shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition">
+                <span>✏️ 리뷰 쓰기</span>
+              </button>
+            </div>
+
+            <!-- 길찾기 안내 박스 -->
+            <div id="navigation-box" class="hidden bg-red-50 border border-red-200 rounded-2xl p-3.5 text-xs text-red-900 space-y-1.5">
+              <div class="flex items-center justify-between font-bold text-red-700">
+                <span>🏃‍♂️ 도보 길찾기 안내 중</span>
+                <span id="nav-time">약 2분 소요</span>
+              </div>
+              <p id="nav-guide" class="text-gray-700 leading-relaxed"></p>
+              <div class="flex flex-wrap gap-3 pt-1">
+                <a id="naver-map-link" href="#" target="_blank" class="text-emerald-700 underline font-bold">네이버 지도 길찾기 →</a>
+                <a id="external-map-link" href="#" target="_blank" class="text-red-600 underline font-bold">카카오맵 길찾기 →</a>
+              </div>
+            </div>
+
+            <!-- 이 가게의 리뷰 미리보기 -->
+            <div class="pt-1">
+              <h3 class="text-xs font-bold text-[#6B4228] mb-2">💬 방문자 한줄평 (<span id="sheet-review-count">0</span>)</h3>
+              <div id="sheet-reviews-list" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================================================== -->
+      <!-- 탭 2: 붕어빵집 검색 화면 (하단 탐색 바 연관부품 기능 1) -->
+      <!-- ======================================================== -->
+      <div id="tab-search" class="hidden flex-1 flex-col bg-[#FFF8F0] overflow-hidden">
+        <div class="p-4 bg-white border-b border-[#EFE2D3]">
+          <div class="relative">
+            <input type="text" id="search-input" oninput="renderSearchList()" placeholder="부천역, 송내, 슈크림, 팥 등으로 검색..." class="w-full pl-10 pr-4 py-3 bg-[#FDF6EE] border-2 border-[#D6BBA2] rounded-2xl text-sm focus:outline-none focus:border-[#8D5B3C]">
+            <span class="absolute left-3.5 top-3.5 text-gray-400">🔍</span>
+          </div>
+          <!-- 맛 필터 칩 -->
+          <div class="flex gap-2 mt-2.5 overflow-x-auto no-scrollbar">
+            <button onclick="setSearchTag('전체')" class="search-tag-btn active px-3 py-1 rounded-full text-xs font-bold bg-[#8D5B3C] text-white shrink-0">전체</button>
+            <button onclick="setSearchTag('팥')" class="search-tag-btn px-3 py-1 rounded-full text-xs font-bold bg-[#EFE2D3] text-[#5C3A21] shrink-0">🫘 팥붕</button>
+            <button onclick="setSearchTag('슈크림')" class="search-tag-btn px-3 py-1 rounded-full text-xs font-bold bg-[#EFE2D3] text-[#5C3A21] shrink-0">💛 슈붕</button>
+            <button onclick="setSearchTag('미니')" class="search-tag-btn px-3 py-1 rounded-full text-xs font-bold bg-[#EFE2D3] text-[#5C3A21] shrink-0">🐟 미니붕어빵</button>
+          </div>
+        </div>
+        <div id="search-results-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+          <!-- 검색 결과 카드 렌더링 -->
+        </div>
+      </div>
+
+      <!-- ======================================================== -->
+      <!-- 탭 3: 내가 썼던 리뷰 모아보기 화면 (하단 탐색 바 연관부품 기능 1) -->
+      <!-- ======================================================== -->
+      <div id="tab-my-reviews" class="hidden flex-1 flex-col bg-[#FFF8F0] overflow-hidden">
+        <div class="p-4 bg-white border-b border-[#EFE2D3] flex items-center justify-between">
+          <div>
+            <h2 class="font-jua text-xl text-[#4A2511]">내가 썼던 붕어빵 리뷰 📝</h2>
+            <p class="text-xs text-gray-500">이수민님이 직접 남긴 소중한 맛 기록이에요!</p>
+          </div>
+          <span id="my-review-badge" class="bg-[#FDE047] text-[#4A2511] font-bold text-xs px-3 py-1 rounded-full">총 2개</span>
+        </div>
+        <div id="my-reviews-container" class="flex-1 overflow-y-auto p-4 space-y-3">
+          <!-- 내가 쓴 리뷰 렌더링 -->
+        </div>
+      </div>
+
+      <!-- ======================================================== -->
+      <!-- 설계도 4번 기능 1 연관부품: 하단 탐색 바 -->
+      <!-- ======================================================== -->
+      <nav class="z-30 bg-white border-t-2 border-[#EFE2D3] px-2 py-2 flex items-center justify-around shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+        <button onclick="switchTab('map')" id="nav-btn-map" class="nav-tab-btn flex-1 py-1.5 flex flex-col items-center justify-center text-[#8D5B3C] font-bold rounded-xl bg-[#FDF6EE] transition">
+          <span class="text-xl">🗺️</span>
+          <span class="text-[11px] mt-0.5">내 주변 지도</span>
+        </button>
+        <button onclick="switchTab('search')" id="nav-btn-search" class="nav-tab-btn flex-1 py-1.5 flex flex-col items-center justify-center text-gray-400 hover:text-[#8D5B3C] rounded-xl transition">
+          <span class="text-xl">🔍</span>
+          <span class="text-[11px] mt-0.5">붕어빵 검색</span>
+        </button>
+        <button onclick="switchTab('my-reviews')" id="nav-btn-my-reviews" class="nav-tab-btn flex-1 py-1.5 flex flex-col items-center justify-center text-gray-400 hover:text-[#8D5B3C] rounded-xl transition">
+          <span class="text-xl">📝</span>
+          <span class="text-[11px] mt-0.5">내가 쓴 리뷰</span>
+        </button>
+      </nav>
+    </div>
+
+
+    <!-- ========================================== -->
+    <!-- 모달 1: 리뷰 작성 모달 -->
+    <!-- ========================================== -->
+    <div id="review-modal" class="hidden absolute inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-5">
+      <div class="bg-white w-full rounded-3xl p-5 shadow-2xl border-2 border-[#8D5B3C] space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-jua text-xl text-[#4A2511]">붕어빵 리뷰 쓰기 ✏️</h3>
+          <button onclick="closeReviewModal()" class="text-gray-400 hover:text-gray-600 font-bold">✕</button>
+        </div>
+        <p id="review-target-name" class="text-xs font-bold text-[#8D5B3C] bg-[#FDF6EE] px-3 py-1.5 rounded-xl"></p>
+        
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1">별점 선택</label>
+          <div class="flex gap-2" id="star-selector">
+            <button type="button" onclick="selectStar(5)" class="star-btn px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 font-bold text-xs border-2 border-amber-400">★★★★★ 5점</button>
+            <button type="button" onclick="selectStar(4)" class="star-btn px-3 py-1.5 rounded-xl bg-gray-100 text-gray-600 font-bold text-xs">★★★★ 4점</button>
+            <button type="button" onclick="selectStar(3)" class="star-btn px-3 py-1.5 rounded-xl bg-gray-100 text-gray-600 font-bold text-xs">★★★ 3점</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1">맛 평가 한마디</label>
+          <textarea id="review-text-input" rows="3" placeholder="예: 겉바속촉이고 슈크림이 꼬리까지 꽉 차있어요!" class="w-full p-3 bg-[#FDF6EE] border border-[#D6BBA2] rounded-2xl text-sm focus:outline-none focus:border-[#8D5B3C]"></textarea>
+        </div>
+
+        <button onclick="submitReview()" class="w-full py-3 bg-[#8D5B3C] hover:bg-[#72472d] text-white font-jua text-lg rounded-2xl shadow active:scale-95 transition">
+          리뷰 등록하기
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ========================================== -->
+    <!-- 모달 2: 새 붕어빵집 등록 모달 -->
+    <!-- ========================================== -->
+    <div id="add-spot-modal" class="hidden absolute inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-5">
+      <div class="bg-white w-full rounded-3xl p-5 shadow-2xl border-2 border-[#8D5B3C] space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-jua text-xl text-[#4A2511]">내 위치에 붕어빵집 제보 🐟</h3>
+          <button onclick="closeAddSpotModal()" class="text-gray-400 hover:text-gray-600 font-bold">✕</button>
+        </div>
+        <p id="add-spot-coord-info" class="text-xs text-blue-600 font-medium bg-blue-50 px-3 py-1.5 rounded-xl">📍 현재 GPS 내 위치 좌표에 빨간 점이 찍혀요!</p>
+        
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1">가게(포장마차) 이름</label>
+          <input type="text" id="new-spot-name" placeholder="예: 지금 서있는 출구 앞 황금잉어빵" class="w-full px-3.5 py-2.5 bg-[#FDF6EE] border border-[#D6BBA2] rounded-xl text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">대표 메뉴</label>
+            <select id="new-spot-tag" class="w-full px-3 py-2.5 bg-[#FDF6EE] border border-[#D6BBA2] rounded-xl text-sm">
+              <option value="팥/슈크림">팥 & 슈크림</option>
+              <option value="슈크림">슈크림 맛집</option>
+              <option value="팥">근본 팥붕</option>
+              <option value="미니">미니 붕어빵</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">가격 정보</label>
+            <input type="text" id="new-spot-price" value="3개 2,000원" class="w-full px-3 py-2.5 bg-[#FDF6EE] border border-[#D6BBA2] rounded-xl text-sm">
+          </div>
+        </div>
+
+        <button onclick="addNewSpot()" class="w-full py-3 bg-[#EF4444] hover:bg-[#DC2626] text-white font-jua text-lg rounded-2xl shadow active:scale-95 transition">
+          현재 위치에 빨간 점 찍기 📍
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 모달 3: 네이버 지도 API 키 연결 및 GPS 상태 확인 모달 -->
+    <!-- ========================================== -->
+    <div id="api-config-modal" class="hidden absolute inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-5">
+      <div class="bg-white w-full rounded-3xl p-5 shadow-2xl border-2 border-[#03C75A] space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span class="bg-[#03C75A] text-white font-black text-xs px-1.5 py-0.5 rounded">N</span>
+            <h3 class="font-jua text-xl text-[#0f172a]">지도 & GPS API 설정</h3>
+          </div>
+          <button onclick="closeApiConfigModal()" class="text-gray-400 hover:text-gray-600 font-bold">✕</button>
+        </div>
+
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs text-emerald-900 space-y-1">
+          <div class="font-bold">✅ 내장된 API 상태</div>
+          <p>• <strong>HTML5 Geolocation GPS API</strong>: 활성화됨 (실시간 위도/경도 추적)</p>
+          <p>• <strong>현재 좌표</strong>: <span id="modal-current-coords" class="font-mono font-bold">측정 중...</span></p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">네이버 클라우드 플랫폼 Client ID (선택사항)</label>
+          <input type="text" id="naver-client-id-input" placeholder="발급받은 ncpKeyId를 입력하면 공식 네이버 지도로 전환됩니다" class="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-mono">
+          <p class="text-[11px] text-gray-500 mt-1">※ 키를 입력하지 않아도 한국어 건물명·지하철역이 포함된 네이버 스타일 지도가 즉시 작동합니다.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="locateRealTimeUser(true); closeApiConfigModal();" class="py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow active:scale-95 transition">
+            📡 내 위치 다시 잡기
+          </button>
+          <button onclick="saveNaverApiKey()" class="py-2.5 bg-[#03C75A] hover:bg-[#02b350] text-white font-bold text-xs rounded-xl shadow active:scale-95 transition">
+            API 키 적용하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 커스텀 알림 토스트 (alert() 대체) -->
+    <div id="toast-msg" class="hidden absolute top-16 left-1/2 -translate-x-1/2 z-50 bg-[#4A2511] text-[#FFF8F0] px-4 py-2 rounded-full text-xs font-medium shadow-lg whitespace-nowrap transition-opacity">
+    </div>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 초기 데이터 설정 (부천 계남중학교 고정 위치 & 주변 붕어빵집 데이터)
+    // ==========================================
+    const GYENAM_MIDDLE_SCHOOL = { lat: 37.4987, lng: 126.7689, isRealGps: false };
+    let MY_LOCATION = { ...GYENAM_MIDDLE_SCHOOL };
+    let myLocationMarker = null;
+    let myRadiusCircle = null;
+    let map = null;
+    let isOfficialNaverMap = false;
+    let naverMarkers = [];
+    let selectedSpotId = null;
+    let onlyNearby = true;
+    let currentSearchTag = '전체';
+    let selectedStar = 5;
+    let isManualLocationMode = false;
+
+    let spots = [
+      {
+        id: 1,
+        name: "계남중학교 정문 앞 황금잉어빵",
+        address: "경기도 부천시 원미구 조마루로 274 (계남중 정문 앞)",
+        lat: 37.4980,
+        lng: 126.7689,
+        distance: 80,
+        isNearby: true,
+        tag: "슈크림",
+        badge: "💛 학교 앞 슈붕맛집",
+        price: "3개 2,000원",
+        rating: 4.9,
+        photo: null,
+        navGuide: "계남중학교 정문으로 나와 바로 앞 조마루로 보도에서 만날 수 있어요!",
+        reviews: [
+          { author: "이수민 (나)", rating: 5, text: "하교길에 친구랑 바로 사 먹기 딱 좋아요! 슈크림 가득!", isMine: true, date: "오늘" },
+          { author: "계남중학생", rating: 5, text: "겉바속촉이라 매일 생각나요." }
+        ]
+      },
+      {
+        id: 2,
+        name: "햇살가게 (중동 1140-5 노점판매대)",
+        address: "경기도 부천시 원미구 중동 1140-5 노점판매대",
+        lat: 37.5021,
+        lng: 126.7726,
+        distance: 495,
+        isNearby: true,
+        tag: "팥/슈크림",
+        badge: "🔥 실제 노점판매대",
+        price: "3개 2,000원",
+        rating: 4.8,
+        photo: null,
+        navGuide: "계남중학교(조마루로 274)에서 북동쪽 신중동역 방면 중동 1140-5 노점판매대 구역에 있어요!",
+        reviews: [
+          { author: "이수민 (나)", rating: 5, text: "팥이랑 슈크림 반반 섞어 먹으면 최고예요!", isMine: true, date: "어제" }
+        ]
+      },
+      {
+        id: 3,
+        name: "붕어빵아저씨네 (부천 중동)",
+        address: "경기도 부천시 원미구 중동 (조마루로·신흥로 인근)",
+        lat: 37.4984,
+        lng: 126.7745,
+        distance: 495,
+        isNearby: true,
+        tag: "팥",
+        badge: "🫘 중동 붕어빵집",
+        price: "3개 2,000원",
+        rating: 4.9,
+        photo: null,
+        navGuide: "계남중학교 정문 앞 조마루로를 따라 동쪽(신흥로 사거리 방면)으로 직진하면 있어요!",
+        reviews: [
+          { author: "중동주민", rating: 5, text: "팥 앙금이 고소하고 달콤해서 자꾸 들르게 돼요." }
+        ]
+      },
+      {
+        id: 4,
+        name: "더리터 부천시청역점 (찰붕어빵)",
+        address: "경기도 부천시 원미구 길주로 210 인근",
+        lat: 37.5046,
+        lng: 126.7634,
+        distance: 815,
+        isNearby: true,
+        tag: "미니",
+        badge: "🐟 찰·미니 붕어빵",
+        price: "팥 찰붕어빵 / 미니붕어빵",
+        rating: 4.7,
+        photo: null,
+        navGuide: "계남중에서 부천 중앙공원을 가로질러 북서쪽 부천시청역(7호선) 출구 방면으로 가면 있어요!",
+        reviews: []
+      },
+      {
+        id: 5,
+        name: "부천상동시장 붕어빵 노점",
+        address: "경기도 부천시 원미구 석천로60번길 51 부천상동시장",
+        lat: 37.4922,
+        lng: 126.7582,
+        distance: 1190,
+        isNearby: false,
+        tag: "팥/슈크림",
+        badge: "🔥 전통시장 간식",
+        price: "3개 2,000원",
+        rating: 4.9,
+        photo: null,
+        navGuide: "부흥로를 따라 서쪽으로 이동한 뒤 부천상동시장 먹거리 골목 안쪽에 있어요!",
+        reviews: []
+      }
+    ];
+
+    // 두 좌표 사이의 거리(m) 계산 함수 (하버사인 공식)
+    function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c);
+    }
+
+    // 현재 내 위치(계남중학교) 기준 모든 붕어빵집 거리 및 반경 1km 여부 재계산
+    function recalculateSpotDistances() {
+      spots.forEach(spot => {
+        spot.distance = calculateDistanceMeters(MY_LOCATION.lat, MY_LOCATION.lng, spot.lat, spot.lng);
+        spot.isNearby = spot.distance <= 1000;
+      });
+      spots.sort((a, b) => a.distance - b.distance);
+    }
+
+    // ==========================================
+    // 2. 화면 전환 및 지도 + 계남중학교 고정 위치 초기화
+    // ==========================================
+    function startApp() {
+      const screen1 = document.getElementById('screen-1');
+      screen1.style.transform = 'translateY(-100%)';
+      setTimeout(() => {
+        screen1.classList.add('hidden');
+        initMap();
+        locateRealTimeUser(true, true);
+      }, 450);
+    }
+
+    // 현재 위치를 계남중학교로 고정하여 적용
+    function locateRealTimeUser(centerMap = false, forceFresh = false) {
+      MY_LOCATION = { ...GYENAM_MIDDLE_SCHOOL };
+
+      document.getElementById('gps-status-text').innerText = "내 위치: 계남중학교 (고정됨)";
+      document.getElementById('modal-current-coords').innerText = `계남중학교 (${MY_LOCATION.lat.toFixed(5)}, ${MY_LOCATION.lng.toFixed(5)})`;
+
+      recalculateSpotDistances();
+      updateMyLocationOnMap(centerMap);
+      renderMapMarkers();
+      renderSearchList();
+
+      if (centerMap) {
+        showToast("현재 위치가 계남중학교로 고정되었어요! 🏫📍");
+      }
+    }
+
+    // 최종 확정된 내 위치 적용 함수 (수동 보정용)
+    function applyConfirmedUserLocation(lat, lng, sourceLabel, centerMap) {
+      MY_LOCATION.lat = lat;
+      MY_LOCATION.lng = lng;
+      MY_LOCATION.isRealGps = true;
+
+      document.getElementById('gps-status-text').innerText = `${sourceLabel} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      document.getElementById('modal-current-coords').innerText = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+      recalculateSpotDistances();
+      updateMyLocationOnMap(centerMap);
+      renderMapMarkers();
+      renderSearchList();
+    }
+
+    // 지도 직접 터치/클릭으로 내 위치 수동 보정 모드
+    function toggleManualLocationMode() {
+      isManualLocationMode = !isManualLocationMode;
+      const btn = document.getElementById('manual-pin-btn');
+      if (isManualLocationMode) {
+        btn.className = "bg-blue-600 text-white px-2 py-1.5 rounded-xl shadow-md border border-blue-700 text-[9.5px] font-bold animate-pulse";
+        btn.innerText = "📌 지도 클릭!";
+        showToast("지도에서 지금 계신 정확한 위치를 터치해주세요! 👆");
+      } else {
+        btn.className = "bg-white px-2 py-1.5 rounded-xl shadow-md border border-gray-300 text-gray-700 hover:bg-gray-50 active:scale-95 transition text-[9.5px] font-bold";
+        btn.innerText = "📌 위치보정";
+      }
+    }
+
+    function handleMapClickForManualLocation(lat, lng) {
+      if (!isManualLocationMode) return;
+      applyConfirmedUserLocation(lat, lng, "직접 지정한 내 위치", true);
+      toggleManualLocationMode();
+      showToast("선택하신 위치로 현재 내 위치가 보정되었어요! ✅");
+    }
+
+    // 지도 위 내 위치 파란 점과 1km 반경 원을 최신 좌표로 갱신
+    function updateMyLocationOnMap(centerMap) {
+      if (!map) return;
+
+      // 부천시 일러스트 지도 엔진일 경우 SVG 좌표계로 내 위치 및 1km 원 렌더링
+      if (map._isBucheonIllust) {
+        map.updateMyLocation(centerMap);
+        return;
+      }
+
+      // 이전 엔진에서 생성된 마커/원이 남아있다면 안전하게 정리
+      if (myLocationMarker && Boolean(myLocationMarker._isNaverObj) !== isOfficialNaverMap) {
+        if (typeof myLocationMarker.setMap === 'function') myLocationMarker.setMap(null);
+        if (typeof myLocationMarker.remove === 'function') myLocationMarker.remove();
+        myLocationMarker = null;
+      }
+      if (myRadiusCircle && Boolean(myRadiusCircle._isNaverObj) !== isOfficialNaverMap) {
+        if (typeof myRadiusCircle.setMap === 'function') myRadiusCircle.setMap(null);
+        if (typeof myRadiusCircle.remove === 'function') myRadiusCircle.remove();
+        myRadiusCircle = null;
+      }
+
+      if (isOfficialNaverMap && window.naver && window.naver.maps) {
+        const pos = new naver.maps.LatLng(MY_LOCATION.lat, MY_LOCATION.lng);
+        if (myLocationMarker && typeof myLocationMarker.setPosition === 'function') {
+          myLocationMarker.setPosition(pos);
+        } else {
+          myLocationMarker = new naver.maps.Marker({
+            position: pos,
+            map: map,
+            icon: {
+              content: `<div class="my-location-marker" title="현재 내 위치"></div>`,
+              anchor: new naver.maps.Point(10, 10)
+            },
+            zIndex: 1000
+          });
+          myLocationMarker._isNaverObj = true;
+        }
+        if (myRadiusCircle && typeof myRadiusCircle.setCenter === 'function') {
+          myRadiusCircle.setCenter(pos);
+        } else {
+          myRadiusCircle = new naver.maps.Circle({
+            map: map,
+            center: pos,
+            radius: 1050,
+            strokeColor: '#2563EB',
+            strokeOpacity: 0.5,
+            strokeWeight: 1.5,
+            fillColor: '#3B82F6',
+            fillOpacity: 0.08
+          });
+          myRadiusCircle._isNaverObj = true;
+        }
+        if (centerMap && typeof map.setCenter === 'function') {
+          map.setCenter(pos);
+          map.setZoom(16);
+        }
+        return;
+      }
+
+      // Leaflet 기반 지도 업데이트
+      if (myLocationMarker && typeof myLocationMarker.setLatLng === 'function') {
+        myLocationMarker.setLatLng([MY_LOCATION.lat, MY_LOCATION.lng]);
+      } else {
+        const myIcon = L.divIcon({
+          className: 'custom-my-loc',
+          html: `<div class="my-location-marker" title="현재 내 위치"></div>`,
+          iconSize: [20, 20],
+          iconAnchor: [10, 10]
+        });
+        myLocationMarker = L.marker([MY_LOCATION.lat, MY_LOCATION.lng], { icon: myIcon, zIndexOffset: 1000 })
+          .addTo(map)
+          .bindTooltip("📍 현재 내 위치", { direction: 'top', offset: [0, -10] });
+        myLocationMarker._isNaverObj = false;
+      }
+
+      if (myRadiusCircle && typeof myRadiusCircle.setLatLng === 'function') {
+        myRadiusCircle.setLatLng([MY_LOCATION.lat, MY_LOCATION.lng]);
+      } else {
+        myRadiusCircle = L.circle([MY_LOCATION.lat, MY_LOCATION.lng], {
+          color: '#2563EB',
+          fillColor: '#3B82F6',
+          fillOpacity: 0.08,
+          weight: 1.5,
+          dashArray: '5, 5',
+          radius: 1050
+        }).addTo(map);
+        myRadiusCircle._isNaverObj = false;
+      }
+
+      if (centerMap && typeof map.flyTo === 'function') {
+        map.flyTo([MY_LOCATION.lat, MY_LOCATION.lng], 16, { duration: 0.7 });
+      }
+    }
+
+    // 위도·경도(GPS)를 부천시 일러스트 SVG 좌표(viewBox 0 0 420 520)로 정밀 매핑하는 변환기
+    const BUCHEON_BOUNDS = {
+      minLat: 37.4580,
+      maxLat: 37.5560,
+      minLng: 126.7380,
+      maxLng: 126.8280
+    };
+
+    function geoToSvg(lat, lng) {
+      // 범위 밖 좌표인 경우 부천시 중심(중동) 기준으로 상대 배치
+      let normLng = (lng - BUCHEON_BOUNDS.minLng) / (BUCHEON_BOUNDS.maxLng - BUCHEON_BOUNDS.minLng);
+      let normLat = (BUCHEON_BOUNDS.maxLat - lat) / (BUCHEON_BOUNDS.maxLat - BUCHEON_BOUNDS.minLat);
+
+      if (normLng < -0.1 || normLng > 1.1 || normLat < -0.1 || normLat > 1.1) {
+        normLng = 0.34;
+        normLat = 0.52;
+      }
+      return {
+        x: 35 + normLng * 350,
+        y: 30 + normLat * 460
+      };
+    }
+
+    function svgToGeo(x, y) {
+      const normLng = (x - 35) / 350;
+      const normLat = (y - 30) / 460;
+      return {
+        lat: BUCHEON_BOUNDS.maxLat - normLat * (BUCHEON_BOUNDS.maxLat - BUCHEON_BOUNDS.minLat),
+        lng: BUCHEON_BOUNDS.minLng + normLng * (BUCHEON_BOUNDS.maxLng - BUCHEON_BOUNDS.minLng)
+      };
+    }
+
+    // 첨부된 부천시 행정구역 일러스트 지도(대장동~옥길동 23개 동)를 경계선이 빈틈없이 맞물리도록 렌더링
+    function createBucheonIllustMap(containerId) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      container.className = 'w-full h-full z-10 bucheon-illust-bg relative overflow-hidden';
+
+      // 인접한 동들이 1px의 틈이나 겹침 없이 동일한 경계선 꼭짓점 좌표를 공유하도록 설계된 23개 행정동 폴리곤
+      const dongs = [
+        // 북부권 (대장동, 오정동, 원종동, 고강동)
+        { name: "대장동", fill: "#F9E2BE", lx: 152, ly: 76,  pts: "125,35 168,42 192,72 190,112 125,112 108,82" },
+        { name: "오정동", fill: "#F4D096", lx: 214, ly: 112, pts: "192,72 242,82 245,148 182,148 175,112 190,112" },
+        { name: "원종동", fill: "#FCE8C8", lx: 274, ly: 128, pts: "242,82 296,78 308,138 296,174 245,174 245,148" },
+        { name: "고강동", fill: "#F6D5A1", lx: 334, ly: 118, pts: "296,78 345,68 370,128 352,168 308,158 308,138" },
+
+        // 중북부권 (삼정동, 내동, 약대동, 도당동, 여월동, 작동)
+        { name: "삼정동", fill: "#FCE8C8", lx: 124, ly: 148, pts: "108,82 125,112 162,112 162,180 92,180 88,138" },
+        { name: "내동",   fill: "#F9E2BE", lx: 184, ly: 148, pts: "162,112 175,112 182,148 206,148 206,180 162,180" },
+        { name: "약대동", fill: "#F4D096", lx: 128, ly: 206, pts: "92,180 162,180 162,232 95,232 95,206" },
+        { name: "도당동", fill: "#FCE8C8", lx: 204, ly: 198, pts: "162,180 206,180 206,148 245,148 245,174 242,232 162,232" },
+        { name: "여월동", fill: "#F9E2BE", lx: 268, ly: 204, pts: "245,174 296,174 292,232 242,232" },
+        { name: "작동",   fill: "#F4D096", lx: 330, ly: 206, pts: "296,174 308,158 352,168 372,216 348,255 292,248 292,232" },
+
+        // 중부권 (상동, 중동, 원미동, 춘의동)
+        { name: "상동",   fill: "#F9E2BE", lx: 90,  ly: 282, pts: "62,232 95,232 118,232 118,332 62,332" },
+        { name: "중동",   fill: "#FDE68A", lx: 156, ly: 282, pts: "118,232 162,232 195,232 195,332 132,332 118,332" },
+        { name: "원미동", fill: "#FCE8C8", lx: 218, ly: 292, pts: "195,232 242,232 242,306 242,352 195,352 195,332" },
+        { name: "춘의동", fill: "#F6D5A1", lx: 292, ly: 274, pts: "242,232 292,232 292,248 348,255 336,312 242,306" },
+
+        // 중남부권 (심곡동, 역곡동, 송내동, 심곡본동, 괴안동)
+        { name: "심곡동",   fill: "#F4D096", lx: 164, ly: 358, pts: "132,332 195,332 195,352 195,382 135,382" },
+        { name: "역곡동",   fill: "#F9E2BE", lx: 292, ly: 348, pts: "242,306 336,312 342,388 242,385 242,352" },
+        { name: "송내동",   fill: "#FCE8C8", lx: 102, ly: 386, pts: "62,332 132,332 135,382 142,438 92,435 68,385" },
+        { name: "심곡본동", fill: "#F6D5A1", lx: 188, ly: 410, pts: "135,382 195,382 242,385 242,438 165,438 142,438" },
+        { name: "괴안동",   fill: "#FCE8C8", lx: 290, ly: 414, pts: "242,385 342,388 332,445 322,445 242,438" },
+
+        // 최남부권 (소사본동, 범박동, 계수동, 옥길동)
+        { name: "소사본동", fill: "#F9E2BE", lx: 204, ly: 462, pts: "165,438 242,438 256,488 215,489 182,492" },
+        { name: "범박동",   fill: "#F4D096", lx: 282, ly: 462, pts: "242,438 322,445 312,485 278,487 256,488" },
+        { name: "계수동",   fill: "#FCE8C8", lx: 246, ly: 502, pts: "215,489 256,488 278,487 275,515 218,512" },
+        { name: "옥길동",   fill: "#F9E2BE", lx: 334, ly: 482, pts: "322,445 332,445 365,452 355,512 295,508 312,485" }
+      ];
+
+      let transformState = { x: 0, y: 0, scale: 1 };
+      let isDragging = false;
+      let dragMoved = false;
+      let startX = 0, startY = 0;
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, "svg");
+      svg.setAttribute("viewBox", "0 0 420 535");
+      svg.setAttribute("class", "w-full h-full select-none");
+
+      // 따뜻한 그림자 필터 정의
+      const defs = document.createElementNS(svgNS, "defs");
+      defs.innerHTML = `
+        <filter id="bucheonShadow" x="-10%" y="-10%" width="120%" height="120%">
+          <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#8D5B3C" flood-opacity="0.22"/>
+        </filter>
+      `;
+      svg.appendChild(defs);
+
+      const viewportGroup = document.createElementNS(svgNS, "g");
+      svg.appendChild(viewportGroup);
+
+      // 부천시 행정구역 폴리곤 그룹
+      const mapGroup = document.createElementNS(svgNS, "g");
+      mapGroup.setAttribute("filter", "url(#bucheonShadow)");
+      viewportGroup.appendChild(mapGroup);
+
+      dongs.forEach(d => {
+        const poly = document.createElementNS(svgNS, "polygon");
+        poly.setAttribute("points", d.pts);
+        poly.setAttribute("fill", d.fill);
+        poly.setAttribute("stroke", "#8D5B3C");
+        poly.setAttribute("stroke-width", "1.6");
+        poly.setAttribute("stroke-linejoin", "round");
+        poly.setAttribute("class", "dong-poly");
+        mapGroup.appendChild(poly);
+
+        const text = document.createElementNS(svgNS, "text");
+        text.setAttribute("x", d.lx);
+        text.setAttribute("y", d.ly);
+        text.setAttribute("class", "dong-label");
+        text.textContent = d.name;
+        viewportGroup.appendChild(text);
+      });
+
+      // 1km 반경 원 + 내 위치(파란 점) + 붕어빵집(빨간 점) 레이어
+      const dynamicLayer = document.createElementNS(svgNS, "g");
+      viewportGroup.appendChild(dynamicLayer);
+
+      function applyTransform() {
+        viewportGroup.setAttribute("transform", `translate(${transformState.x}, ${transformState.y}) scale(${transformState.scale})`);
+      }
+
+      // 중심 기준 부드러운 확대/축소 헬퍼 함수
+      function zoomAtCenter(factor) {
+        const oldScale = transformState.scale;
+        const newScale = Math.min(3.5, Math.max(0.75, oldScale * factor));
+        if (newScale === oldScale) return;
+
+        const centerX = 210;
+        const centerY = 267.5;
+        transformState.x = centerX - (centerX - transformState.x) * (newScale / oldScale);
+        transformState.y = centerY - (centerY - transformState.y) * (newScale / oldScale);
+        transformState.scale = newScale;
+        applyTransform();
+      }
+
+      // 드래그 팬 & 휠/핀치 줌 지원
+      let activePointers = new Map();
+      let initialPinchDist = null;
+      let initialPinchScale = 1;
+
+      svg.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".spot-dot-group")) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1) {
+          isDragging = true;
+          dragMoved = false;
+          startX = e.clientX - transformState.x;
+          startY = e.clientY - transformState.y;
+        } else if (activePointers.size === 2) {
+          isDragging = false;
+          const pts = Array.from(activePointers.values());
+          initialPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          initialPinchScale = transformState.scale;
+        }
+      });
+
+      svg.addEventListener("pointermove", (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 2 && initialPinchDist) {
+          const pts = Array.from(activePointers.values());
+          const currentDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          const ratio = currentDist / initialPinchDist;
+          const newScale = Math.min(3.5, Math.max(0.75, initialPinchScale * ratio));
+          const oldScale = transformState.scale;
+
+          const centerX = 210;
+          const centerY = 267.5;
+          transformState.x = centerX - (centerX - transformState.x) * (newScale / oldScale);
+          transformState.y = centerY - (centerY - transformState.y) * (newScale / oldScale);
+          transformState.scale = newScale;
+          applyTransform();
+          return;
+        }
+
+        if (!isDragging || activePointers.size !== 1) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.abs(dx - transformState.x) > 4 || Math.abs(dy - transformState.y) > 4) {
+          dragMoved = true;
+        }
+        transformState.x = dx;
+        transformState.y = dy;
+        applyTransform();
+      });
+
+      function handlePointerEnd(e) {
+        if (isDragging && !dragMoved && isManualLocationMode && activePointers.size === 1) {
+          const rect = svg.getBoundingClientRect();
+          const viewBoxX = ((e.clientX - rect.left) / rect.width) * 420;
+          const viewBoxY = ((e.clientY - rect.top) / rect.height) * 535;
+          const localX = (viewBoxX - transformState.x) / transformState.scale;
+          const localY = (viewBoxY - transformState.y) / transformState.scale;
+          const geo = svgToGeo(localX, localY);
+          handleMapClickForManualLocation(geo.lat, geo.lng);
+        }
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) {
+          initialPinchDist = null;
+        }
+        if (activePointers.size === 0) {
+          isDragging = false;
+        }
+      }
+
+      svg.addEventListener("pointerup", handlePointerEnd);
+      svg.addEventListener("pointercancel", handlePointerEnd);
+
+      svg.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.18 : 0.85;
+        zoomAtCenter(zoomFactor);
+      }, { passive: false });
+
+      container.appendChild(svg);
+
+      function renderIllustObjects(centerOnUser = false) {
+        dynamicLayer.innerHTML = '';
+        const myPt = geoToSvg(MY_LOCATION.lat, MY_LOCATION.lng);
+
+        // 반경 1km 점선 원
+        const radiusCircle = document.createElementNS(svgNS, "circle");
+        radiusCircle.setAttribute("cx", myPt.x);
+        radiusCircle.setAttribute("cy", myPt.y);
+        radiusCircle.setAttribute("r", "46");
+        radiusCircle.setAttribute("fill", "rgba(59, 130, 246, 0.12)");
+        radiusCircle.setAttribute("stroke", "#2563EB");
+        radiusCircle.setAttribute("stroke-width", "1.4");
+        radiusCircle.setAttribute("stroke-dasharray", "4,4");
+        dynamicLayer.appendChild(radiusCircle);
+
+        // 붕어빵집 빨간 점 마커들
+        const filteredSpots = onlyNearby ? spots.filter(s => s.isNearby) : spots;
+        filteredSpots.forEach(spot => {
+          const pt = geoToSvg(spot.lat, spot.lng);
+          const g = document.createElementNS(svgNS, "g");
+          g.setAttribute("class", "spot-dot-group cursor-pointer");
+          g.setAttribute("transform", `translate(${pt.x}, ${pt.y})`);
+
+          const isSelected = selectedSpotId === spot.id;
+          const pulse = document.createElementNS(svgNS, "circle");
+          pulse.setAttribute("r", isSelected ? "14" : "10");
+          pulse.setAttribute("fill", "rgba(239, 68, 68, 0.28)");
+          g.appendChild(pulse);
+
+          const dot = document.createElementNS(svgNS, "circle");
+          dot.setAttribute("r", isSelected ? "8.5" : "6.8");
+          dot.setAttribute("fill", isSelected ? "#DC2626" : "#EF4444");
+          dot.setAttribute("stroke", "#FFFFFF");
+          dot.setAttribute("stroke-width", "2.2");
+          g.appendChild(dot);
+
+          g.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            openSpotBottomSheet(spot.id);
+          });
+          dynamicLayer.appendChild(g);
+        });
+
+        // 현재 내 위치 파란 점
+        const myGroup = document.createElementNS(svgNS, "g");
+        myGroup.setAttribute("transform", `translate(${myPt.x}, ${myPt.y})`);
+
+        const myHalo = document.createElementNS(svgNS, "circle");
+        myHalo.setAttribute("r", "12");
+        myHalo.setAttribute("fill", "rgba(37, 99, 235, 0.3)");
+        myGroup.appendChild(myHalo);
+
+        const myDot = document.createElementNS(svgNS, "circle");
+        myDot.setAttribute("r", "6.5");
+        myDot.setAttribute("fill", "#2563EB");
+        myDot.setAttribute("stroke", "#FFFFFF");
+        myDot.setAttribute("stroke-width", "2.3");
+        myGroup.appendChild(myDot);
+
+        const myTag = document.createElementNS(svgNS, "text");
+        myTag.setAttribute("y", "-11");
+        myTag.setAttribute("text-anchor", "middle");
+        myTag.setAttribute("fill", "#1D4ED8");
+        myTag.setAttribute("font-size", "9.5");
+        myTag.setAttribute("font-weight", "900");
+        myTag.textContent = "계남중 (내 위치)";
+        myGroup.appendChild(myTag);
+
+        dynamicLayer.appendChild(myGroup);
+
+        if (centerOnUser) {
+          transformState.scale = 1.25;
+          transformState.x = 210 - myPt.x * transformState.scale;
+          transformState.y = 250 - myPt.y * transformState.scale;
+          applyTransform();
+        }
+      }
+
+      return {
+        _isBucheonIllust: true,
+        updateMyLocation: (center) => renderIllustObjects(center),
+        renderMarkers: () => renderIllustObjects(false),
+        zoomBy: (dir) => zoomAtCenter(dir > 0 ? 1.28 : 0.78),
+        focusSpot: (spot) => {
+          const pt = geoToSvg(spot.lat, spot.lng);
+          transformState.scale = Math.max(1.3, transformState.scale);
+          transformState.x = 210 - pt.x * transformState.scale;
+          transformState.y = 200 - pt.y * transformState.scale;
+          applyTransform();
+          renderIllustObjects(false);
+        },
+        invalidateSize: () => renderIllustObjects(false)
+      };
+    }
+
+    // 우측 상단 확대(+) / 축소(-) 버튼 클릭 핸들러
+    function zoomMap(direction) {
+      if (!map) return;
+      if (map._isBucheonIllust && typeof map.zoomBy === 'function') {
+        map.zoomBy(direction);
+        return;
+      }
+      if (isOfficialNaverMap && typeof map.getZoom === 'function') {
+        map.setZoom(map.getZoom() + direction);
+      }
+    }
+
+    function initMap() {
+      try {
+        if (map) {
+          if (typeof map.invalidateSize === 'function') map.invalidateSize();
+          return;
+        }
+
+        // 저장된 사용자 네이버 API 키가 있으면 동적 로드 시도
+        const savedKey = localStorage.getItem('naver_ncp_key_id');
+        if (savedKey) {
+          document.getElementById('naver-client-id-input').value = savedKey;
+        }
+
+        // 1) 사용자가 직접 네이버 지도 공식 API 키를 연동한 경우 공식 네이버 지도 엔진 사용
+        if (savedKey && window.naver && window.naver.maps && window.naver.maps.Map && !window.naver.maps._authFailed) {
+          try {
+            const naverMap = new naver.maps.Map('bucheon-map', {
+              center: new naver.maps.LatLng(MY_LOCATION.lat, MY_LOCATION.lng),
+              zoom: 16,
+              zoomControl: false,
+              mapDataControl: false
+            });
+            naver.maps.Event.addListener(naverMap, 'click', (e) => {
+              handleMapClickForManualLocation(e.coord.lat(), e.coord.lng());
+            });
+            map = naverMap;
+            isOfficialNaverMap = true;
+            document.getElementById('map-engine-label').innerText = "NAVER 지도 API 연동됨";
+            updateMyLocationOnMap(true);
+            renderMapMarkers();
+            return;
+          } catch (e) {
+            console.warn("네이버 공식 API 키 미설정으로 부천시 일러스트 지도로 전환합니다.");
+          }
+        }
+
+        // 2) 기본 지도 배경: 첨부된 부천시 행정구역 일러스트를 따뜻한 붕어빵 컬러 팔레트로 커스텀 렌더링
+        isOfficialNaverMap = false;
+        map = createBucheonIllustMap('bucheon-map');
+        document.getElementById('map-engine-label').innerText = "부천시 행정 일러스트 지도";
+        updateMyLocationOnMap(false);
+        renderMapMarkers();
+      } catch (err) {
+        console.error("지도 초기화 오류:", err);
+        showToast("지도를 불러오는 중 문제가 발생했어요. 다시 시도해주세요.");
+      }
+    }
+
+    // 네이버 지도 공식 API 인증 실패 감지 핸들러
+    window.navermap_authFailure = function() {
+      if (window.naver && window.naver.maps) {
+        window.naver.maps._authFailed = true;
+      }
+      isOfficialNaverMap = false;
+      document.getElementById('map-engine-label').innerText = "부천시 행정 일러스트 지도";
+
+      const mapContainer = document.getElementById('bucheon-map');
+      if (map && mapContainer && !map._isBucheonIllust) {
+        map = null;
+        myLocationMarker = null;
+        myRadiusCircle = null;
+        naverMarkers = [];
+        mapContainer.innerHTML = '';
+        initMap();
+      }
+    };
+
+    // 네이버 지도 API 키 모달 제어 및 동적 스크립트 로드
+    function openApiConfigModal() {
+      document.getElementById('modal-current-coords').innerText = `${MY_LOCATION.lat.toFixed(5)}, ${MY_LOCATION.lng.toFixed(5)}`;
+      document.getElementById('api-config-modal').classList.remove('hidden');
+    }
+
+    function closeApiConfigModal() {
+      document.getElementById('api-config-modal').classList.add('hidden');
+    }
+
+    function saveNaverApiKey() {
+      const keyVal = document.getElementById('naver-client-id-input').value.trim();
+      if (!keyVal) {
+        showToast("Client ID를 입력하거나 '내 위치 다시 잡기'를 눌러주세요!");
+        return;
+      }
+      localStorage.setItem('naver_ncp_key_id', keyVal);
+      closeApiConfigModal();
+      showToast("네이버 지도 API 키를 연결하는 중입니다...");
+
+      // 기존 지도 인스턴스 초기화 후 공식 네이버 지도 스크립트 로드
+      const mapContainer = document.getElementById('bucheon-map');
+      if (map && typeof map.remove === 'function') {
+        map.remove();
+      }
+      map = null;
+      myLocationMarker = null;
+      myRadiusCircle = null;
+      mapContainer.innerHTML = '';
+
+      const script = document.createElement('script');
+      script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(keyVal)}`;
+      script.onload = () => {
+        if (window.naver && window.naver.maps) {
+          window.naver.maps._authFailed = false;
+        }
+        initMap();
+        showToast("네이버 지도 공식 API가 연결되었어요! 🎉");
+      };
+      script.onerror = () => {
+        initMap();
+        showToast("API 키 로드에 실패해 기본 한국어 지도를 유지합니다.");
+      };
+      document.head.appendChild(script);
+    }
+
+    // 네이버 지도처럼 주변 주요 건물, 지하철역, 학교, 아파트, 공원을 상세히 표시하는 함수
+    function renderBucheonLandmarks() {
+      const landmarks = [
+        { lat: 37.5046, lng: 126.7636, name: "부천시청역", type: "subway7" },
+        { lat: 37.5035, lng: 126.7660, name: "부천시청", type: "building", icon: "🏛️" },
+        { lat: 37.5045, lng: 126.7615, name: "현대백화점 중동점", type: "building", icon: "🏬" },
+        { lat: 37.5042, lng: 126.7603, name: "이마트 중동점", type: "building", icon: "🛒" },
+        { lat: 37.5024, lng: 126.7648, name: "부천 중앙공원", type: "park", icon: "🌳" },
+        { lat: 37.5056, lng: 126.7642, name: "순천향대 부천병원", type: "building", icon: "🏥" },
+        { lat: 37.5052, lng: 126.7622, name: "CGV 부천", type: "building", icon: "🎬" },
+        { lat: 37.5038, lng: 126.7625, name: "부천시청역 3번출구", type: "building", icon: "🚪" },
+        { lat: 37.5015, lng: 126.7620, name: "은하마을 아파트", type: "building", icon: "🏢" },
+        { lat: 37.5018, lng: 126.7675, name: "부명고등학교", type: "building", icon: "🏫" },
+        { lat: 37.5030, lng: 126.7758, name: "신중동역", type: "subway7" },
+        { lat: 37.5036, lng: 126.7742, name: "롯데백화점 중동점", type: "building", icon: "🏬" },
+        { lat: 37.5058, lng: 126.7533, name: "상동역", type: "subway7" },
+        { lat: 37.5062, lng: 126.7518, name: "홈플러스 부천상동점", type: "building", icon: "🛒" },
+        { lat: 37.4841, lng: 126.7827, name: "부천역", type: "subway1" }
+      ];
+
+      landmarks.forEach(item => {
+        let html = '';
+        if (item.type === 'subway7') {
+          html = `<div class="naver-subway-badge"><span class="naver-subway-line7">7</span><span>${item.name}</span></div>`;
+        } else if (item.type === 'subway1') {
+          html = `<div class="naver-subway-badge" style="border-color:#0052A4;"><span class="naver-subway-line1">1</span><span>${item.name}</span></div>`;
+        } else {
+          html = `<div class="naver-poi-label"><span>${item.icon}</span><span>${item.name}</span></div>`;
+        }
+
+        const icon = L.divIcon({
+          className: 'custom-poi-icon',
+          html: html,
+          iconSize: [0, 0],
+          iconAnchor: [40, 12]
+        });
+
+        L.marker([item.lat, item.lng], { icon: icon, interactive: false }).addTo(map);
+      });
+    }
+
+    // 지도 위 빨간색 점 마커 렌더링 (부천 일러스트 지도 & 공식 네이버 지도 모두 지원)
+    function renderMapMarkers() {
+      if (map && map._isBucheonIllust) {
+        map.renderMarkers();
+        return;
+      }
+
+      const filteredSpots = onlyNearby ? spots.filter(s => s.isNearby) : spots;
+
+      if (isOfficialNaverMap && window.naver && window.naver.maps && map) {
+        naverMarkers.forEach(m => m.setMap(null));
+        naverMarkers = [];
+        filteredSpots.forEach(spot => {
+          const marker = new naver.maps.Marker({
+            position: new naver.maps.LatLng(spot.lat, spot.lng),
+            map: map,
+            icon: {
+              content: `<div class="red-dot-marker ${selectedSpotId === spot.id ? 'active' : ''}"></div>`,
+              anchor: new naver.maps.Point(12, 12)
+            }
+          });
+          naver.maps.Event.addListener(marker, 'click', () => openSpotBottomSheet(spot.id));
+          naverMarkers.push(marker);
+        });
+        return;
+      }
+    }
+
+    // 조건 1: 내 장소 주위 붕어빵집만 찾기 토글
+    function toggleNearbyFilter() {
+      onlyNearby = !onlyNearby;
+      const btn = document.getElementById('nearby-filter-btn');
+      const dot = document.getElementById('filter-dot');
+      const text = document.getElementById('filter-text');
+
+      if (onlyNearby) {
+        btn.className = "text-[11px] bg-[#FDE047] text-[#4A2511] font-bold px-2.5 py-1.5 rounded-full shadow active:scale-95 transition flex items-center gap-1";
+        dot.className = "w-2 h-2 rounded-full bg-red-500";
+        text.innerText = "내 주위 1km";
+        showToast("내 현재 위치 반경 1km 붕어빵집만 표시해요! 🐟");
+      } else {
+        btn.className = "text-[11px] bg-white/20 text-white font-bold px-2.5 py-1.5 rounded-full shadow active:scale-95 transition flex items-center gap-1";
+        dot.className = "w-2 h-2 rounded-full bg-gray-300";
+        text.innerText = "전체 보기";
+        showToast("등록된 전체 붕어빵집을 표시해요! 🗺️");
+      }
+
+      renderMapMarkers();
+      renderSearchList();
+    }
+
+    // ==========================================
+    // 3. 빨간 점을 누르면 위로 떠오르는 각이 둥근 모서리 창 (Bottom Sheet)
+    // ==========================================
+    function openSpotBottomSheet(id) {
+      selectedSpotId = id;
+      const spot = spots.find(s => s.id === id);
+      if (!spot) return;
+
+      if (map) {
+        if (map._isBucheonIllust) {
+          map.focusSpot(spot);
+        } else if (isOfficialNaverMap && window.naver && window.naver.maps) {
+          map.panTo(new naver.maps.LatLng(spot.lat - 0.0018, spot.lng));
+        }
+      }
+      renderMapMarkers();
+
+      document.getElementById('sheet-badge').innerText = spot.badge;
+      document.getElementById('sheet-distance').innerText = `내 위치에서 ${spot.distance}m`;
+      document.getElementById('sheet-title').innerText = spot.name;
+      document.getElementById('sheet-address').innerText = spot.address;
+      document.getElementById('sheet-rating').innerText = spot.rating.toFixed(1);
+      document.getElementById('sheet-price').innerText = spot.price;
+
+      const photoEl = document.getElementById('sheet-photo');
+      const noPhotoEl = document.getElementById('sheet-no-photo');
+      if (spot.photo) {
+        photoEl.src = spot.photo;
+        photoEl.classList.remove('hidden');
+        noPhotoEl.classList.add('hidden');
+      } else {
+        photoEl.classList.add('hidden');
+        noPhotoEl.classList.remove('hidden');
+      }
+
+      document.getElementById('navigation-box').classList.add('hidden');
+      renderSheetReviews(spot);
+
+      const sheet = document.getElementById('spot-bottom-sheet');
+      sheet.classList.remove('translate-y-full');
+    }
+
+    function closeBottomSheet() {
+      selectedSpotId = null;
+      renderMapMarkers();
+      document.getElementById('spot-bottom-sheet').classList.add('translate-y-full');
+    }
+
+    function renderSheetReviews(spot) {
+      const listEl = document.getElementById('sheet-reviews-list');
+      document.getElementById('sheet-review-count').innerText = spot.reviews.length;
+
+      if (spot.reviews.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-gray-400 py-2">아직 작성된 리뷰가 없어요. 첫 리뷰를 남겨보세요!</p>`;
+        return;
+      }
+
+      listEl.innerHTML = spot.reviews.map(r => `
+        <div class="bg-[#FDF6EE] p-3 rounded-2xl border border-[#EFE2D3]">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-bold text-[#4A2511]">${r.author}</span>
+            <span class="text-amber-500 font-bold">${'★'.repeat(r.rating)}</span>
+          </div>
+          <p class="text-xs text-gray-700">${r.text}</p>
+        </div>
+      `).join('');
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file || !selectedSpotId) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const spot = spots.find(s => s.id === selectedSpotId);
+        if (spot) {
+          spot.photo = e.target.result;
+          const photoEl = document.getElementById('sheet-photo');
+          const noPhotoEl = document.getElementById('sheet-no-photo');
+          photoEl.src = spot.photo;
+          photoEl.classList.remove('hidden');
+          noPhotoEl.classList.add('hidden');
+          showToast("붕어빵집 사진이 업로드되었어요! 📸");
+        }
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    // 길찾기 기능 (현재 GPS 내 위치 -> 목적지 붕어빵집 좌표 연동)
+    function startNavigation() {
+      const spot = spots.find(s => s.id === selectedSpotId);
+      if (!spot) return;
+
+      const navBox = document.getElementById('navigation-box');
+      const walkMinutes = Math.max(1, Math.round(spot.distance / 65));
+      document.getElementById('nav-time').innerText = `도보 약 ${walkMinutes}분 (${spot.distance}m)`;
+      document.getElementById('nav-guide').innerText = spot.navGuide;
+
+      // 네이버 지도 길찾기 URL (현재 GPS 내 위치 출발 -> 목적지 붕어빵집 도착)
+      document.getElementById('naver-map-link').href = `https://map.naver.com/v5/directions/${MY_LOCATION.lng},${MY_LOCATION.lat},현재내위치/${spot.lng},${spot.lat},${encodeURIComponent(spot.name)}/-/walk`;
+      document.getElementById('external-map-link').href = `https://map.kakao.com/link/to/${encodeURIComponent(spot.name)},${spot.lat},${spot.lng}`;
+      
+      navBox.classList.remove('hidden');
+      showToast("현재 내 위치에서 길찾기 안내를 시작합니다! 🧭");
+    }
+
+    // ==========================================
+    // 4. 하단 탐색 바 탭 전환 & 검색 & 내가 쓴 리뷰 기능
+    // ==========================================
+    function switchTab(tabName) {
+      document.getElementById('tab-map').classList.add('hidden');
+      document.getElementById('tab-search').classList.add('hidden');
+      document.getElementById('tab-search').classList.remove('flex');
+      document.getElementById('tab-my-reviews').classList.add('hidden');
+      document.getElementById('tab-my-reviews').classList.remove('flex');
+
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        btn.classList.remove('text-[#8D5B3C]', 'font-bold', 'bg-[#FDF6EE]');
+        btn.classList.add('text-gray-400');
+      });
+
+      const activeBtn = document.getElementById(`nav-btn-${tabName}`);
+      activeBtn.classList.remove('text-gray-400');
+      activeBtn.classList.add('text-[#8D5B3C]', 'font-bold', 'bg-[#FDF6EE]');
+
+      if (tabName === 'map') {
+        document.getElementById('tab-map').classList.remove('hidden');
+        setTimeout(() => { if (map && typeof map.invalidateSize === 'function') map.invalidateSize(); }, 100);
+      } else if (tabName === 'search') {
+        const searchTab = document.getElementById('tab-search');
+        searchTab.classList.remove('hidden');
+        searchTab.classList.add('flex');
+        renderSearchList();
+      } else if (tabName === 'my-reviews') {
+        const reviewTab = document.getElementById('tab-my-reviews');
+        reviewTab.classList.remove('hidden');
+        reviewTab.classList.add('flex');
+        renderMyReviews();
+      }
+    }
+
+    function setSearchTag(tag) {
+      currentSearchTag = tag;
+      document.querySelectorAll('.search-tag-btn').forEach(btn => {
+        if (btn.innerText.includes(tag)) {
+          btn.className = "search-tag-btn active px-3 py-1 rounded-full text-xs font-bold bg-[#8D5B3C] text-white shrink-0";
+        } else {
+          btn.className = "search-tag-btn px-3 py-1 rounded-full text-xs font-bold bg-[#EFE2D3] text-[#5C3A21] shrink-0";
+        }
+      });
+      renderSearchList();
+    }
+
+    function renderSearchList() {
+      const keyword = document.getElementById('search-input').value.trim().toLowerCase();
+      const container = document.getElementById('search-results-list');
+
+      let filtered = onlyNearby ? spots.filter(s => s.isNearby) : spots;
+
+      if (currentSearchTag !== '전체') {
+        filtered = filtered.filter(s => s.tag.includes(currentSearchTag));
+      }
+      if (keyword) {
+        filtered = filtered.filter(s => 
+          s.name.toLowerCase().includes(keyword) || 
+          s.address.toLowerCase().includes(keyword) ||
+          s.tag.toLowerCase().includes(keyword)
+        );
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-gray-400">
+            <div class="text-4xl mb-2">🐟</div>
+            <p class="text-sm font-bold">조건에 맞는 붕어빵집이 없어요!</p>
+            <p class="text-xs mt-1">검색어를 바꾸거나 상단 '내 주위 1km' 버튼을 눌러 전체 보기를 해보세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(spot => `
+        <div onclick="goToSpotFromSearch(${spot.id})" class="bg-white p-4 rounded-2xl border border-[#EFE2D3] shadow-xs hover:border-[#8D5B3C] cursor-pointer transition active:scale-[0.99] flex items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${spot.badge}</span>
+              <span class="text-xs font-bold text-red-500">내 위치에서 ${spot.distance}m</span>
+            </div>
+            <h3 class="font-jua text-lg text-[#4A2511]">${spot.name}</h3>
+            <p class="text-xs text-gray-500">${spot.address}</p>
+            <p class="text-xs font-medium text-[#8D5B3C]">${spot.price} · 리뷰 ${spot.reviews.length}개</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-[#FDF6EE] border border-[#E6D5C3] flex flex-col items-center justify-center shrink-0 text-[#8D5B3C]">
+            <span class="text-lg">📍</span>
+            <span class="text-[10px] font-bold">지도보기</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function goToSpotFromSearch(id) {
+      switchTab('map');
+      setTimeout(() => {
+        openSpotBottomSheet(id);
+      }, 150);
+    }
+
+    function renderMyReviews() {
+      const container = document.getElementById('my-reviews-container');
+      const myReviews = [];
+
+      spots.forEach(spot => {
+        spot.reviews.forEach(rev => {
+          if (rev.isMine) {
+            myReviews.push({
+              spotId: spot.id,
+              spotName: spot.name,
+              rating: rev.rating,
+              text: rev.text,
+              date: rev.date || "최근"
+            });
+          }
+        });
+      });
+
+      document.getElementById('my-review-badge').innerText = `총 ${myReviews.length}개`;
+
+      if (myReviews.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-gray-400">
+            <div class="text-4xl mb-2">✏️</div>
+            <p class="text-sm font-bold">아직 작성한 리뷰가 없어요!</p>
+            <p class="text-xs mt-1">지도에서 붕어빵집을 누르고 리뷰를 남겨보세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = myReviews.map(item => `
+        <div onclick="goToSpotFromSearch(${item.spotId})" class="bg-white p-4 rounded-2xl border border-[#EFE2D3] shadow-xs cursor-pointer hover:border-[#8D5B3C] transition space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-jua text-base text-[#4A2511]">🐟 ${item.spotName}</span>
+            <span class="text-[11px] text-gray-400">${item.date}</span>
+          </div>
+          <div class="text-amber-500 text-xs font-bold">${'★'.repeat(item.rating)}</div>
+          <p class="text-xs text-gray-700 bg-[#FDF6EE] p-3 rounded-xl">${item.text}</p>
+        </div>
+      `).join('');
+    }
+
+    // ==========================================
+    // 5. 리뷰 작성 & 현재 위치 새 붕어빵집 등록 모달 로직
+    // ==========================================
+    function openReviewModal() {
+      const spot = spots.find(s => s.id === selectedSpotId);
+      if (!spot) return;
+      document.getElementById('review-target-name').innerText = `📍 ${spot.name}`;
+      document.getElementById('review-text-input').value = '';
+      selectStar(5);
+      document.getElementById('review-modal').classList.remove('hidden');
+    }
+
+    function closeReviewModal() {
+      document.getElementById('review-modal').classList.add('hidden');
+    }
+
+    function selectStar(num) {
+      selectedStar = num;
+      document.querySelectorAll('.star-btn').forEach((btn, idx) => {
+        const starVal = 5 - idx;
+        if (starVal === num) {
+          btn.className = "star-btn px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 font-bold text-xs border-2 border-amber-400";
+        } else {
+          btn.className = "star-btn px-3 py-1.5 rounded-xl bg-gray-100 text-gray-600 font-bold text-xs";
+        }
+      });
+    }
+
+    function submitReview() {
+      const text = document.getElementById('review-text-input').value.trim();
+      if (!text) {
+        showToast("리뷰 내용을 입력해주세요! ✏️");
+        return;
+      }
+      const spot = spots.find(s => s.id === selectedSpotId);
+      if (spot) {
+        spot.reviews.unshift({
+          author: "이수민 (나)",
+          rating: selectedStar,
+          text: text,
+          isMine: true,
+          date: "방금 전"
+        });
+        renderSheetReviews(spot);
+        closeReviewModal();
+        showToast("소중한 리뷰가 등록되었어요! 🎉");
+      }
+    }
+
+    function openAddSpotModal() {
+      document.getElementById('new-spot-name').value = '';
+      document.getElementById('add-spot-coord-info').innerText = `📍 현재 내 위치 (${MY_LOCATION.lat.toFixed(4)}, ${MY_LOCATION.lng.toFixed(4)})에 빨간 점이 찍혀요!`;
+      document.getElementById('add-spot-modal').classList.remove('hidden');
+    }
+
+    function closeAddSpotModal() {
+      document.getElementById('add-spot-modal').classList.add('hidden');
+    }
+
+    function addNewSpot() {
+      const name = document.getElementById('new-spot-name').value.trim();
+      const tag = document.getElementById('new-spot-tag').value;
+      const price = document.getElementById('new-spot-price').value.trim() || "3개 2,000원";
+
+      if (!name) {
+        showToast("붕어빵집 이름을 입력해주세요! 🐟");
+        return;
+      }
+
+      // 현재 실제 내 위치 바로 옆에 새 빨간 점 생성
+      const newLat = MY_LOCATION.lat + 0.00015;
+      const newLng = MY_LOCATION.lng + 0.00015;
+      const dist = calculateDistanceMeters(MY_LOCATION.lat, MY_LOCATION.lng, newLat, newLng);
+
+      const newSpot = {
+        id: Date.now(),
+        name: name,
+        address: `실시간 내 위치 제보 (${newLat.toFixed(4)}, ${newLng.toFixed(4)})`,
+        lat: newLat,
+        lng: newLng,
+        distance: dist,
+        isNearby: true,
+        tag: tag,
+        badge: `✨ 신규 제보 · ${tag}`,
+        price: price,
+        rating: 5.0,
+        photo: null,
+        navGuide: "현재 내 위치 바로 근처에 제보된 붕어빵집이에요!",
+        reviews: []
+      };
+
+      spots.unshift(newSpot);
+      renderMapMarkers();
+      closeAddSpotModal();
+      openSpotBottomSheet(newSpot.id);
+      showToast("현재 내 위치에 새 빨간 점이 등록되었어요! 📍");
+    }
+
+    // 알림 메시지 표시 함수
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast-msg');
+      toast.innerText = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2400);
+    }
+  </script>
+</body>
+</html>
