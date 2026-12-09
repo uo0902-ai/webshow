@@ -345,6 +345,18 @@ $('g').onchange = () => {
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ENTRY_ERR = {not_found:'입력한 학년·반·번호·이름이 명단과 맞지 않아요. 다시 확인해 주세요.', no_roster:'아직 명단이 등록되지 않았어요. 선생님께 알려 주세요.', too_many_teachers:'선생님 번호가 모두 사용되었어요.'};
+function startSession(m, st){
+  me = m; try{ localStorage.setItem('wsx_me', JSON.stringify(m)); }catch(e){}   // 새로고침해도 다시 입력하지 않도록 기억
+  teamClass = teamsFor(me); tab = 0; state = st; notice = '';
+  voted = Object.assign({}, store.get(V_PREFIX + myId(), {}));
+  const who = myId();
+  for(const v of store.get(Q_KEY, queue)) if(`${v.g}-${v.c}-${v.n}` === who) voted[v.ac + '/' + v.file] = v.stars;   // 아직 못 보낸 평가
+  store.set(V_PREFIX + who, voted);
+  for(const k in used) delete used[k];
+  $('entry').hidden = true; $('gallery').hidden = false;
+  render();
+  setTimeout(syncMine, Math.random() * 2000);   // 내 평가 목록은 입장한 뒤에 받음
+}
 $('entryForm').onsubmit = async e => {
   e.preventDefault();
   const teacher = $('g').value === 'T', name = $('nm').value.trim();
@@ -373,18 +385,9 @@ $('entryForm').onsubmit = async e => {
   if(!(await appsP)) return done('앱 목록을 불러오지 못했어요. 다시 눌러 주세요.');
   $('enterBtn').disabled = false; $('entryMsg').textContent = '';
   if(teacher && r && r.tid) store.set('wsx_tid', r.tid);
-  me = teacher ? {g:9, c:1, n:r ? r.tid : 1, name:'t' + (r ? r.tid : 1), teacher:true} : {g, c, n, name};
-  teamClass = teamsFor(me); tab = 0; state = r ? r.state : 'unknown'; notice = '';
-  voted = Object.assign({}, store.get(V_PREFIX + myId(), {}));
-  const who = myId();
-  for(const v of store.get(Q_KEY, queue)) if(`${v.g}-${v.c}-${v.n}` === who) voted[v.ac + '/' + v.file] = v.stars;   // 아직 못 보낸 평가
-  store.set(V_PREFIX + who, voted);
-  for(const k in used) delete used[k];
-  $('entry').hidden = true; $('gallery').hidden = false;
-  render();
-  setTimeout(syncMine, Math.random() * 2000);   // 내 평가 목록은 입장한 뒤에 받음
+  startSession(teacher ? {g:9, c:1, n:r ? r.tid : 1, name:'t' + (r ? r.tid : 1), teacher:true} : {g, c, n, name}, r ? r.state : 'unknown');
 };
-$('logout').onclick = () => { me = null; $('gallery').hidden = true; $('entry').hidden = false; $('entryForm').reset(); $('c').disabled = $('n').disabled = false; };
+$('logout').onclick = () => { me = null; try{ localStorage.removeItem('wsx_me'); }catch(e){} $('gallery').hidden = true; $('entry').hidden = false; $('entryForm').reset(); $('c').disabled = $('n').disabled = false; };
 $('reload').onclick = async () => {
   const b = $('reload'); b.disabled = true;
   const ok = await loadApps(); render();
@@ -393,6 +396,14 @@ $('reload').onclick = async () => {
 };
 if(SERVER){ setTimeout(() => { api({action:'status'}, 15000).catch(() => {}); }, Math.random() * 4000);
   setInterval(() => { if(!$('gallery').hidden) api({action:'status'}, 15000).catch(() => {}); }, 60000 + Math.random() * 15000); }   // 문구가 바뀌었는지 1분마다 확인   // 서버를 미리 깨워 둠(입력하는 동안)
+(async () => {   // 새로고침했을 때: 이미 입장한 사람이면 인적사항을 다시 묻지 않고 바로 들어감
+  const m = store.get('wsx_me', null);
+  if(!m || !m.g || !m.c || !m.n) return;
+  if(!(await loadApps())) return;
+  let st = 'unknown'; try{ st = (await api({action:'status'}, 8000)).state; }catch(e){}
+  if(me) return;
+  startSession(m, st);
+})();
 showSync();
 if(queue.length) schedule(1000 + Math.random() * 3000);
 if(vqueue.length) vSchedule(2000 + Math.random() * 4000);
