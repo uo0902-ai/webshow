@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>윈터코디 - 겨울옷 코디 쇼핑 앱</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f0f9ff;
+            user-select: none;
+        }
+        .app-frame {
+            box-shadow: 0 20px 40px -15px rgba(14, 165, 233, 0.25);
+        }
+        .bottom-sheet {
+            transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+        .bottom-sheet-closed {
+            transform: translateY(100%);
+        }
+        .bottom-sheet-open {
+            transform: translateY(0);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes snowfall {
+            0% { transform: translateY(-10px) translateX(0); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(280px) translateX(15px); opacity: 0; }
+        }
+        .snowflake {
+            position: absolute;
+            color: white;
+            font-size: 14px;
+            animation: snowfall linear infinite;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-0 sm:p-4 bg-gradient-to-br from-sky-100 via-white to-sky-50">
+
+    <!-- 스마트폰 앱 컨테이너 -->
+    <div id="app-container" class="app-frame relative w-full max-w-[420px] h-[100dvh] sm:h-[820px] bg-white sm:rounded-[32px] sm:border-4 sm:border-sky-200 overflow-hidden flex flex-col">
+
+        <!-- =========================================================
+             [화면 1] 처음 화면 (시작 화면)
+             설계도: '윈터코디' 제목 + '시작하기' 버튼
+        ========================================================== -->
+        <section id="screen-1" class="flex-1 flex flex-col items-center justify-between p-8 bg-gradient-to-b from-sky-100 via-sky-50 to-white relative">
+            <div class="w-full flex justify-between text-sky-300 opacity-70 pt-2">
+                <i data-lucide="snowflake" class="w-7 h-7 animate-pulse"></i>
+                <i data-lucide="sparkles" class="w-6 h-6"></i>
+            </div>
+
+            <!-- 중앙 타이틀 및 로고 -->
+            <div class="text-center my-auto space-y-5">
+                <div class="w-24 h-24 mx-auto bg-white rounded-3xl shadow-md border-2 border-sky-200 flex items-center justify-center text-sky-500">
+                    <svg viewBox="0 0 64 64" class="w-14 h-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M32 14a4 4 0 1 1 4 4v4l18 12H10l18-12v-4" />
+                        <path d="M18 34v16h28V34" fill="#e0f2fe" />
+                        <path d="M32 38v8M28 42h8" stroke="#0284c7" />
+                    </svg>
+                </div>
+                <div>
+                    <span class="inline-block px-3 py-1 bg-sky-100 text-sky-600 text-xs font-bold rounded-full mb-2">겨울옷 코디 쇼핑 앱</span>
+                    <h1 class="text-4xl font-black text-slate-800 tracking-tight">윈터코디</h1>
+                    <p class="text-sm text-slate-500 mt-2">겨울옷 살 때, 아바타에 미리 입혀보세요!</p>
+                </div>
+            </div>
+
+            <!-- 하단 시작하기 버튼 -->
+            <div class="w-full pb-6">
+                <button onclick="goToScreen(2)" class="w-full py-4 bg-sky-400 hover:bg-sky-500 active:scale-[0.98] text-white font-bold text-lg rounded-2xl shadow-lg shadow-sky-200 transition-all flex items-center justify-center gap-2">
+                    <span>시작하기</span>
+                    <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             [화면 2] 메인 코디 화면
+             설계도 화면 2:
+             - 상단 우측 '구매하기' 버튼 (코디 완성 버튼)
+             - 배경: 왼쪽 눈사람 + 중앙 사람 아바타 + 오른쪽 크리스마스 트리
+             - 하단 영역: 상의 / 하의 / 기타 체크박스 목록 + '추가하기' 버튼
+        ========================================================== -->
+        <section id="screen-2" class="hidden flex-1 flex flex-col bg-white overflow-hidden relative">
+            
+            <!-- 상단 헤더 UI (뒤로가기 + 화면 제목 + 구매하기 버튼) -->
+            <header class="px-4 py-3 bg-white border-b border-sky-100 flex items-center justify-between z-20 shrink-0">
+                <button onclick="goToScreen(1)" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition flex items-center gap-1 text-xs font-bold" title="처음 화면으로 뒤로가기">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    <span>뒤로</span>
+                </button>
+
+                <div class="text-center">
+                    <h2 class="text-base font-extrabold text-slate-800">윈터코디</h2>
+                    <p class="text-[11px] text-sky-500 font-medium">아바타를 눌러 크게 보기</p>
+                </div>
+
+                <button onclick="openPurchaseDialog()" class="px-3.5 py-2 bg-sky-500 hover:bg-sky-600 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm shadow-sky-200 transition flex items-center gap-1">
+                    <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
+                    <span>구매하기</span>
+                </button>
+            </header>
+
+            <!-- [배경 & 아바타 영역] 왼쪽 눈사람 + 가운데 사람 아바타 + 오른쪽 크리스마스 트리 -->
+            <div onclick="openAvatarZoom()" class="relative w-full h-[290px] bg-gradient-to-b from-sky-200 via-sky-100 to-white border-b border-sky-100 overflow-hidden cursor-pointer group shrink-0">
+                <!-- 눈 내리는 애니메이션 컨테이너 -->
+                <div id="snow-container" class="absolute inset-0 pointer-events-none"></div>
+
+                <!-- 확대 힌트 배지 -->
+                <div class="absolute top-3 left-3 bg-white/80 backdrop-blur-sm px-2.5 py-1 rounded-full text-[11px] font-bold text-sky-600 flex items-center gap-1 shadow-sm group-hover:bg-sky-500 group-hover:text-white transition">
+                    <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                    <span>아바타 크게 보기</span>
+                </div>
+
+                <!-- 현재 착용 가격 안내 배지 -->
+                <div class="absolute bottom-3 right-3 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-slate-700 shadow-sm border border-sky-100 z-10">
+                    총 코디: <span id="total-price-badge" class="text-sky-600">0원</span>
+                </div>
+
+                <!-- 설계도 화면 2의 배경 SVG (눈사람 + 사람 아바타 + 크리스마스 트리) -->
+                <svg id="main-scene-svg" viewBox="0 0 360 270" class="w-full h-full">
+                    <!-- 하단 눈밭 지면 -->
+                    <ellipse cx="180" cy="262" rx="220" ry="32" fill="#ffffff" />
+                    <path d="M0,245 Q90,232 180,245 T360,245 L360,270 L0,270 Z" fill="#f8fafc" />
+
+                    <!-- 1. 왼쪽: 눈사람 (설계도 화면 2 왼쪽 배치 그대로) -->
+                    <g transform="translate(26, 128)">
+                        <ellipse cx="38" cy="112" rx="26" ry="6" fill="#bae6fd" opacity="0.6" />
+                        <circle cx="38" cy="86" r="26" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+                        <circle cx="38" cy="80" r="2.5" fill="#38bdf8" />
+                        <circle cx="38" cy="92" r="2.5" fill="#38bdf8" />
+                        <circle cx="38" cy="46" r="19" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+                        <circle cx="32" cy="42" r="2" fill="#1e293b" />
+                        <circle cx="44" cy="42" r="2" fill="#1e293b" />
+                        <polygon points="38,45 48,48 38,50" fill="#fb923c" />
+                        <path d="M33,53 Q36,56 38,53 Q40,56 43,53" fill="none" stroke="#1e293b" stroke-width="1.5" stroke-linecap="round" />
+                        <path d="M23,61 Q38,66 53,61" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" />
+                        <line x1="16" y1="76" x2="2" y2="62" stroke="#78350f" stroke-width="2.5" stroke-linecap="round" />
+                        <line x1="60" y1="76" x2="74" y2="62" stroke="#78350f" stroke-width="2.5" stroke-linecap="round" />
+                    </g>
+
+                    <!-- 2. 오른쪽: 크리스마스 트리 (설계도 화면 2 오른쪽 배치 그대로) -->
+                    <g transform="translate(252, 55)">
+                        <ellipse cx="48" cy="186" rx="34" ry="7" fill="#bae6fd" opacity="0.6" />
+                        <rect x="40" y="158" width="16" height="26" rx="2" fill="#78350f" />
+                        <polygon points="48,108 6,162 90,162" fill="#15803d" />
+                        <polygon points="48,68 14,122 82,122" fill="#16a34a" />
+                        <polygon points="48,28 22,82 74,82" fill="#22c55e" />
+                        <polygon points="48,12 52,21 62,21 54,27 57,36 48,30 39,36 42,27 34,21 44,21" fill="#facc15" />
+                        <circle cx="38" cy="65" r="3.5" fill="#ef4444" />
+                        <circle cx="58" cy="72" r="3.5" fill="#38bdf8" />
+                        <circle cx="32" cy="108" r="4" fill="#facc15" />
+                        <circle cx="62" cy="104" r="4" fill="#ef4444" />
+                        <circle cx="28" cy="146" r="4.5" fill="#38bdf8" />
+                        <circle cx="48" cy="140" r="4.5" fill="#facc15" />
+                        <circle cx="68" cy="148" r="4.5" fill="#ef4444" />
+                    </g>
+
+                    <!-- 3. 중앙: 사람 아바타 (상의/하의/기타 옷이 입혀지는 영역) -->
+                    <g id="avatar-group" transform="translate(130, 32)">
+                        <ellipse cx="50" cy="216" rx="28" ry="6" fill="#bae6fd" opacity="0.8" />
+
+                        <!-- 기본 사람 몸체 (팔, 다리, 목, 얼굴) -->
+                        <g id="avatar-base">
+                            <line x1="28" y1="88" x2="10" y2="142" stroke="#fed7aa" stroke-width="11" stroke-linecap="round" />
+                            <line x1="72" y1="88" x2="90" y2="142" stroke="#fed7aa" stroke-width="11" stroke-linecap="round" />
+                            <line x1="38" y1="145" x2="36" y2="206" stroke="#fed7aa" stroke-width="13" stroke-linecap="round" />
+                            <line x1="62" y1="145" x2="64" y2="206" stroke="#fed7aa" stroke-width="13" stroke-linecap="round" />
+                            <rect x="43" y="62" width="14" height="18" rx="4" fill="#fed7aa" />
+                            <path d="M24,42 C24,16 76,16 76,42 L76,56 C76,60 70,60 70,56 L70,40 L30,40 L30,56 C30,60 24,60 24,56 Z" fill="#334155" />
+                            <circle cx="50" cy="42" r="24" fill="#ffedd5" stroke="#fdba74" stroke-width="1.5" />
+                            <path d="M26,38 Q38,24 52,35 Q64,25 74,38 C74,20 26,20 26,38 Z" fill="#334155" />
+                            <circle cx="42" cy="43" r="2.5" fill="#1e293b" />
+                            <circle cx="58" cy="43" r="2.5" fill="#1e293b" />
+                            <circle cx="36" cy="48" r="3.5" fill="#fda4af" opacity="0.55" />
+                            <circle cx="64" cy="48" r="3.5" fill="#fda4af" opacity="0.55" />
+                            <path d="M45,51 Q50,56 55,51" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round" />
+                            <rect x="31" y="76" width="38" height="72" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+                        </g>
+
+                        <!-- 신발 레이어 -->
+                        <g id="avatar-shoes-layer">
+                            <rect x="27" y="202" width="18" height="12" rx="5" fill="#1e293b" />
+                            <rect x="55" y="202" width="18" height="12" rx="5" fill="#1e293b" />
+                        </g>
+
+                        <!-- 하의 레이어 -->
+                        <g id="avatar-bottom-layer"></g>
+
+                        <!-- 상의 레이어 -->
+                        <g id="avatar-top-layer"></g>
+
+                        <!-- 기타(목도리/비니/귀마개) 레이어 -->
+                        <g id="avatar-acc-layer"></g>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- [하단 코디 선택 영역] 설계도 화면 2 하단: 상의 / 하의 / 기타 체크박스 목록 + 추가하기 버튼 -->
+            <div class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3.5 bg-white">
+                
+                <!-- 1. 상의 섹션 -->
+                <div class="bg-sky-50/70 rounded-2xl p-3 border border-sky-100">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-black text-sky-700 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                            상의
+                        </span>
+                        <span class="text-[10px] text-slate-400">터치하여 입히기</span>
+                    </div>
+                    <div id="list-top" class="space-y-1.5"></div>
+                </div>
+
+                <!-- 2. 하의 섹션 -->
+                <div class="bg-sky-50/70 rounded-2xl p-3 border border-sky-100">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-black text-sky-700 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                            하의
+                        </span>
+                        <span class="text-[10px] text-slate-400">터치하여 입히기</span>
+                    </div>
+                    <div id="list-bottom" class="space-y-1.5"></div>
+                </div>
+
+                <!-- 3. 기타 섹션 + 우측 하단 '추가하기' 버튼 -->
+                <div class="bg-sky-50/70 rounded-2xl p-3 border border-sky-100">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-black text-sky-700 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                            기타
+                        </span>
+                        <span class="text-[10px] text-slate-400">터치하여 착용/해제</span>
+                    </div>
+                    <div id="list-acc" class="space-y-1.5"></div>
+
+                    <!-- 설계도 화면 2 우측 하단 [추가하기] 버튼 -> 바텀 시트 열기 -->
+                    <div class="mt-3 pt-2.5 border-t border-sky-100 flex items-center justify-between">
+                        <span class="text-[11px] text-slate-500">다른 웹사이트 옷도 가져올까요?</span>
+                        <button onclick="openBottomSheet()" class="px-3.5 py-1.5 bg-white hover:bg-sky-100 text-sky-600 border-2 border-sky-300 font-bold text-xs rounded-xl shadow-sm active:scale-95 transition flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span>추가하기</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             [화면 3 전용 확대 모달] 아바타 코디 크게 보기
+        ========================================================== -->
+        <div id="screen-3-modal" class="hidden absolute inset-0 bg-white z-30 flex flex-col">
+            <header class="px-4 py-3 bg-white border-b border-sky-100 flex items-center justify-between">
+                <button onclick="closeAvatarZoom()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    <span>뒤로가기</span>
+                </button>
+                <h3 class="font-extrabold text-slate-800 text-base">아바타 코디</h3>
+                <button onclick="closeAvatarZoom(); openPurchaseDialog();" class="px-3 py-1.5 bg-sky-500 text-white text-xs font-bold rounded-xl">
+                    구매하기
+                </button>
+            </header>
+
+            <div class="flex-1 bg-gradient-to-b from-sky-100 via-white to-sky-50 flex flex-col items-center justify-center p-6 relative">
+                <div class="bg-white/80 px-4 py-1.5 rounded-full text-xs font-bold text-sky-600 mb-2 shadow-sm">
+                    현재 입힌 코디 미리보기
+                </div>
+                <div id="zoomed-avatar-container" class="w-64 h-80 flex items-center justify-center"></div>
+                <div id="zoomed-items-tags" class="flex flex-wrap justify-center gap-2 mt-4"></div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             [부품 1: 바텀 시트] 다른 웹사이트에서 실제 옷 가져오기
+        ========================================================== -->
+        <div id="bottom-sheet-backdrop" onclick="closeBottomSheet()" class="hidden absolute inset-0 bg-slate-900/40 backdrop-blur-[1px] z-40 transition-opacity"></div>
+        <div id="bottom-sheet" class="bottom-sheet bottom-sheet-closed absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl border-t-2 border-sky-200 z-50 p-5 max-h-[82%] flex flex-col">
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-3 shrink-0"></div>
+            
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <div>
+                    <h3 class="font-black text-slate-800 text-base">외부 쇼핑몰 옷 추가하기</h3>
+                    <p class="text-xs text-slate-500">다른 웹사이트의 실제 겨울옷을 내 목록에 가져옵니다</p>
+                </div>
+                <button onclick="closeBottomSheet()" class="p-1.5 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto no-scrollbar space-y-4 pr-1">
+                <div>
+                    <p class="text-xs font-bold text-sky-600 mb-2">인기 겨울옷 웹 카탈로그 (터치해서 바로 추가)</p>
+                    <div id="web-catalog-list" class="grid grid-cols-1 gap-2"></div>
+                </div>
+
+                <div class="bg-sky-50 p-3.5 rounded-2xl border border-sky-100 space-y-2.5">
+                    <p class="text-xs font-bold text-slate-700 flex items-center gap-1">
+                        <i data-lucide="globe" class="w-3.5 h-3.5 text-sky-500"></i>
+                        <span>직접 옷 정보 입력하여 가져오기</span>
+                    </p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="custom-category" class="bg-white border border-sky-200 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-sky-400">
+                            <option value="top">상의</option>
+                            <option value="bottom">하의</option>
+                            <option value="acc">기타</option>
+                        </select>
+                        <select id="custom-style" class="bg-white border border-sky-200 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-sky-400">
+                            <option value="puffer">숏패딩</option>
+                            <option value="longpuffer">롱패딩</option>
+                            <option value="fleece">뽀글이 플리스</option>
+                            <option value="hoodie">후드티</option>
+                            <option value="sweater">니트 스웨터</option>
+                            <option value="coat">울 코트</option>
+                            <option value="mustang">무스탕 자켓</option>
+                            <option value="pants">와이드 팬츠</option>
+                            <option value="skirt">플리츠 스커트</option>
+                            <option value="scarf">목도리</option>
+                            <option value="beanie">방울 비니</option>
+                            <option value="earmuffs">귀마개</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="custom-color" class="bg-white border border-sky-200 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-sky-400">
+                            <option value="#38bdf8">하늘색 (Sky)</option>
+                            <option value="#1e293b">블랙 (Black)</option>
+                            <option value="#f8fafc">화이트 (White)</option>
+                            <option value="#ef4444">레드 (Red)</option>
+                            <option value="#d97706">카멜 브라운</option>
+                            <option value="#a855f7">라벤더 퍼플</option>
+                            <option value="#10b981">민트 그린</option>
+                        </select>
+                        <input id="custom-price" type="number" placeholder="가격 (원)" value="59000" class="bg-white border border-sky-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-sky-400">
+                    </div>
+                    <div class="flex gap-2">
+                        <input id="custom-name" type="text" placeholder="옷 이름 (예: 노스페이스 숏패딩)" class="w-3/5 bg-white border border-sky-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-sky-400">
+                        <button onclick="addCustomCloth()" class="w-2/5 bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs rounded-xl py-2 transition">
+                            코디 목록에 넣기
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             [화면 4 & 부품 2: 대화 상자] 구매창
+        ========================================================== -->
+        <div id="purchase-dialog" class="hidden absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-5">
+            <div class="bg-white w-full max-w-[330px] rounded-3xl shadow-2xl border-2 border-sky-200 overflow-hidden">
+                <div class="bg-sky-50 px-4 py-3 border-b border-sky-100 flex items-center gap-3">
+                    <button onclick="closePurchaseDialog()" class="p-1.5 rounded-xl bg-white hover:bg-sky-100 text-slate-700 border border-sky-200 transition" title="코디 화면으로 돌아가기">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    </button>
+                    <span class="font-black text-slate-800 text-base">구매창</span>
+                </div>
+
+                <div class="p-5 text-center space-y-4">
+                    <div class="w-14 h-14 bg-sky-100 text-sky-500 rounded-2xl flex items-center justify-center mx-auto">
+                        <i data-lucide="shopping-cart" class="w-7 h-7"></i>
+                    </div>
+                    
+                    <div>
+                        <h4 class="text-xl font-black text-slate-800">구매할까요?</h4>
+                        <p class="text-xs text-slate-500 mt-1">선택한 겨울옷 코디를 장바구니에서 결제합니다.</p>
+                    </div>
+
+                    <div id="purchase-summary-list" class="bg-slate-50 rounded-2xl p-3 text-left text-xs space-y-1.5 border border-slate-100"></div>
+
+                    <div class="flex items-center justify-between px-2 pt-1 border-t border-slate-100">
+                        <span class="text-xs font-bold text-slate-500">총 결제 금액</span>
+                        <span id="purchase-total-price" class="text-lg font-black text-sky-600">0원</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5 pt-2">
+                        <button onclick="confirmPurchase()" class="py-3 bg-sky-500 hover:bg-sky-600 active:scale-95 text-white font-bold text-sm rounded-2xl shadow-md shadow-sky-200 transition">
+                            예
+                        </button>
+                        <button onclick="closePurchaseDialog()" class="py-3 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-sm rounded-2xl transition">
+                            아니오
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             [구매 완료 알림 대화 상자]
+        ========================================================== -->
+        <div id="complete-dialog" class="hidden absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-5">
+            <div class="bg-white w-full max-w-[310px] rounded-3xl shadow-2xl border-2 border-sky-200 p-6 text-center space-y-4">
+                <div class="w-16 h-16 bg-emerald-100 text-emerald-500 rounded-full flex items-center justify-center mx-auto">
+                    <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+                </div>
+                <div>
+                    <h4 class="text-xl font-black text-slate-800">구매가 완료되었습니다!</h4>
+                    <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                        예쁜 겨울 코디 구매에 성공했어요.<br>따뜻한 겨울 보내세요!
+                    </p>
+                </div>
+                <button onclick="closeCompleteDialog()" class="w-full py-3 bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm rounded-2xl shadow-md shadow-sky-200 transition">
+                    확인 (계속 코디하기)
+                </button>
+            </div>
+        </div>
+
+        <!-- 토스트 알림 -->
+        <div id="toast-msg" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 bg-slate-800/90 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg z-50 whitespace-nowrap">
+            코디가 변경되었습니다!
+        </div>
+
+    </div>
+
+    <script>
+        // =========================================================
+        // 1. 초기 의류 데이터 (상의 10종, 하의 10종, 기타 10종)
+        // =========================================================
+        const clothingData = {
+            top: [
+                { id: 't1', name: '스노우 화이트 숏패딩', brand: '무신사 스탠다드', price: 89900, color: '#f8fafc', stroke: '#94a3b8', style: 'puffer' },
+                { id: 't2', name: '하늘빛 노르딕 니트 스웨터', brand: '스파오', price: 39900, color: '#7dd3fc', stroke: '#0284c7', style: 'sweater' },
+                { id: 't3', name: '카멜 오버핏 울 더플코트', brand: '자라', price: 149000, color: '#d97706', stroke: '#92400e', style: 'coat' },
+                { id: 't4', name: '블랙 눕시 글로시 숏패딩', brand: '노스페이스', price: 249000, color: '#1e293b', stroke: '#0f172a', style: 'puffer' },
+                { id: 't5', name: '아이보리 양털 뽀글이 플리스', brand: '파타고니아', price: 159000, color: '#fffbeb', stroke: '#d6d3d1', style: 'fleece' },
+                { id: 't6', name: '그레이 기모 오버핏 후드티', brand: '커버낫', price: 69000, color: '#cbd5e1', stroke: '#64748b', style: 'hoodie' },
+                { id: 't7', name: '네이비 벤치 구스 롱패딩', brand: '데상트', price: 299000, color: '#1e3a8a', stroke: '#172554', style: 'longpuffer' },
+                { id: 't8', name: '브라운 시어링 스웨이드 무스탕', brand: '에잇세컨즈', price: 139000, color: '#78350f', stroke: '#451a03', style: 'mustang' },
+                { id: 't9', name: '체리 레드 아가일 가디건', brand: '폴로 랄프로렌', price: 119000, color: '#ef4444', stroke: '#991b1b', style: 'cardigan' },
+                { id: 't10', name: '라벤더 퀼팅 경량 패딩 자켓', brand: '유니클로', price: 59900, color: '#d8b4fe', stroke: '#7e22ce', style: 'puffer' }
+            ],
+            bottom: [
+                { id: 'b1', name: '인디고 기모 와이드 데님', brand: '리바이스', price: 69000, color: '#2563eb', stroke: '#1e3a8a', style: 'pants' },
+                { id: 'b2', name: '크림 코듀로이(골덴) 팬츠', brand: '유니클로', price: 49900, color: '#fef3c7', stroke: '#d97706', style: 'pants' },
+                { id: 'b3', name: '차콜 울 플리츠 미니 스커트', brand: '에이블리', price: 32000, color: '#475569', stroke: '#1e293b', style: 'skirt' },
+                { id: 'b4', name: '블랙 플리스 조거 트레이닝 팬츠', brand: '나이키', price: 75000, color: '#18181b', stroke: '#09090b', style: 'jogger' },
+                { id: 'b5', name: '카키 스트링 카고 와이드 팬츠', brand: '디스이즈네버댓', price: 89000, color: '#4d7c0f', stroke: '#365314', style: 'cargo' },
+                { id: 'b6', name: '체크 모직 랩 미니 스커트', brand: '미쏘', price: 39900, color: '#b91c1c', stroke: '#7f1d1d', style: 'skirt' },
+                { id: 'b7', name: '연청 워싱 스트레이트 데님', brand: '무신사 스탠다드', price: 45900, color: '#93c5fd', stroke: '#2563eb', style: 'pants' },
+                { id: 'b8', name: '베이지 울 핀턱 슬랙스', brand: '지오다노', price: 54000, color: '#e7e5e4', stroke: '#78716c', style: 'pants' },
+                { id: 'b9', name: '아이보리 코듀로이 롱 스커트', brand: '로엠', price: 49000, color: '#fffbeb', stroke: '#b45309', style: 'longskirt' },
+                { id: 'b10', name: '오트밀 멜란지 기모 스웨트팬츠', brand: '아디다스', price: 69000, color: '#f1f5f9', stroke: '#94a3b8', style: 'jogger' }
+            ],
+            acc: [
+                { id: 'a1', name: '소프트 하늘색 울 목도리', brand: '폴로 랄프로렌', price: 39000, color: '#38bdf8', stroke: '#0284c7', style: 'scarf' },
+                { id: 'a2', name: '포근한 화이트 니트 방울 비니', brand: '캉골', price: 32000, color: '#ffffff', stroke: '#94a3b8', style: 'beanie' },
+                { id: 'a3', name: '폭신폭신 크림 퍼 귀마개', brand: '어그(UGG)', price: 45000, color: '#fef3c7', stroke: '#d97706', style: 'earmuffs' },
+                { id: 'a4', name: '체리 레드 타탄 체크 머플러', brand: '버버리 스타일', price: 29000, color: '#ef4444', stroke: '#991b1b', style: 'scarf' },
+                { id: 'a5', name: '러시안 시베리아 털모자 (우샨카)', brand: '뉴에라', price: 55000, color: '#78350f', stroke: '#451a03', style: 'ushanka' },
+                { id: 'a6', name: '블랙 골지 숏 와치캡 비니', brand: '칼하트', price: 28000, color: '#1e293b', stroke: '#0f172a', style: 'beanie' },
+                { id: 'a7', name: '스카이블루 니트 벙어리 장갑', brand: '스파오', price: 19900, color: '#7dd3fc', stroke: '#0284c7', style: 'mittens' },
+                { id: 'a8', name: '그레이 캐시미어 숄 머플러', brand: '아크네 스튜디오', price: 68000, color: '#94a3b8', stroke: '#475569', style: 'scarf' },
+                { id: 'a9', name: '핑크 토끼털 방울 귀마개', brand: '에이블리', price: 22000, color: '#fbcfe8', stroke: '#db2777', style: 'earmuffs' },
+                { id: 'a10', name: '코듀로이 브라운 볼캡 모자', brand: '폴로 랄프로렌', price: 42000, color: '#92400e', stroke: '#451a03', style: 'cap' }
+            ]
+        };
+
+        const externalCatalog = [
+            { category: 'top', name: '민트 크롭 덕다운 숏패딩', brand: '외부몰 · 디스커버리', price: 219000, color: '#6ee7b7', stroke: '#059669', style: 'puffer' },
+            { category: 'top', name: '차콜 울 발마칸 롱코트', brand: '외부몰 · 인사일런스', price: 189000, color: '#334155', stroke: '#0f172a', style: 'coat' },
+            { category: 'bottom', name: '다크그레이 카고 조거 팬츠', brand: '외부몰 · 나이키', price: 82000, color: '#3f3f46', stroke: '#18181b', style: 'cargo' },
+            { category: 'acc', name: '화이트 양털 우샨카 방한모', brand: '외부몰 · 노스페이스', price: 59000, color: '#f8fafc', stroke: '#94a3b8', style: 'ushanka' }
+        ];
+
+        let selectedOutfit = {
+            top: 't1',
+            bottom: 'b1',
+            acc: 'a1'
+        };
+
+        // =========================================================
+        // 2. 화면 전환 및 초기화 함수
+        // =========================================================
+        function goToScreen(num) {
+            document.getElementById('screen-1').classList.add('hidden');
+            document.getElementById('screen-2').classList.add('hidden');
+            document.getElementById('screen-' + num).classList.remove('hidden');
+            if (num === 2) {
+                updateAvatar();
+            }
+        }
+
+        function getSelectedItem(category) {
+            const id = selectedOutfit[category];
+            if (!id) return null;
+            return clothingData[category].find(item => item.id === id) || null;
+        }
+
+        // =========================================================
+        // 3. 의류 목록 렌더링 및 선택 처리
+        // =========================================================
+        function renderClothingLists() {
+            ['top', 'bottom', 'acc'].forEach(cat => {
+                const container = document.getElementById('list-' + cat);
+                container.innerHTML = '';
+
+                clothingData[cat].forEach(item => {
+                    const isChecked = selectedOutfit[cat] === item.id;
+                    const row = document.createElement('div');
+                    row.onclick = () => selectClothing(cat, item.id);
+                    row.className = `flex items-center justify-between p-2 rounded-xl border cursor-pointer transition ${
+                        isChecked
+                            ? 'bg-white border-sky-400 shadow-sm'
+                            : 'bg-white/60 hover:bg-white border-slate-200/80'
+                    }`;
+
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-4 h-4 rounded-full border border-slate-300 shrink-0" style="background-color: ${item.color};"></span>
+                            <div class="truncate">
+                                <p class="text-xs font-bold text-slate-800 truncate">${item.name}</p>
+                                <p class="text-[10px] text-slate-400">${item.brand} · ${item.price.toLocaleString()}원</p>
+                            </div>
+                        </div>
+                        <div class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                            isChecked
+                                ? 'bg-sky-500 border-sky-500 text-white'
+                                : 'bg-white border-slate-300 text-transparent'
+                        }">
+                            <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>
+                        </div>
+                    `;
+                    container.appendChild(row);
+                });
+            });
+
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        }
+
+        function selectClothing(category, id) {
+            if (selectedOutfit[category] === id) {
+                selectedOutfit[category] = null;
+            } else {
+                selectedOutfit[category] = id;
+            }
+            renderClothingLists();
+            updateAvatar();
+            showToast('코디가 변경되었습니다!');
+        }
+
+        // =========================================================
+        // 4. 화면 3: 아바타 크게 보기 모달 제어
+        // =========================================================
+        function openAvatarZoom() {
+            const modal = document.getElementById('screen-3-modal');
+            const zoomContainer = document.getElementById('zoomed-avatar-container');
+            const tagsContainer = document.getElementById('zoomed-items-tags');
+
+            const avatarNode = document.getElementById('avatar-group').cloneNode(true);
+            avatarNode.setAttribute('transform', 'translate(0, 0)');
+            zoomContainer.innerHTML = `
+                <svg viewBox="0 0 100 225" class="w-full h-full drop-shadow-md">
+                    ${avatarNode.innerHTML}
+                </svg>
+            `;
+
+            tagsContainer.innerHTML = '';
+            const labels = { top: '상의', bottom: '하의', acc: '기타' };
+            ['top', 'bottom', 'acc'].forEach(cat => {
+                const item = getSelectedItem(cat);
+                if (item) {
+                    const tag = document.createElement('span');
+                    tag.className = 'px-3 py-1 bg-white border border-sky-200 rounded-full text-xs font-bold text-slate-700 shadow-sm';
+                    tag.innerText = `${labels[cat]}: ${item.name}`;
+                    tagsContainer.appendChild(tag);
+                }
+            });
+
+            modal.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeAvatarZoom() {
+            document.getElementById('screen-3-modal').classList.add('hidden');
+        }
+
+        // =========================================================
+        // 5. 아바타 SVG 실시간 코디 입히기 엔진 (옷 종류별 맞춤 디자인)
+        // =========================================================
+        function updateAvatar() {
+            const topItem = getSelectedItem('top');
+            const bottomItem = getSelectedItem('bottom');
+            const accItem = getSelectedItem('acc');
+
+            const bottomLayer = document.getElementById('avatar-bottom-layer');
+            const topLayer = document.getElementById('avatar-top-layer');
+            const accLayer = document.getElementById('avatar-acc-layer');
+
+            // 1) 하의 그리기 (플리츠 스커트, 롱 스커트, 조거 팬츠, 카고 팬츠, 와이드 팬츠)
+            if (bottomItem) {
+                if (bottomItem.style === 'skirt') {
+                    bottomLayer.innerHTML = `
+                        <polygon points="31,134 69,134 78,168 22,168" fill="${bottomItem.color}" stroke="${bottomItem.stroke}" stroke-width="1.5" />
+                        <line x1="42" y1="134" x2="38" y2="168" stroke="${bottomItem.stroke}" stroke-width="1" opacity="0.5" />
+                        <line x1="50" y1="134" x2="50" y2="168" stroke="${bottomItem.stroke}" stroke-width="1" opacity="0.5" />
+                        <line x1="58" y1="134" x2="62" y2="168" stroke="${bottomItem.stroke}" stroke-width="1" opacity="0.5" />
+                    `;
+                } else if (bottomItem.style === 'longskirt') {
+                    bottomLayer.innerHTML = `
+                        <polygon points="31,134 69,134 77,194 23,194" fill="${bottomItem.color}" stroke="${bottomItem.stroke}" stroke-width="1.5" />
+                        <line x1="50" y1="134" x2="50" y2="194" stroke="${bottomItem.stroke}" stroke-width="1" opacity="0.35" />
+                    `;
+                } else if (bottomItem.style === 'jogger') {
+                    bottomLayer.innerHTML = `
+                        <path d="M30,134 L70,134 L74,194 L55,194 L50,156 L45,194 L26,194 Z"
+                              fill="${bottomItem.color}" stroke="${bottomItem.stroke}" stroke-width="1.5" stroke-linejoin="round" />
+                        <rect x="27" y="191" width="17" height="6" rx="2" fill="${bottomItem.stroke}" />
+                        <rect x="56" y="191" width="17" height="6" rx="2" fill="${bottomItem.stroke}" />
+                    `;
+                } else if (bottomItem.style === 'cargo') {
+                    bottomLayer.innerHTML = `
+                        <path d="M29,134 L71,134 L75,198 L54,198 L50,156 L46,198 L25,198 Z"
+                              fill="${bottomItem.color}" stroke="${bottomItem.stroke}" stroke-width="1.5" stroke-linejoin="round" />
+                        <rect x="24" y="158" width="7" height="14" rx="2" fill="${bottomItem.color}" stroke="${bottomItem.stroke}" stroke-width="1.2" />
+                        <rect x="69" y="158" width="7" height="14" rx="2" fill="${bottomItem.color}" stroke="${bottomItem.stroke}" stroke-width="1.2" />
+                    `;
+                } else {
+                    bottomLayer.innerHTML = `
+                        <path d="M30,134 L70,134 L73,198 L54,198 L50,156 L46,198 L27,198 Z"
+                              fill="${bottomItem.color}" stroke="${bottomItem.stroke}" stroke-width="1.5" stroke-linejoin="round" />
+                        <line x1="50" y1="134" x2="50" y2="156" stroke="${bottomItem.stroke}" stroke-width="1.5" />
+                    `;
+                }
+            } else {
+                bottomLayer.innerHTML = '';
+            }
+
+            // 2) 상의 그리기 (숏패딩, 롱패딩, 뽀글이 플리스, 후드티, 무스탕, 가디건, 니트 스웨터, 코트)
+            if (topItem) {
+                if (topItem.style === 'puffer') {
+                    // 빵빵한 볼륨감의 숏패딩 (둥근 소매와 가로 퀼팅선)
+                    topLayer.innerHTML = `
+                        <path d="M24,75 Q50,71 76,75 L98,133 Q92,141 81,138 L71,102 L73,144 Q50,147 27,144 L29,102 L19,138 Q8,141 2,133 Z"
+                              fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="2" stroke-linejoin="round" />
+                        <rect x="33" y="69" width="34" height="9" rx="4" fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="1.6" />
+                        <line x1="50" y1="74" x2="50" y2="145" stroke="${topItem.stroke}" stroke-width="1.6" />
+                        <path d="M28,96 Q50,99 72,96" fill="none" stroke="${topItem.stroke}" stroke-width="1.4" opacity="0.65" />
+                        <path d="M28,118 Q50,121 72,118" fill="none" stroke="${topItem.stroke}" stroke-width="1.4" opacity="0.65" />
+                        <line x1="12" y1="103" x2="24" y2="107" stroke="${topItem.stroke}" stroke-width="1.3" opacity="0.6" />
+                        <line x1="88" y1="103" x2="76" y2="107" stroke="${topItem.stroke}" stroke-width="1.3" opacity="0.6" />
+                    `;
+                } else if (topItem.style === 'longpuffer') {
+                    // 무릎 아래까지 내려오는 벤치 롱패딩
+                    topLayer.innerHTML = `
+                        <path d="M24,75 Q50,71 76,75 L98,133 Q92,141 81,138 L71,102 L76,188 L24,188 L29,102 L19,138 Q8,141 2,133 Z"
+                              fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="2" stroke-linejoin="round" />
+                        <rect x="33" y="69" width="34" height="9" rx="4" fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="1.6" />
+                        <line x1="50" y1="74" x2="50" y2="188" stroke="${topItem.stroke}" stroke-width="1.6" />
+                        <line x1="28" y1="98" x2="72" y2="98" stroke="${topItem.stroke}" stroke-width="1.3" opacity="0.6" />
+                        <line x1="27" y1="122" x2="73" y2="122" stroke="${topItem.stroke}" stroke-width="1.3" opacity="0.6" />
+                        <line x1="26" y1="146" x2="74" y2="146" stroke="${topItem.stroke}" stroke-width="1.3" opacity="0.6" />
+                        <line x1="25" y1="170" x2="75" y2="170" stroke="${topItem.stroke}" stroke-width="1.3" opacity="0.6" />
+                    `;
+                } else if (topItem.style === 'fleece') {
+                    // 가슴 포켓 포인트가 있는 뽀글이 플리스 집업
+                    topLayer.innerHTML = `
+                        <path d="M25,76 L75,76 L96,134 L82,139 L70,102 L72,144 L28,144 L30,102 L18,139 L4,134 Z"
+                              fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="2" stroke-dasharray="3 1.5" stroke-linejoin="round" />
+                        <line x1="50" y1="76" x2="50" y2="144" stroke="${topItem.stroke}" stroke-width="1.5" />
+                        <rect x="54" y="92" width="12" height="15" rx="2" fill="#0284c7" opacity="0.85" />
+                    `;
+                } else if (topItem.style === 'hoodie') {
+                    // 후드 모자와 캥거루 주머니가 달린 오버핏 후드티
+                    topLayer.innerHTML = `
+                        <path d="M31,72 Q50,86 69,72 L73,77 L94,135 L81,139 L70,102 L71,143 L29,143 L30,102 L19,139 L6,135 L27,77 Z"
+                              fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="1.8" stroke-linejoin="round" />
+                        <line x1="44" y1="80" x2="44" y2="96" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
+                        <line x1="56" y1="80" x2="56" y2="96" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
+                        <path d="M36,120 L64,120 L68,142 L32,142 Z" fill="none" stroke="${topItem.stroke}" stroke-width="1.3" />
+                    `;
+                } else if (topItem.style === 'mustang') {
+                    // 양털 카라와 소매 배색이 있는 무스탕 자켓
+                    topLayer.innerHTML = `
+                        <path d="M26,76 L74,76 L95,134 L82,138 L71,102 L72,144 L28,144 L29,102 L18,138 L5,134 Z"
+                              fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="1.8" stroke-linejoin="round" />
+                        <polygon points="33,75 50,90 42,75" fill="#fef3c7" stroke="#d97706" stroke-width="1.2" />
+                        <polygon points="67,75 50,90 58,75" fill="#fef3c7" stroke="#d97706" stroke-width="1.2" />
+                        <line x1="50" y1="90" x2="50" y2="144" stroke="#fef3c7" stroke-width="2.5" />
+                        <rect x="28" y="139" width="44" height="5" rx="2" fill="#fef3c7" />
+                    `;
+                } else if (topItem.style === 'cardigan') {
+                    // 브이넥 니트 가디건
+                    topLayer.innerHTML = `
+                        <path d="M28,76 L41,76 L50,98 L59,76 L72,76 L93,135 L81,139 L70,102 L71,142 L29,142 L30,102 L19,139 L7,135 Z"
+                              fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="1.8" stroke-linejoin="round" />
+                        <line x1="50" y1="98" x2="50" y2="142" stroke="${topItem.stroke}" stroke-width="1.5" />
+                        <circle cx="50" cy="108" r="2" fill="#ffffff" />
+                        <circle cx="50" cy="121" r="2" fill="#ffffff" />
+                        <circle cx="50" cy="134" r="2" fill="#ffffff" />
+                    `;
+                } else if (topItem.style === 'coat') {
+                    topLayer.innerHTML = `
+                        <path d="M27,76 L73,76 L94,136 L82,140 L71,102 L75,174 L25,174 L29,102 L18,140 L6,136 Z"
+                              fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="1.8" stroke-linejoin="round" />
+                        <line x1="50" y1="84" x2="50" y2="174" stroke="${topItem.stroke}" stroke-width="1.5" />
+                        <circle cx="44" cy="105" r="2" fill="${topItem.stroke}" />
+                        <circle cx="44" cy="123" r="2" fill="${topItem.stroke}" />
+                        <circle cx="44" cy="141" r="2" fill="${topItem.stroke}" />
+                    `;
+                } else {
+                    topLayer.innerHTML = `
+                        <path d="M28,76 L72,76 L93,135 L81,139 L70,102 L71,142 L29,142 L30,102 L19,139 L7,135 Z"
+                              fill="${topItem.color}" stroke="${topItem.stroke}" stroke-width="1.8" stroke-linejoin="round" />
+                        <path d="M35,96 L42,90 L50,96 L58,90 L65,96" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+                    `;
+                }
+            } else {
+                topLayer.innerHTML = '';
+            }
+
+            // 3) 기타(목도리, 비니, 귀마개, 우샨카 털모자, 벙어리 장갑, 볼캡) 그리기
+            if (accItem) {
+                if (accItem.style === 'beanie') {
+                    accLayer.innerHTML = `
+                        <path d="M25,30 C25,10 75,10 75,30 Z" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.8" />
+                        <rect x="24" y="24" width="52" height="8" rx="4" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.8" />
+                        <circle cx="50" cy="10" r="6" fill="#e0f2fe" stroke="${accItem.stroke}" stroke-width="1.5" />
+                    `;
+                } else if (accItem.style === 'earmuffs') {
+                    accLayer.innerHTML = `
+                        <path d="M23,40 C23,12 77,12 77,40" fill="none" stroke="${accItem.stroke}" stroke-width="3" stroke-linecap="round" />
+                        <circle cx="22" cy="43" r="8" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.6" />
+                        <circle cx="78" cy="43" r="8" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.6" />
+                    `;
+                } else if (accItem.style === 'ushanka') {
+                    accLayer.innerHTML = `
+                        <path d="M23,30 C23,11 77,11 77,30 L80,55 L70,55 L70,32 L30,32 L30,55 L20,55 Z" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.8" stroke-linejoin="round" />
+                        <rect x="27" y="18" width="46" height="12" rx="5" fill="#fef3c7" stroke="${accItem.stroke}" stroke-width="1.4" />
+                    `;
+                } else if (accItem.style === 'mittens') {
+                    accLayer.innerHTML = `
+                        <circle cx="10" cy="142" r="8" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.6" />
+                        <circle cx="90" cy="142" r="8" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.6" />
+                    `;
+                } else if (accItem.style === 'cap') {
+                    accLayer.innerHTML = `
+                        <path d="M26,28 C26,12 74,12 74,28 Z" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.8" />
+                        <path d="M24,28 Q50,33 78,28" fill="none" stroke="${accItem.stroke}" stroke-width="4" stroke-linecap="round" />
+                    `;
+                } else {
+                    accLayer.innerHTML = `
+                        <rect x="31" y="68" width="38" height="13" rx="6" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.6" />
+                        <rect x="53" y="78" width="13" height="34" rx="3" fill="${accItem.color}" stroke="${accItem.stroke}" stroke-width="1.6" />
+                        <line x1="56" y1="112" x2="56" y2="117" stroke="${accItem.stroke}" stroke-width="1.5" />
+                        <line x1="60" y1="112" x2="60" y2="117" stroke="${accItem.stroke}" stroke-width="1.5" />
+                        <line x1="64" y1="112" x2="64" y2="117" stroke="${accItem.stroke}" stroke-width="1.5" />
+                    `;
+                }
+            } else {
+                accLayer.innerHTML = '';
+            }
+
+            const total = (topItem ? topItem.price : 0) + (bottomItem ? bottomItem.price : 0) + (accItem ? accItem.price : 0);
+            document.getElementById('total-price-badge').innerText = total.toLocaleString() + '원';
+        }
+
+        // =========================================================
+        // 6. 바텀 시트 제어
+        // =========================================================
+        function openBottomSheet() {
+            document.getElementById('bottom-sheet-backdrop').classList.remove('hidden');
+            const sheet = document.getElementById('bottom-sheet');
+            sheet.classList.remove('bottom-sheet-closed');
+            sheet.classList.add('bottom-sheet-open');
+        }
+
+        function closeBottomSheet() {
+            document.getElementById('bottom-sheet-backdrop').classList.add('hidden');
+            const sheet = document.getElementById('bottom-sheet');
+            sheet.classList.remove('bottom-sheet-open');
+            sheet.classList.add('bottom-sheet-closed');
+        }
+
+        function renderExternalCatalog() {
+            const container = document.getElementById('web-catalog-list');
+            container.innerHTML = '';
+
+            externalCatalog.forEach((item, idx) => {
+                const catLabel = item.category === 'top' ? '상의' : item.category === 'bottom' ? '하의' : '기타';
+                const card = document.createElement('div');
+                card.className = 'flex items-center justify-between p-2.5 bg-slate-50 hover:bg-sky-50 rounded-xl border border-slate-200 transition';
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="px-2 py-0.5 bg-sky-100 text-sky-700 text-[10px] font-bold rounded-md shrink-0">${catLabel}</span>
+                        <div class="truncate">
+                            <p class="text-xs font-bold text-slate-800 truncate">${item.name}</p>
+                            <p class="text-[10px] text-slate-500">${item.brand} · ${item.price.toLocaleString()}원</p>
+                        </div>
+                    </div>
+                    <button onclick="importExternalItem(${idx})" class="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-bold rounded-lg shrink-0 transition">
+                        가져오기
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function importExternalItem(idx) {
+            const template = externalCatalog[idx];
+            const newId = 'ext_' + Date.now();
+            const newItem = {
+                id: newId,
+                name: template.name,
+                brand: template.brand,
+                price: template.price,
+                color: template.color,
+                stroke: template.stroke,
+                style: template.style
+            };
+
+            clothingData[template.category].push(newItem);
+            selectedOutfit[template.category] = newId;
+
+            renderClothingLists();
+            updateAvatar();
+            closeBottomSheet();
+            showToast(`'${newItem.name}' 옷을 가져와 입혔어요!`);
+        }
+
+        function addCustomCloth() {
+            const category = document.getElementById('custom-category').value;
+            const style = document.getElementById('custom-style').value;
+            const color = document.getElementById('custom-color').value;
+            const nameInput = document.getElementById('custom-name');
+            const priceInput = document.getElementById('custom-price');
+
+            const name = nameInput.value.trim();
+            const price = parseInt(priceInput.value, 10) || 39000;
+
+            if (!name) {
+                showToast('가져올 옷 이름을 입력해주세요!');
+                nameInput.focus();
+                return;
+            }
+
+            const newId = 'custom_' + Date.now();
+
+            clothingData[category].push({
+                id: newId,
+                name: name,
+                brand: '웹사이트 직접 추가',
+                price: price,
+                color: color,
+                stroke: '#334155',
+                style: style
+            });
+
+            selectedOutfit[category] = newId;
+            nameInput.value = '';
+
+            renderClothingLists();
+            updateAvatar();
+            closeBottomSheet();
+            showToast(`'${name}' 코디가 추가되었습니다!`);
+        }
+
+        // =========================================================
+        // 7. 구매창 대화 상자 (화면 4: 구매할까요? 예 / 아니오)
+        // =========================================================
+        function openPurchaseDialog() {
+            const summaryList = document.getElementById('purchase-summary-list');
+            const totalEl = document.getElementById('purchase-total-price');
+
+            summaryList.innerHTML = '';
+            let total = 0;
+
+            const labels = { top: '상의', bottom: '하의', acc: '기타' };
+            ['top', 'bottom', 'acc'].forEach(cat => {
+                const item = getSelectedItem(cat);
+                if (item) {
+                    total += item.price;
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between';
+                    row.innerHTML = `
+                        <span class="text-slate-600 truncate pr-2">
+                            <strong class="text-sky-600">[${labels[cat]}]</strong> ${item.name}
+                        </span>
+                        <span class="font-bold text-slate-800 shrink-0">${item.price.toLocaleString()}원</span>
+                    `;
+                    summaryList.appendChild(row);
+                }
+            });
+
+            if (total === 0) {
+                summaryList.innerHTML = '<p class="text-center text-slate-400 py-1">선택된 옷이 없습니다.</p>';
+            }
+
+            totalEl.innerText = total.toLocaleString() + '원';
+            document.getElementById('purchase-dialog').classList.remove('hidden');
+        }
+
+        function closePurchaseDialog() {
+            document.getElementById('purchase-dialog').classList.add('hidden');
+        }
+
+        function confirmPurchase() {
+            closePurchaseDialog();
+            document.getElementById('complete-dialog').classList.remove('hidden');
+        }
+
+        function closeCompleteDialog() {
+            document.getElementById('complete-dialog').classList.add('hidden');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast-msg');
+            toast.innerText = message;
+            toast.classList.remove('hidden');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2200);
+        }
+
+        function initSnow() {
+            const container = document.getElementById('snow-container');
+            if (!container) return;
+            container.innerHTML = '';
+            for (let i = 0; i < 16; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.innerText = '❄';
+                flake.style.left = Math.random() * 100 + '%';
+                flake.style.animationDuration = (3 + Math.random() * 4) + 's';
+                flake.style.animationDelay = (Math.random() * 3) + 's';
+                flake.style.fontSize = (10 + Math.random() * 8) + 'px';
+                container.appendChild(flake);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderClothingLists();
+            renderExternalCatalog();
+            updateAvatar();
+            initSnow();
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>산타클로 (Santa Cloo) - 프리미엄 통합 검색 포털</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js (은은한 알림 사운드용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            transition: background 0.5s ease, color 0.3s ease;
+            overflow-x: hidden;
+        }
+
+        /* 세련된 테마 3종 (하얀색 / 초록색 / 다크 미드나잇) */
+        .theme-white {
+            background: radial-gradient(ellipse at 50% 0%, #ffffff 0%, #e0f2fe 45%, #cbd5e1 100%);
+            color: #0f172a;
+        }
+        .theme-green {
+            background: radial-gradient(ellipse at 50% 0%, #065f46 0%, #042f2e 50%, #011815 100%);
+            color: #f8fafc;
+        }
+        .theme-night {
+            background: radial-gradient(ellipse at 50% 0%, #1e1b4b 0%, #0f172a 45%, #030712 100%);
+            color: #f8fafc;
+        }
+
+        /* 고급스러운 오로라 빛무리(Aurora Borealis) 애니메이션 */
+        @keyframes auroraDrift {
+            0%, 100% { transform: translate3d(-4%, -2%, 0) scale(1) rotate(-2deg); opacity: 0.55; }
+            50% { transform: translate3d(4%, 3%, 0) scale(1.08) rotate(2deg); opacity: 0.85; }
+        }
+        .aurora-layer {
+            animation: auroraDrift 14s ease-in-out infinite;
+            filter: blur(55px);
+        }
+
+        /* 반짝이는 밤하늘 별빛 & 보케 빛방울 */
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.25; transform: scale(0.9); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+        .star-twinkle {
+            animation: twinkle var(--dur, 4s) ease-in-out infinite;
+            animation-delay: var(--delay, 0s);
+        }
+
+        @keyframes bokehFloat {
+            0%, 100% { transform: translateY(0px) translateX(0px); }
+            50% { transform: translateY(-18px) translateX(10px); }
+        }
+        .bokeh-orb {
+            animation: bokehFloat var(--dur, 9s) ease-in-out infinite;
+            filter: blur(18px);
+        }
+
+        /* 은은한 눈 입자 애니메이션 (원근감 있는 다층 구조) */
+        .snowflake {
+            position: fixed;
+            top: -15px;
+            color: rgba(255, 255, 255, 0.85);
+            user-select: none;
+            pointer-events: none;
+            z-index: 30;
+            animation: fall linear infinite;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+        }
+        .theme-white .snowflake {
+            color: rgba(56, 189, 248, 0.55);
+            text-shadow: 0 0 6px rgba(148, 163, 184, 0.4);
+        }
+        @keyframes fall {
+            0% { transform: translateY(-10vh) translateX(0) rotate(0deg); opacity: 0; }
+            15% { opacity: 0.95; }
+            85% { opacity: 0.85; }
+            100% { transform: translateY(110vh) translateX(35px) rotate(180deg); opacity: 0.1; }
+        }
+
+        /* 루돌프 썰매 부유 애니메이션 */
+        @keyframes sleighFloat {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-6px) rotate(1deg); }
+        }
+        .sleigh-float {
+            animation: sleighFloat 4.5s ease-in-out infinite;
+        }
+
+        /* 로딩 스피너 */
+        .loader {
+            border: 3px solid rgba(16, 185, 129, 0.2);
+            border-top-color: #10b981;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .key-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="theme-night min-h-screen flex flex-col justify-between relative">
+
+    <!-- ==================== 고급스러운 실사풍 다층 배경 레이어 ==================== -->
+    <div aria-hidden="true" class="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none">
+        <!-- 1. 상단 오로라 빛무리 (실제 극지방 밤하늘의 화려한 그라데이션) -->
+        <div class="aurora-layer absolute -top-24 left-1/2 -translate-x-1/2 w-[130vw] h-[52vh] rounded-full bg-gradient-to-r from-emerald-500/25 via-teal-300/20 to-indigo-500/25"></div>
+        <div class="aurora-layer absolute top-10 left-1/4 w-[80vw] h-[35vh] rounded-full bg-gradient-to-tr from-amber-300/10 via-emerald-400/15 to-sky-400/20" style="animation-delay: -6s;"></div>
+
+        <!-- 2. 은은하게 빛나는 보케(Bokeh) 조명 오브 -->
+        <div class="bokeh-orb absolute top-[18%] left-[12%] w-36 h-36 rounded-full bg-emerald-400/15" style="--dur: 11s;"></div>
+        <div class="bokeh-orb absolute top-[28%] right-[14%] w-44 h-44 rounded-full bg-amber-300/15" style="--dur: 13s; animation-delay: -3s;"></div>
+        <div class="bokeh-orb absolute bottom-[24%] left-[22%] w-32 h-32 rounded-full bg-sky-400/15" style="--dur: 10s; animation-delay: -5s;"></div>
+
+        <!-- 3. 밤하늘 별빛 & 달빛 컨테이너 (JS로 동적 생성) -->
+        <div id="starfield-container" class="absolute inset-0"></div>
+
+        <!-- 4. 우측 상단 은은한 보름달 & 후광 -->
+        <div class="hidden sm:block absolute top-14 right-[10%] w-24 h-24 rounded-full bg-gradient-to-br from-amber-100/35 to-amber-300/5 shadow-[0_0_60px_rgba(253,224,71,0.25)] backdrop-blur-[1px]"></div>
+
+        <!-- 5. 하단 실사풍 다층 설산(Snowy Mountains) & 안개 실루엣 -->
+        <svg class="absolute bottom-0 inset-x-0 w-full h-[36vh] sm:h-[42vh] opacity-55" viewBox="0 0 1440 420" preserveAspectRatio="none" fill="none">
+            <defs>
+                <linearGradient id="mountainFar" x1="720" y1="40" x2="720" y2="420" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+                    <stop offset="100%" stop-color="#0f172a" stop-opacity="0.05"/>
+                </linearGradient>
+                <linearGradient id="mountainMid" x1="720" y1="110" x2="720" y2="420" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.25"/>
+                    <stop offset="100%" stop-color="#0f172a" stop-opacity="0.1"/>
+                </linearGradient>
+                <linearGradient id="snowGround" x1="720" y1="260" x2="720" y2="420" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+                    <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.08"/>
+                </linearGradient>
+            </defs>
+            <!-- 원경 설산 봉우리 -->
+            <path d="M-40 420L180 140L390 310L640 95L920 300L1180 125L1480 420H-40Z" fill="url(#mountainFar)"/>
+            <!-- 중경 부드러운 능선 -->
+            <path d="M-60 420C140 240 320 260 520 340C720 420 910 210 1140 275C1290 318 1390 360 1500 420H-60Z" fill="url(#mountainMid)"/>
+            <!-- 근경 완만한 설원 언덕 -->
+            <path d="M-20 420C280 310 560 355 860 325C1120 298 1300 335 1460 375V420H-20Z" fill="url(#snowGround)"/>
+        </svg>
+    </div>
+
+    <!-- 은은한 눈 효과 컨테이너 -->
+    <div id="snow-container" aria-hidden="true"></div>
+
+    <!-- 배경 하단 고정 일러스트: 입체적인 크리스마스 트리와 눈사람 -->
+    <div aria-hidden="true" class="fixed bottom-0 inset-x-0 pointer-events-none z-0 overflow-hidden select-none">
+        <div class="max-w-6xl mx-auto px-6 flex items-end justify-between opacity-55">
+            <!-- 좌측 눈사람 일러스트 -->
+            <svg class="w-24 h-28 sm:w-32 sm:h-36 -mb-1 drop-shadow-[0_10px_20px_rgba(0,0,0,0.4)]" viewBox="0 0 120 140" fill="none">
+                <circle cx="60" cy="105" r="30" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.5"/>
+                <circle cx="60" cy="62" r="21" fill="currentColor" fill-opacity="0.3" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.5"/>
+                <path d="M44 44L60 22L76 44H44Z" fill="#ef4444" fill-opacity="0.8"/>
+                <circle cx="60" cy="21" r="4" fill="#ffffff"/>
+                <circle cx="53" cy="58" r="2.2" fill="currentColor"/>
+                <circle cx="67" cy="58" r="2.2" fill="currentColor"/>
+                <path d="M60 63L72 66L60 68Z" fill="#f97316"/>
+                <path d="M43 79C52 84 68 84 77 79" stroke="#10b981" stroke-width="5" stroke-linecap="round"/>
+                <path d="M68 81L72 98" stroke="#10b981" stroke-width="4.5" stroke-linecap="round"/>
+                <path d="M39 95L18 82M24 86L19 76" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity="0.6"/>
+                <path d="M81 95L102 82M96 86L101 76" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity="0.6"/>
+            </svg>
+
+            <!-- 중앙 대형 크리스마스 트리 일러스트 -->
+            <svg class="w-48 h-56 sm:w-64 sm:h-72 -mb-2 drop-shadow-[0_0_30px_rgba(16,185,129,0.28)]" viewBox="0 0 220 250" fill="none">
+                <rect x="96" y="205" width="28" height="38" rx="4" fill="#78350f" fill-opacity="0.75"/>
+                <path d="M110 32L42 112H78L30 165H70L20 212H200L150 165H190L142 112H178L110 32Z" fill="#10b981" fill-opacity="0.35" stroke="#34d399" stroke-width="1.8" stroke-opacity="0.6"/>
+                <path d="M110 10L115 23H129L118 31L122 44L110 36L98 44L102 31L91 23H105L110 10Z" fill="#fbbf24" fill-opacity="0.9"/>
+                <circle cx="92" cy="95" r="4.5" fill="#f87171"/>
+                <circle cx="128" cy="102" r="4" fill="#fbbf24"/>
+                <circle cx="78" cy="145" r="5" fill="#60a5fa"/>
+                <circle cx="115" cy="140" r="4.5" fill="#f87171"/>
+                <circle cx="144" cy="150" r="4.5" fill="#fbbf24"/>
+                <circle cx="65" cy="190" r="5.5" fill="#fbbf24"/>
+                <circle cx="105" cy="186" r="5" fill="#34d399"/>
+                <circle cx="152" cy="192" r="5.5" fill="#f87171"/>
+            </svg>
+
+            <!-- 우측 눈사람 일러스트 -->
+            <svg class="w-20 h-24 sm:w-28 sm:h-32 -mb-1 drop-shadow-[0_10px_20px_rgba(0,0,0,0.4)]" viewBox="0 0 120 140" fill="none">
+                <circle cx="60" cy="105" r="28" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.5"/>
+                <circle cx="60" cy="64" r="20" fill="currentColor" fill-opacity="0.3" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.5"/>
+                <rect x="46" y="32" width="28" height="14" rx="2" fill="currentColor" fill-opacity="0.65"/>
+                <line x1="39" y1="46" x2="81" y2="46" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-opacity="0.75"/>
+                <circle cx="53" cy="60" r="2" fill="currentColor"/>
+                <circle cx="67" cy="60" r="2" fill="currentColor"/>
+                <path d="M60 65L49 68L60 70Z" fill="#f97316"/>
+                <path d="M44 80C52 84 68 84 76 80" stroke="#ef4444" stroke-width="4.5" stroke-linecap="round"/>
+            </svg>
+        </div>
+    </div>
+
+    <!-- 상단 내비게이션 헤더 -->
+    <header class="w-full max-w-6xl mx-auto px-5 py-4 flex items-center justify-between z-20">
+        <!-- 브랜드 로고 -->
+        <button onclick="goHome()" class="flex items-center gap-3 group focus:outline-none">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-950/30 group-hover:scale-105 transition">
+                <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z" />
+                </svg>
+            </div>
+            <div class="text-left">
+                <span class="text-xl font-bold tracking-tight">산타클로</span>
+                <span class="block text-[11px] font-medium tracking-widest uppercase opacity-60 -mt-1">Santa Cloo Search</span>
+            </div>
+        </button>
+
+        <!-- 우측 상태 표시 & 햄버거(설정) 버튼 -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- 상단 캐롤 빠른 제어 버튼 -->
+            <button onclick="toggleCarolPlay()" id="header-music-btn" aria-label="크리스마스 캐롤 재생/일시정지" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold flex items-center gap-1.5 transition">
+                <span id="header-music-icon">🎵</span>
+                <span id="header-music-label" class="hidden sm:inline">캐롤 켜기</span>
+            </button>
+            <button onclick="toggleSettings(true)" aria-label="설정 열기" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-6 flex flex-col items-center justify-center z-10">
+
+        <!-- ==================== 화면 1: 구글/네이버 스타일 메인 검색 홈 ==================== -->
+        <section id="screen-home" class="w-full flex flex-col items-center text-center transition-all duration-300">
+            
+            <div class="w-full max-w-2xl relative mb-5">
+                <!-- 우측 상단: 루돌프 썰매를 타고 날아가는 산타 일러스트 -->
+                <div aria-hidden="true" class="sleigh-float flex justify-end mb-1 pr-2 opacity-85">
+                    <svg class="w-44 h-16 sm:w-56 sm:h-20" viewBox="0 0 260 80" fill="none">
+                        <path d="M10 56Q65 44 125 52" stroke="#34d399" stroke-width="1.5" stroke-dasharray="3 4" stroke-opacity="0.6"/>
+                        <path d="M32 54H84C92 54 96 47 93 41M26 60H88C97 60 103 53 101 45" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+                        <path d="M36 53L42 36H76L82 53H36Z" fill="#dc2626" fill-opacity="0.85"/>
+                        <circle cx="62" cy="27" r="7" fill="#fde68a"/>
+                        <path d="M55 24L63 14L70 24H55Z" fill="#ef4444"/>
+                        <circle cx="63" cy="13" r="2.2" fill="#ffffff"/>
+                        <path d="M80 39L142 36M80 42L192 34" stroke="#fbbf24" stroke-width="1.2" stroke-opacity="0.75"/>
+                        <ellipse cx="145" cy="41" rx="11" ry="6" fill="#b45309"/>
+                        <circle cx="155" cy="34" r="4.5" fill="#b45309"/>
+                        <circle cx="159" cy="34" r="1.8" fill="#ef4444"/>
+                        <path d="M153 29L150 22M156 29L159 22" stroke="#fde68a" stroke-width="1.5" stroke-linecap="round"/>
+                        <path d="M138 46L135 55M151 46L154 55" stroke="#92400e" stroke-width="2" stroke-linecap="round"/>
+                        <ellipse cx="195" cy="38" rx="11" ry="6" fill="#b45309"/>
+                        <circle cx="205" cy="31" r="4.5" fill="#b45309"/>
+                        <circle cx="210" cy="31" r="2.2" fill="#ef4444"/>
+                        <path d="M203 26L200 19M206 26L209 19" stroke="#fde68a" stroke-width="1.5" stroke-linecap="round"/>
+                        <path d="M188 43L185 52M201 43L204 52" stroke="#92400e" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+
+                <!-- 로고 타이틀 -->
+                <div class="mb-3">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 text-xs font-semibold tracking-wide mb-2">
+                        <span>ALL-IN-ONE SEARCH PORTAL</span>
+                    </div>
+                    <h1 class="text-4xl sm:text-6xl font-bold tracking-tight mb-1.5">
+                        Santa <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">Cloo</span>
+                    </h1>
+                    <p class="text-sm sm:text-base opacity-75 font-normal">
+                        구글 · 네이버 · 유튜브 · 백과사전까지 한 번에 검색하고 오류 없이 바로 연결하세요.
+                    </p>
+                </div>
+
+                <!-- 검색창 바로 위에 걸쳐 있는 산타 일러스트 -->
+                <div aria-hidden="true" class="flex justify-center -mb-3 relative z-10 pointer-events-none">
+                    <svg class="w-24 h-20 drop-shadow-lg" viewBox="0 0 120 95" fill="none">
+                        <path d="M32 82C32 64 44 54 60 54C76 54 88 64 88 82" fill="#dc2626"/>
+                        <rect x="55" y="56" width="10" height="26" fill="#ffffff" fill-opacity="0.9"/>
+                        <circle cx="60" cy="40" r="14" fill="#fde68a"/>
+                        <path d="M45 41C45 53 52 61 60 61C68 61 75 53 75 41C71 45 65 46 60 46C55 46 49 45 45 41Z" fill="#ffffff"/>
+                        <circle cx="55" cy="37" r="1.7" fill="#1e293b"/>
+                        <circle cx="65" cy="37" r="1.7" fill="#1e293b"/>
+                        <circle cx="60" cy="41" r="2.4" fill="#f87171"/>
+                        <path d="M45 31C46 18 56 12 72 15C78 16 83 21 85 26L76 28C72 24 67 23 61 24L45 31Z" fill="#ef4444"/>
+                        <rect x="44" y="28" width="32" height="5.5" rx="2.75" fill="#ffffff"/>
+                        <circle cx="86" cy="27" r="4" fill="#ffffff"/>
+                        <circle cx="38" cy="83" r="6" fill="#ffffff"/>
+                        <circle cx="82" cy="83" r="6" fill="#ffffff"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 통합 검색 창 -->
+            <div class="w-full max-w-2xl relative mb-5 z-20">
+                <div class="flex items-center bg-white text-slate-900 rounded-2xl shadow-2xl shadow-black/25 border border-slate-200/80 px-4 py-1.5 focus-within:ring-4 focus-within:ring-emerald-500/30 transition">
+                    <svg class="w-5 h-5 text-slate-400 mr-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+                    </svg>
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="검색어를 입력하세요 (예: 고양이, 오늘 날씨, 크리스마스 명소...)" 
+                        class="w-full py-3 text-slate-900 text-base bg-transparent focus:outline-none font-normal"
+                        oninput="updateClearButton()"
+                        onkeydown="if(event.key === 'Enter') executeSearch()"
+                    />
+                    <button 
+                        onclick="clearSearch()" 
+                        id="clear-btn"
+                        class="hidden px-2.5 text-slate-400 hover:text-slate-700 text-sm font-medium"
+                        title="검색어 지우기">✕</button>
+                    <button 
+                        onclick="toggleKeyboard()" 
+                        class="p-2 text-slate-400 hover:text-emerald-600 transition mr-1"
+                        title="화상 키보드 열기/닫기">
+                        ⌨️
+                    </button>
+                    <button 
+                        onclick="executeSearch()" 
+                        class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-md transition shrink-0">
+                        검색
+                    </button>
+                </div>
+            </div>
+
+            <!-- 실시간 트렌드 추천 검색어 칩 -->
+            <div class="flex flex-wrap justify-center gap-2 mb-6 max-w-2xl">
+                <button onclick="quickSearch('고양이 특징과 품종')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs sm:text-sm font-medium transition">🐱 고양이</button>
+                <button onclick="quickSearch('서울 오늘 날씨')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs sm:text-sm font-medium transition">☀️ 오늘 날씨</button>
+                <button onclick="quickSearch('크리스마스 겨울 여행지 추천')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs sm:text-sm font-medium transition">🎄 겨울 여행지 추천</button>
+                <button onclick="quickSearch('인공지능 최신 트렌드')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs sm:text-sm font-medium transition">🤖 AI 최신 트렌드</button>
+                <button onclick="quickSearch('맛있는 홈파티 요리 레시피')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs sm:text-sm font-medium transition">🍰 홈파티 레시피</button>
+            </div>
+
+            <!-- 온스크린 가상 키보드 -->
+            <div id="virtual-keyboard-container" class="hidden w-full max-w-2xl bg-slate-900/90 backdrop-blur-xl text-slate-100 rounded-2xl p-4 shadow-2xl border border-white/15 transition-all">
+                <div class="flex items-center justify-between mb-3 px-1">
+                    <span class="text-xs font-medium text-slate-400">
+                        ⌨️ 산타클로 가상 키보드 (마우스 클릭 또는 키보드 직접 입력 가능)
+                    </span>
+                    <button onclick="toggleKeyboard(false)" class="text-xs text-slate-400 hover:text-white">닫기 ✕</button>
+                </div>
+                <div id="keyboard-keys" class="space-y-1.5 select-none"></div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 화면 2: 구글/네이버 스타일 통합 검색 결과 화면 ==================== -->
+        <section id="screen-results" class="hidden w-full flex flex-col">
+            
+            <!-- 상단 고정형 검색 바 -->
+            <div class="w-full flex items-center gap-3 pb-4 mb-4 border-b border-current/10">
+                <button onclick="goHome()" class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-current/15 text-xs sm:text-sm font-semibold shrink-0 transition">
+                    ← 홈
+                </button>
+                <div class="flex-1 flex items-center bg-white text-slate-900 rounded-xl shadow-md border border-slate-200 px-3.5 py-1">
+                    <input 
+                        type="text" 
+                        id="result-search-input" 
+                        class="w-full py-2 text-slate-900 text-sm sm:text-base bg-transparent focus:outline-none"
+                        onkeydown="if(event.key === 'Enter') executeSearchFromResult()"
+                    />
+                    <button onclick="executeSearchFromResult()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition shrink-0">
+                        검색
+                    </button>
+                </div>
+            </div>
+
+            <!-- 포털 다이렉트 검색 바 (구글 / 네이버 / 다음 / 유튜브 / 위키백과 오류 없는 즉시 연결) -->
+            <div class="flex items-center justify-between flex-wrap gap-2.5 mb-5 p-3 rounded-2xl bg-white/10 backdrop-blur-md border border-current/10">
+                <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+                    <span class="px-3 py-1 rounded-lg bg-emerald-600 text-white">통합검색 결과</span>
+                    <span class="opacity-80">검색어: '<strong id="searched-keyword"></strong>'</span>
+                </div>
+                <div class="flex items-center flex-wrap gap-1.5">
+                    <span class="text-[11px] opacity-60 mr-1 hidden sm:inline">포털 바로가기:</span>
+                    <a id="naver-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-[#03C75A] hover:brightness-110 text-white text-xs font-bold shadow-sm transition flex items-center gap-1">
+                        <span>N</span> 네이버 검색
+                    </a>
+                    <a id="google-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-[#4285F4] hover:brightness-110 text-white text-xs font-bold shadow-sm transition flex items-center gap-1">
+                        <span>G</span> 구글 검색
+                    </a>
+                    <a id="youtube-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-[#FF0000] hover:brightness-110 text-white text-xs font-bold shadow-sm transition flex items-center gap-1">
+                        <span>▶</span> 유튜브
+                    </a>
+                    <a id="daum-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-[#3B82F6] hover:brightness-110 text-white text-xs font-bold shadow-sm transition flex items-center gap-1">
+                        <span>D</span> 다음 검색
+                    </a>
+                </div>
+            </div>
+
+            <!-- 로딩 인디케이터 -->
+            <div id="search-loading" class="hidden w-full py-16 flex flex-col items-center justify-center gap-3">
+                <div class="loader"></div>
+                <p class="text-sm opacity-75 font-medium">구글 · 네이버 · 백과사전 데이터를 종합해 풍부한 정보를 수집하고 있습니다...</p>
+            </div>
+
+            <!-- 검색 결과 본문 영역 -->
+            <div id="search-results-body" class="space-y-6">
+                
+                <!-- 1. 심층 지식 스니펫 / AI 종합 리포트 (구글 AI Overview & 네이버 지식백과 스타일) -->
+                <article class="bg-white/95 text-slate-900 rounded-2xl p-6 shadow-xl border border-slate-200/80">
+                    <div class="flex items-center justify-between flex-wrap gap-2 mb-3 pb-2.5 border-b border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-xs font-bold">✨ 심층 지식 요약</span>
+                            <span id="summary-category" class="text-xs text-slate-400 font-medium">통합 백과 · 웹 분석 리포트</span>
+                        </div>
+                        <button onclick="copySummaryText()" class="text-xs text-slate-500 hover:text-emerald-600 font-medium flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition">
+                            📋 전체 요약 복사
+                        </button>
+                    </div>
+                    <div id="ai-summary-content" class="text-sm sm:text-[15px] leading-relaxed text-slate-700 space-y-3 whitespace-pre-line">
+                        <!-- 풍부한 요약 본문이 여기에 렌더링됩니다 -->
+                    </div>
+                </article>
+
+                <!-- 2. 카테고리 필터 탭 & 다중 웹 문서 리스트 (8~12개 이상의 검증된 결과) -->
+                <div>
+                    <div class="flex items-center justify-between flex-wrap gap-2 mb-3 px-1">
+                        <h3 class="text-sm font-bold uppercase tracking-wider opacity-80 flex items-center gap-2">
+                            <span>🌐 통합 웹 문서 및 포털 검색 결과</span>
+                            <span id="result-count-badge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold">0건</span>
+                        </h3>
+                        <!-- 카테고리 필터 버튼 -->
+                        <div id="category-filters" class="flex items-center flex-wrap gap-1.5 text-xs">
+                            <button onclick="filterResults('ALL')" data-cat="ALL" class="cat-filter-btn px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold transition">전체</button>
+                            <button onclick="filterResults('PORTAL')" data-cat="PORTAL" class="cat-filter-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-medium transition">구글·네이버</button>
+                            <button onclick="filterResults('ENCYCLOPEDIA')" data-cat="ENCYCLOPEDIA" class="cat-filter-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-medium transition">백과·지식</button>
+                            <button onclick="filterResults('NEWS')" data-cat="NEWS" class="cat-filter-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-medium transition">뉴스·블로그</button>
+                            <button onclick="filterResults('MEDIA')" data-cat="MEDIA" class="cat-filter-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-medium transition">영상·이미지</button>
+                        </div>
+                    </div>
+
+                    <div id="web-sources-list" class="space-y-3">
+                        <!-- 오류 없는 검증된 웹 링크 카드들이 여기에 렌더링됩니다 -->
+                    </div>
+                </div>
+
+                <!-- 3. 연관 검색어 추천 (구글/네이버 하단 연관 검색어 스타일) -->
+                <div class="bg-white/10 backdrop-blur-md rounded-2xl p-5 border border-current/10">
+                    <h4 class="text-xs font-bold uppercase tracking-wider opacity-70 mb-3">🔍 함께 많이 찾는 연관 검색어</h4>
+                    <div id="related-keywords-list" class="flex flex-wrap gap-2">
+                        <!-- 연관 검색어 칩이 동적으로 생성됩니다 -->
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 하단 푸터 -->
+    <footer class="w-full py-5 px-4 text-center text-xs opacity-65 z-10 border-t border-current/10">
+        <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <p>© 2026 Santa Cloo (산타클로) Search Portal · Designed by 이유화</p>
+            <button onclick="triggerEasterEgg()" class="hover:opacity-100 hover:text-emerald-400 transition cursor-pointer flex items-center gap-1.5">
+                <span>❄️</span>
+                <span>Winter Solstice Edition · v3.0 Pro</span>
+            </button>
+        </div>
+    </footer>
+
+    <!-- ==================== 햄버거(설정) 모달 창 ==================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 text-slate-100 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl p-6 shadow-2xl border border-white/15">
+            <div class="flex items-center justify-between mb-5 pb-3 border-b border-white/10">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <span>⚙️</span> 환경 및 캐롤 설정
+                </h3>
+                <button onclick="toggleSettings(false)" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
+            </div>
+
+            <!-- 크리스마스 캐롤 뮤직 박스 설정 -->
+            <div class="mb-6 p-4 rounded-xl bg-gradient-to-br from-emerald-950/80 to-slate-800/80 border border-emerald-500/30">
+                <div class="flex items-center justify-between mb-3">
+                    <label class="text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                        <span>🎄</span> 크리스마스 캐롤 오르골 설정
+                    </label>
+                    <button onclick="toggleCarolPlay()" id="modal-music-toggle-btn" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                        ▶ 재생하기
+                    </button>
+                </div>
+
+                <!-- 곡 선택 드롭다운 -->
+                <div class="mb-3">
+                    <label for="carol-select" class="block text-[11px] text-slate-300 mb-1">배경 노래 선택</label>
+                    <select id="carol-select" onchange="changeCarolTrack(this.value)" class="w-full px-3 py-2 rounded-lg bg-slate-950/90 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                        <option value="jingle">🔔 징글벨 (Jingle Bells)</option>
+                        <option value="silent">🌙 고요한 밤 거룩한 밤 (Silent Night)</option>
+                        <option value="wish">🎁 We Wish You a Merry Christmas</option>
+                        <option value="deck">❄️ 창밖을 보라 (Deck the Halls)</option>
+                    </select>
+                </div>
+
+                <!-- 오르골/벨 음색 선택 -->
+                <div class="mb-3">
+                    <label class="block text-[11px] text-slate-300 mb-1">악기 음색 스타일</label>
+                    <div class="grid grid-cols-3 gap-1.5 text-xs">
+                        <button type="button" onclick="setCarolTone('musicbox')" data-tone="musicbox" class="tone-btn py-1.5 rounded-lg bg-emerald-600 text-white font-semibold transition">✨ 오르골</button>
+                        <button type="button" onclick="setCarolTone('bell')" data-tone="bell" class="tone-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-medium transition">🔔 크리스탈 벨</button>
+                        <button type="button" onclick="setCarolTone('warm')" data-tone="warm" class="tone-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-medium transition">🎹 따뜻한 피아노</button>
+                    </div>
+                </div>
+
+                <!-- 음량 조절 슬라이더 -->
+                <div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-300 mb-1">
+                        <span>음량 조절</span>
+                        <span id="volume-percent-label">65%</span>
+                    </div>
+                    <input type="range" id="carol-volume" min="0" max="100" value="65" oninput="updateCarolVolume(this.value)" class="w-full accent-emerald-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg">
+                </div>
+            </div>
+
+            <!-- 배경 테마 선택 -->
+            <div class="mb-6">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">배경 테마 설정</label>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button onclick="setTheme('white')" class="p-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold text-xs flex flex-col items-center gap-1.5 hover:ring-2 hover:ring-emerald-400 transition">
+                        <span class="w-5 h-5 rounded-full bg-slate-100 border border-slate-300"></span>
+                        하얀색 (라이트)
+                    </button>
+                    <button onclick="setTheme('green')" class="p-3 rounded-xl border border-emerald-500/40 bg-emerald-950 text-emerald-100 font-semibold text-xs flex flex-col items-center gap-1.5 hover:ring-2 hover:ring-emerald-400 transition">
+                        <span class="w-5 h-5 rounded-full bg-emerald-600"></span>
+                        초록색 (포레스트)
+                    </button>
+                    <button onclick="setTheme('night')" class="p-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-100 font-semibold text-xs flex flex-col items-center gap-1.5 hover:ring-2 hover:ring-emerald-400 transition">
+                        <span class="w-5 h-5 rounded-full bg-slate-800 border border-slate-600"></span>
+                        미드나잇 다크
+                    </button>
+                </div>
+            </div>
+
+            <!-- 효과 및 기능 -->
+            <div class="space-y-2.5 mb-6">
+                <div class="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/10">
+                    <span class="text-sm font-medium">❄️ 배경 눈 내리기 효과</span>
+                    <button id="snow-toggle-btn" onclick="toggleSnow()" class="px-3.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">켜짐</button>
+                </div>
+                <div class="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/10">
+                    <span class="text-sm font-medium">⌨️ 온스크린 가상 키보드</span>
+                    <button onclick="toggleSettings(false); toggleKeyboard(true);" class="px-3.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold">열기</button>
+                </div>
+            </div>
+
+            <button onclick="toggleSettings(false)" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition">
+                닫기
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 숨겨진 이스터에그 모달 ==================== -->
+    <div id="easter-egg-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 text-white w-full max-w-md rounded-2xl p-6 text-center shadow-2xl border border-amber-400/40">
+            <div class="text-4xl mb-3">🌌</div>
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-semibold">HIDDEN EASTER EGG</span>
+            <h3 class="text-xl font-bold mt-2 mb-2">북극성 시크릿 아카이브 발견</h3>
+            <p class="text-sm text-slate-300 leading-relaxed mb-5">
+                축하합니다! 숨겨진 이스터에그를 찾아내셨습니다.<br>
+                구글과 네이버를 포함한 모든 웹 지식을 막힘없이 탐색해 보세요.
+            </p>
+            <div class="flex gap-2">
+                <button onclick="closeEasterEgg(); quickSearch('북극 오로라 관측 명소');" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition">
+                    시크릿 추천 검색하기
+                </button>
+                <button onclick="closeEasterEgg()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-semibold">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 박스 -->
+    <div id="toast-box" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white border border-white/15 px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium shadow-2xl z-50">
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. 전역 상태 변수 및 초기화
+           ========================================================================== */
+        const apiKey = "";
+        let isSnowing = true;
+        let latestSummaryText = "";
+        let currentAllSources = [];
+        let activeCategory = "ALL";
+
+        /* ==========================================================================
+           1-1. 크리스마스 캐롤 뮤직 플레이어 상태 (Tone.js 합성 오르골)
+           ========================================================================== */
+        let isCarolPlaying = false;
+        let currentCarolKey = "jingle";
+        let currentCarolTone = "musicbox";
+        let carolVolumePercent = 65;
+        let carolTimer = null;
+        let carolNoteIndex = 0;
+        let carolSynth = null;
+
+        const CAROL_TRACKS = {
+            jingle: {
+                name: "징글벨 (Jingle Bells)",
+                tempoMs: 260,
+                notes: [
+                    ["E5", 1], ["E5", 1], ["E5", 2],
+                    ["E5", 1], ["E5", 1], ["E5", 2],
+                    ["E5", 1], ["G5", 1], ["C5", 1.5], ["D5", 0.5], ["E5", 3], [null, 1],
+                    ["F5", 1], ["F5", 1], ["F5", 1.5], ["F5", 0.5],
+                    ["F5", 1], ["E5", 1], ["E5", 1], ["E5", 0.5], ["E5", 0.5],
+                    ["E5", 1], ["D5", 1], ["D5", 1], ["E5", 1], ["D5", 2], ["G5", 2]
+                ]
+            },
+            silent: {
+                name: "고요한 밤 거룩한 밤 (Silent Night)",
+                tempoMs: 360,
+                notes: [
+                    ["G4", 1.5], ["A4", 0.5], ["G4", 1], ["E4", 3],
+                    ["G4", 1.5], ["A4", 0.5], ["G4", 1], ["E4", 3],
+                    ["D5", 2], ["D5", 1], ["B4", 3],
+                    ["C5", 2], ["C5", 1], ["G4", 3],
+                    ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", 0.5], ["A4", 1],
+                    ["G4", 1.5], ["A4", 0.5], ["G4", 1], ["E4", 3]
+                ]
+            },
+            wish: {
+                name: "We Wish You a Merry Christmas",
+                tempoMs: 280,
+                notes: [
+                    ["D4", 1], ["G4", 1], ["G4", 0.5], ["A4", 0.5], ["G4", 0.5], ["F#4", 0.5], ["E4", 1], ["E4", 1],
+                    ["E4", 1], ["A4", 1], ["A4", 0.5], ["B4", 0.5], ["A4", 0.5], ["G4", 0.5], ["F#4", 1], ["D4", 1],
+                    ["D4", 1], ["B4", 1], ["B4", 0.5], ["C5", 0.5], ["B4", 0.5], ["A4", 0.5], ["G4", 1], ["E4", 1],
+                    ["D4", 0.5], ["D4", 0.5], ["E4", 1], ["A4", 1], ["F#4", 1], ["G4", 2.5], [null, 0.5]
+                ]
+            },
+            deck: {
+                name: "창밖을 보라 (Deck the Halls)",
+                tempoMs: 250,
+                notes: [
+                    ["G5", 1.5], ["F5", 0.5], ["E5", 1], ["D5", 1], ["C5", 1], ["D5", 1], ["E5", 1], ["C5", 1],
+                    ["D5", 0.5], ["E5", 0.5], ["F5", 0.5], ["D5", 0.5], ["E5", 1.5], ["D5", 0.5], ["C5", 1], ["B4", 1], ["C5", 2],
+                    ["G5", 1.5], ["F5", 0.5], ["E5", 1], ["D5", 1], ["C5", 1], ["D5", 1], ["E5", 1], ["C5", 1],
+                    ["D5", 0.5], ["E5", 0.5], ["F5", 0.5], ["D5", 0.5], ["E5", 1.5], ["D5", 0.5], ["C5", 1], ["B4", 1], ["C5", 2]
+                ]
+            }
+        };
+
+        function initCarolSynth() {
+            if (carolSynth) {
+                carolSynth.dispose();
+            }
+            const configs = {
+                musicbox: {
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.01, decay: 0.45, sustain: 0.05, release: 0.9 }
+                },
+                bell: {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.005, decay: 0.6, sustain: 0.1, release: 1.4 }
+                },
+                warm: {
+                    oscillator: { type: "sine4" },
+                    envelope: { attack: 0.04, decay: 0.35, sustain: 0.2, release: 0.8 }
+                }
+            };
+            carolSynth = new Tone.PolySynth(Tone.Synth, configs[currentCarolTone]).toDestination();
+            applyCarolVolume();
+        }
+
+        function applyCarolVolume() {
+            if (!carolSynth) return;
+            if (carolVolumePercent <= 0) {
+                carolSynth.volume.value = -Infinity;
+            } else {
+                // 0~100%를 자연스러운 데시벨(-36dB ~ -6dB)로 변환
+                carolSynth.volume.value = -36 + (carolVolumePercent / 100) * 30;
+            }
+        }
+
+        function updateCarolUI() {
+            const headerBtn = document.getElementById('header-music-btn');
+            const headerIcon = document.getElementById('header-music-icon');
+            const headerLabel = document.getElementById('header-music-label');
+            const modalBtn = document.getElementById('modal-music-toggle-btn');
+
+            if (isCarolPlaying) {
+                headerBtn.className = 'px-3 py-2 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white border border-emerald-400/50 text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-emerald-950/30 transition';
+                headerIcon.textContent = '🎶';
+                headerLabel.textContent = '캐롤 재생중';
+                if (modalBtn) {
+                    modalBtn.textContent = '⏸ 일시정지';
+                    modalBtn.className = 'px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition';
+                }
+            } else {
+                headerBtn.className = 'px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold flex items-center gap-1.5 transition';
+                headerIcon.textContent = '🎵';
+                headerLabel.textContent = '캐롤 켜기';
+                if (modalBtn) {
+                    modalBtn.textContent = '▶ 재생하기';
+                    modalBtn.className = 'px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition';
+                }
+            }
+        }
+
+        async function toggleCarolPlay() {
+            if (isCarolPlaying) {
+                stopCarol();
+                showToast("크리스마스 캐롤이 일시정지되었습니다.");
+            } else {
+                await startCarol();
+                showToast(`🎄 '${CAROL_TRACKS[currentCarolKey].name}' 재생을 시작합니다.`);
+            }
+        }
+
+        async function startCarol() {
+            try {
+                if (Tone.context.state !== 'running') {
+                    await Tone.start();
+                }
+                if (!carolSynth) {
+                    initCarolSynth();
+                }
+                isCarolPlaying = true;
+                updateCarolUI();
+                scheduleNextCarolNote();
+            } catch (e) {
+                showToast("오디오를 시작하려면 화면을 한 번 클릭한 뒤 다시 눌러주세요.");
+            }
+        }
+
+        function stopCarol() {
+            isCarolPlaying = false;
+            if (carolTimer) {
+                clearTimeout(carolTimer);
+                carolTimer = null;
+            }
+            updateCarolUI();
+        }
+
+        function scheduleNextCarolNote() {
+            if (!isCarolPlaying) return;
+            const track = CAROL_TRACKS[currentCarolKey];
+            const [note, beats] = track.notes[carolNoteIndex % track.notes.length];
+            const durationMs = track.tempoMs * beats;
+
+            if (note && carolSynth) {
+                carolSynth.triggerAttackRelease(note, Math.max(0.15, (durationMs / 1000) * 0.85));
+            }
+
+            carolNoteIndex++;
+            carolTimer = setTimeout(scheduleNextCarolNote, durationMs);
+        }
+
+        function changeCarolTrack(trackKey) {
+            currentCarolKey = trackKey;
+            carolNoteIndex = 0;
+            if (isCarolPlaying) {
+                clearTimeout(carolTimer);
+                scheduleNextCarolNote();
+            }
+            showToast(`곡이 '${CAROL_TRACKS[trackKey].name}'(으)로 변경되었습니다.`);
+        }
+
+        function setCarolTone(toneKey) {
+            currentCarolTone = toneKey;
+            document.querySelectorAll('.tone-btn').forEach(btn => {
+                if (btn.dataset.tone === toneKey) {
+                    btn.className = 'tone-btn py-1.5 rounded-lg bg-emerald-600 text-white font-semibold transition';
+                } else {
+                    btn.className = 'tone-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-medium transition';
+                }
+            });
+            initCarolSynth();
+            const labels = { musicbox: '오르골', bell: '크리스탈 벨', warm: '따뜻한 피아노' };
+            showToast(`악기 음색이 '${labels[toneKey]}'(으)로 설정되었습니다.`);
+        }
+
+        function updateCarolVolume(val) {
+            carolVolumePercent = parseInt(val, 10);
+            document.getElementById('volume-percent-label').textContent = `${carolVolumePercent}%`;
+            applyCarolVolume();
+        }
+
+        /* ==========================================================================
+           2. 페이지 초기화 및 밤하늘 별빛/유틸리티 함수
+           ========================================================================== */
+        window.onload = function() {
+            createStarfield();
+            createSnowflakes();
+            renderVirtualKeyboard();
+            updateClearButton();
+        };
+
+        function createStarfield() {
+            const container = document.getElementById('starfield-container');
+            if (!container) return;
+            container.innerHTML = '';
+            for (let i = 0; i < 55; i++) {
+                const star = document.createElement('span');
+                star.className = 'star-twinkle absolute rounded-full bg-white';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 62 + '%';
+                const size = 1 + Math.random() * 2.2;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.setProperty('--dur', (2.5 + Math.random() * 4) + 's');
+                star.style.setProperty('--delay', (Math.random() * 4) + 's');
+                container.appendChild(star);
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-box');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toast.hideTimeout);
+            toast.hideTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        function copySummaryText() {
+            if (!latestSummaryText) return;
+            const textarea = document.createElement('textarea');
+            textarea.value = latestSummaryText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast("핵심 요약 내용이 클립보드에 복사되었습니다.");
+        }
+
+        function playSubtleChime() {
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const synth = new Tone.PolySynth(Tone.Synth, {
+                    volume: -12,
+                    envelope: { attack: 0.05, decay: 0.3, sustain: 0.1, release: 1.2 }
+                }).toDestination();
+                const now = Tone.now();
+                synth.triggerAttackRelease("E5", "8n", now);
+                synth.triggerAttackRelease("G5", "8n", now + 0.15);
+                synth.triggerAttackRelease("B5", "4n", now + 0.3);
+            } catch (e) {}
+        }
+
+        /* ==========================================================================
+           3. 온스크린 가상 키보드 구현
+           ========================================================================== */
+        const KEYBOARD_ROWS = [
+            ['ㅂ', 'ㅈ', 'ㄷ', 'ㄱ', 'ㅅ', 'ㅛ', 'ㅕ', 'ㅑ', 'ㅐ', 'ㅔ'],
+            ['ㅁ', 'ㄴ', 'ㅇ', 'ㄹ', 'ㅎ', 'ㅗ', 'ㅓ', 'ㅏ', 'ㅣ'],
+            ['ㅋ', 'ㅌ', 'ㅊ', 'ㅍ', 'ㅠ', 'ㅜ', 'ㅡ', '⌫'],
+            ['고양이', '오늘 날씨', '크리스마스', '띄어쓰기', '검색']
+        ];
+
+        function renderVirtualKeyboard() {
+            const container = document.getElementById('keyboard-keys');
+            if (!container) return;
+            container.innerHTML = '';
+
+            KEYBOARD_ROWS.forEach(row => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'flex justify-center gap-1 sm:gap-1.5';
+
+                row.forEach(key => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = key;
+
+                    if (key === '검색') {
+                        btn.className = 'key-btn px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition';
+                        btn.onclick = () => executeSearch();
+                    } else if (key === '띄어쓰기') {
+                        btn.className = 'key-btn flex-1 max-w-[140px] py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white font-medium text-xs sm:text-sm transition';
+                        btn.onclick = () => appendToSearch(' ');
+                    } else if (key === '⌫') {
+                        btn.className = 'key-btn px-3 py-2 rounded-lg bg-rose-500/80 hover:bg-rose-500 text-white font-semibold text-xs sm:text-sm transition';
+                        btn.onclick = () => backspaceSearch();
+                    } else if (key.length > 1) {
+                        btn.className = 'key-btn px-2.5 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 font-medium text-xs transition';
+                        btn.onclick = () => quickSearch(key);
+                    } else {
+                        btn.className = 'key-btn w-8 sm:w-10 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white font-medium text-sm transition';
+                        btn.onclick = () => appendToSearch(key);
+                    }
+
+                    rowDiv.appendChild(btn);
+                });
+                container.appendChild(rowDiv);
+            });
+        }
+
+        function toggleKeyboard(forceState) {
+            const kb = document.getElementById('virtual-keyboard-container');
+            if (!kb) return;
+            if (typeof forceState === 'boolean') {
+                kb.classList.toggle('hidden', !forceState);
+            } else {
+                kb.classList.toggle('hidden');
+            }
+        }
+
+        function appendToSearch(char) {
+            const input = document.getElementById('search-input');
+            input.value += char;
+            input.focus();
+            updateClearButton();
+        }
+
+        function backspaceSearch() {
+            const input = document.getElementById('search-input');
+            input.value = input.value.slice(0, -1);
+            input.focus();
+            updateClearButton();
+        }
+
+        function updateClearButton() {
+            const input = document.getElementById('search-input');
+            const clearBtn = document.getElementById('clear-btn');
+            if (!input || !clearBtn) return;
+            clearBtn.classList.toggle('hidden', input.value.length === 0);
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            input.value = '';
+            input.focus();
+            updateClearButton();
+        }
+
+        /* ==========================================================================
+           4. 안전한 URL 검증 및 오류 방지 헬퍼
+           ========================================================================== */
+        function getSafeUrl(rawUri, query, fallbackTitle) {
+            const encodedQuery = encodeURIComponent(query);
+            // AI 검색 그라운딩에서 반환되는 리다이렉트(vertexaisearch.cloud.google.com)나 불완전한 URL은
+            // 외부 브라우저/아이프레임에서 오류를 유발할 수 있으므로 안전하게 구글 검색이나 정상 도메인으로 변환합니다.
+            if (!rawUri || typeof rawUri !== 'string') {
+                return `https://www.google.com/search?q=${encodedQuery}`;
+            }
+            if (
+                rawUri.includes('vertexaisearch.cloud.google.com') ||
+                rawUri.includes('grounding-api-redirect') ||
+                !rawUri.startsWith('http')
+            ) {
+                const searchTarget = fallbackTitle ? `${query} ${fallbackTitle}` : query;
+                return `https://www.google.com/search?q=${encodeURIComponent(searchTarget)}`;
+            }
+            try {
+                const parsed = new URL(rawUri);
+                return parsed.href;
+            } catch (e) {
+                return `https://www.google.com/search?q=${encodedQuery}`;
+            }
+        }
+
+        /* ==========================================================================
+           5. 구글/네이버 스타일 통합 검색 및 화면 전환 로직
+           ========================================================================== */
+        function goHome() {
+            document.getElementById('screen-results').classList.add('hidden');
+            document.getElementById('screen-home').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function quickSearch(keyword) {
+            document.getElementById('search-input').value = keyword;
+            updateClearButton();
+            executeSearch();
+        }
+
+        function executeSearchFromResult() {
+            const val = document.getElementById('result-search-input').value.trim();
+            if (!val) {
+                showToast("검색어를 입력해 주세요.");
+                return;
+            }
+            document.getElementById('search-input').value = val;
+            executeSearch();
+        }
+
+        async function executeSearch() {
+            const query = document.getElementById('search-input').value.trim();
+            if (!query) {
+                showToast("궁금한 검색어를 입력해 주세요.");
+                document.getElementById('search-input').focus();
+                return;
+            }
+
+            // 화면 전환 (홈 -> 결과)
+            document.getElementById('screen-home').classList.add('hidden');
+            document.getElementById('screen-results').classList.remove('hidden');
+            document.getElementById('result-search-input').value = query;
+            document.getElementById('searched-keyword').textContent = query;
+
+            // 상단 포털 바로가기 링크 업데이트 (100% 오류 없는 공식 검색 엔드포인트)
+            const encoded = encodeURIComponent(query);
+            document.getElementById('naver-direct-link').href = `https://search.naver.com/search.naver?query=${encoded}`;
+            document.getElementById('google-direct-link').href = `https://www.google.com/search?q=${encoded}`;
+            document.getElementById('youtube-direct-link').href = `https://www.youtube.com/results?search_query=${encoded}`;
+            document.getElementById('daum-direct-link').href = `https://search.daum.net/search?q=${encoded}`;
+
+            const loadingEl = document.getElementById('search-loading');
+            const bodyEl = document.getElementById('search-results-body');
+            loadingEl.classList.remove('hidden');
+            bodyEl.classList.add('hidden');
+
+            try {
+                const result = await fetchWebSearchResults(query);
+                renderSearchResults(query, result.summary, result.sources);
+            } catch (err) {
+                const fallback = generateRichPortalResults(query);
+                renderSearchResults(query, fallback.summary, fallback.sources);
+            } finally {
+                loadingEl.classList.add('hidden');
+                bodyEl.classList.remove('hidden');
+            }
+        }
+
+        async function fetchWebSearchResults(query) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{
+                    parts: [{
+                        text: `다음 검색어에 대해 구글 AI Overview 및 네이버 지식백과처럼 아주 풍부하고 체계적인 심층 요약 리포트를 작성해 주세요.
+1. 📌 핵심 정의 및 개요
+2. 🔍 주요 특징 및 세부 분류 (번호나 글머리 기호로 상세 설명)
+3. 💡 실생활 활용 팁 및 흥미로운 사실
+4. 📰 최근 동향 및 핵심 포인트
+각 항목을 알기 쉽고 자세하게 5~7문단 분량으로 작성해 주세요. 검색어: "${query}"`
+                    }]
+                }],
+                tools: [{ google_search: {} }]
+            };
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) throw new Error('API request failed');
+            const data = await response.json();
+            const candidate = data.candidates?.[0];
+            const summary = candidate?.content?.parts?.[0]?.text || "";
+
+            const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+            const apiSources = chunks
+                .filter(c => c.web && c.web.title)
+                .map(c => ({
+                    title: c.web.title,
+                    uri: getSafeUrl(c.web.uri, query, c.web.title),
+                    snippet: `${c.web.title}에서 제공하는 '${query}' 관련 상세 웹 문서 및 심층 정보입니다. 클릭 시 오류 없이 안전하게 연결됩니다.`,
+                    category: 'NEWS',
+                    badge: '웹 문서',
+                    badgeColor: 'bg-teal-100 text-teal-800'
+                }));
+
+            if (!summary) throw new Error('Empty summary');
+
+            // 기본 풍부한 포털/백과 링크 + 실시간 웹 문서를 합쳐서 10개 이상의 풍성한 검색 결과를 제공
+            const basePortalSources = generateRichPortalResults(query).sources;
+            const combinedSources = [...basePortalSources, ...apiSources];
+
+            // 중복 제목 제거
+            const uniqueSources = [];
+            const seenTitles = new Set();
+            for (const item of combinedSources) {
+                if (!seenTitles.has(item.title)) {
+                    seenTitles.add(item.title);
+                    uniqueSources.push(item);
+                }
+            }
+
+            return {
+                summary,
+                sources: uniqueSources
+            };
+        }
+
+        function generateRichPortalResults(query) {
+            const encoded = encodeURIComponent(query);
+            return {
+                summary: `📌 [핵심 개요] '${query}' 통합 지식 리포트\n\n• '${query}'는(은) 다양한 분야에서 폭넓게 활용되고 탐구되는 핵심 주제로, 기초 개념부터 심화 정보까지 다각도로 살펴볼 가치가 있습니다.\n\n🔍 [주요 특징 및 구성 요소]\n• 기본 개념과 원리: '${query}'의 핵심 구조와 작동 방식, 역사적 배경을 이해하면 관련 주제를 훨씬 쉽게 파악할 수 있습니다.\n• 활용 및 적용 분야: 일상생활, 학습, 최신 트렌드 및 실무 환경 등 다양한 영역에서 실질적인 도움을 줍니다.\n\n💡 [더 많은 정보 탐색 가이드]\n• 아래에 준비된 구글, 네이버, 지식백과, 뉴스, 유튜브 바로가기 카드를 클릭하시면 404 오류나 페이지 깨짐 없이 공식 검색 결과 페이지로 즉시 연결되어 수만 건의 방대한 자료를 바로 확인하실 수 있습니다.`,
+                sources: [
+                    {
+                        title: `${query} - 네이버(NAVER) 통합검색 결과 바로가기`,
+                        uri: `https://search.naver.com/search.naver?query=${encoded}`,
+                        snippet: `네이버 블로그, 카페, 지식iN, 뉴스, 쇼핑 등 '${query}'에 대한 국내 최대 규모의 실시간 검색 결과를 오류 없이 바로 확인합니다.`,
+                        category: 'PORTAL',
+                        badge: 'NAVER 통합',
+                        badgeColor: 'bg-green-100 text-green-800'
+                    },
+                    {
+                        title: `${query} - 구글(Google) 글로벌 통합검색 바로가기`,
+                        uri: `https://www.google.com/search?q=${encoded}`,
+                        snippet: `전 세계 웹페이지, 학술 자료, 최신 아티클 등 '${query}'에 관한 방대한 글로벌 검색 결과를 즉시 탐색합니다.`,
+                        category: 'PORTAL',
+                        badge: 'Google 검색',
+                        badgeColor: 'bg-blue-100 text-blue-800'
+                    },
+                    {
+                        title: `${query} - 네이버 지식백과 (전문 백과사전)`,
+                        uri: `https://terms.naver.com/search.naver?query=${encoded}`,
+                        snippet: `두산백과, 한국민족문화대백과 등 검증된 전문 출판사와 기관이 제공하는 '${query}'의 정확한 사전적 정의와 상세 해설입니다.`,
+                        category: 'ENCYCLOPEDIA',
+                        badge: '네이버 지식백과',
+                        badgeColor: 'bg-emerald-100 text-emerald-800'
+                    },
+                    {
+                        title: `${query} - 위키백과 (Wikipedia) 백과사전 문서`,
+                        uri: `https://ko.wikipedia.org/w/index.php?search=${encoded}`,
+                        snippet: `오류 없는 위키백과 통합 검색으로 연결됩니다. '${query}'의 역사, 분류, 주요 개념 및 참고 문헌을 자세히 열람할 수 있습니다.`,
+                        category: 'ENCYCLOPEDIA',
+                        badge: '위키백과',
+                        badgeColor: 'bg-slate-200 text-slate-800'
+                    },
+                    {
+                        title: `${query} - 나무위키 통합 지식 검색`,
+                        uri: `https://namu.wiki/Search?q=${encoded}`,
+                        snippet: `깨진 링크 없이 나무위키 공식 검색으로 바로 이동합니다. '${query}'에 대한 배경 이야기, 세부 항목, 관련 트리비아를 한눈에 봅니다.`,
+                        category: 'ENCYCLOPEDIA',
+                        badge: '나무위키',
+                        badgeColor: 'bg-teal-100 text-teal-800'
+                    },
+                    {
+                        title: `'${query}' 관련 최신 뉴스 및 언론 보도 모음 (구글 뉴스)`,
+                        uri: `https://news.google.com/search?q=${encoded}&hl=ko&gl=KR&ceid=KR:ko`,
+                        snippet: `주요 언론사에서 보도한 '${query}' 관련 최신 속보, 심층 분석 기사 및 트렌드 리포트를 실시간으로 확인합니다.`,
+                        category: 'NEWS',
+                        badge: '실시간 뉴스',
+                        badgeColor: 'bg-indigo-100 text-indigo-800'
+                    },
+                    {
+                        title: `'${query}' 네이버 블로그 · 카페 생생 후기 및 정보`,
+                        uri: `https://search.naver.com/search.naver?where=view&query=${encoded}`,
+                        snippet: `실제 사용자들이 직접 작성한 '${query}' 관련 상세 리뷰, 경험담, 추천 가이드를 네이버 VIEW 탭에서 바로 확인합니다.`,
+                        category: 'NEWS',
+                        badge: '블로그 · 후기',
+                        badgeColor: 'bg-lime-100 text-lime-800'
+                    },
+                    {
+                        title: `'${query}' 유튜브(YouTube) 동영상 강의 및 리뷰`,
+                        uri: `https://www.youtube.com/results?search_query=${encoded}`,
+                        snippet: `'${query}'에 대한 이해하기 쉬운 해설 영상, 리뷰, 다큐멘터리 및 인기 동영상을 유튜브에서 바로 시청합니다.`,
+                        category: 'MEDIA',
+                        badge: 'YouTube 영상',
+                        badgeColor: 'bg-rose-100 text-rose-800'
+                    },
+                    {
+                        title: `'${query}' 고화질 이미지 및 시각 자료 갤러리`,
+                        uri: `https://www.google.com/search?tbm=isch&q=${encoded}`,
+                        snippet: `'${query}'와 관련된 다양한 사진, 인포그래픽, 일러스트 및 시각 자료를 한눈에 모아봅니다.`,
+                        category: 'MEDIA',
+                        badge: '이미지 검색',
+                        badgeColor: 'bg-amber-100 text-amber-800'
+                    }
+                ]
+            };
+        }
+
+        function filterResults(category) {
+            activeCategory = category;
+
+            // 버튼 스타일 업데이트
+            document.querySelectorAll('.cat-filter-btn').forEach(btn => {
+                if (btn.dataset.cat === category) {
+                    btn.className = 'cat-filter-btn px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold transition';
+                } else {
+                    btn.className = 'cat-filter-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-medium transition';
+                }
+            });
+
+            renderFilteredCards();
+        }
+
+        function renderSearchResults(query, summary, sources) {
+            latestSummaryText = summary;
+            document.getElementById('ai-summary-content').textContent = summary;
+            currentAllSources = sources;
+            activeCategory = 'ALL';
+
+            // 필터 버튼 초기화
+            document.querySelectorAll('.cat-filter-btn').forEach(btn => {
+                if (btn.dataset.cat === 'ALL') {
+                    btn.className = 'cat-filter-btn px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold transition';
+                } else {
+                    btn.className = 'cat-filter-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-medium transition';
+                }
+            });
+
+            renderFilteredCards();
+            renderRelatedKeywords(query);
+        }
+
+        function renderFilteredCards() {
+            const listEl = document.getElementById('web-sources-list');
+            listEl.innerHTML = '';
+
+            const filtered = activeCategory === 'ALL'
+                ? currentAllSources
+                : currentAllSources.filter(s => s.category === activeCategory);
+
+            document.getElementById('result-count-badge').textContent = `총 ${filtered.length}건`;
+
+            filtered.forEach(src => {
+                let hostname = 'portal-search.kr';
+                try {
+                    hostname = new URL(src.uri).hostname;
+                } catch (e) {}
+
+                const badgeText = src.badge || '통합 웹문서';
+                const badgeClass = src.badgeColor || 'bg-emerald-100 text-emerald-800';
+
+                const card = document.createElement('a');
+                card.href = src.uri;
+                card.target = '_blank';
+                card.rel = 'noopener noreferrer';
+                card.className = 'block bg-white/95 hover:bg-white text-slate-900 rounded-xl p-4 sm:p-5 shadow-md hover:shadow-xl border border-slate-200/80 transition group';
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 text-xs text-slate-500 mb-1.5">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded font-bold text-[11px] shrink-0 ${badgeClass}">${badgeText}</span>
+                            <span class="truncate text-slate-400">${hostname}</span>
+                        </div>
+                        <span class="text-[11px] text-emerald-600 font-semibold shrink-0 opacity-80 group-hover:opacity-100">바로 이동 ↗</span>
+                    </div>
+                    <h4 class="text-base sm:text-lg font-bold text-blue-700 group-hover:underline mb-1.5 line-clamp-1">
+                        ${src.title}
+                    </h4>
+                    <p class="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                        ${src.snippet}
+                    </p>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        function renderRelatedKeywords(query) {
+            const container = document.getElementById('related-keywords-list');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const suffixes = ['뜻과 유래', '장단점 비교', '최신 뉴스', '추천 순위', '사용법 가이드', '관련 영상'];
+            suffixes.forEach(suffix => {
+                const relatedTerm = `${query} ${suffix}`;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'px-3 py-1.5 rounded-full bg-white/10 hover:bg-emerald-600 hover:text-white border border-current/15 text-xs font-medium transition';
+                btn.textContent = `🔍 ${relatedTerm}`;
+                btn.onclick = () => quickSearch(relatedTerm);
+                container.appendChild(btn);
+            });
+        }
+
+        /* ==========================================================================
+           6. 숨겨진 이스터에그 유지
+           ========================================================================== */
+        function triggerEasterEgg() {
+            playSubtleChime();
+            document.getElementById('easter-egg-modal').classList.remove('hidden');
+        }
+
+        function closeEasterEgg() {
+            document.getElementById('easter-egg-modal').classList.add('hidden');
+        }
+
+        /* ==========================================================================
+           7. 햄버거(설정) 메뉴 및 테마/눈 효과 제어
+           ========================================================================== */
+        function toggleSettings(show) {
+            const modal = document.getElementById('settings-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        function setTheme(themeName) {
+            document.body.classList.remove('theme-white', 'theme-green', 'theme-night');
+            document.body.classList.add(`theme-${themeName}`);
+            const names = { white: '하얀색 (라이트)', green: '초록색 (포레스트)', night: '미드나잇 다크' };
+            showToast(`배경 테마가 '${names[themeName]}'(으)로 변경되었습니다.`);
+        }
+
+        function createSnowflakes() {
+            const container = document.getElementById('snow-container');
+            container.innerHTML = '';
+            const flakes = ['❄', '•', '❅', '✻', '·'];
+            for (let i = 0; i < 42; i++) {
+                const span = document.createElement('span');
+                span.className = 'snowflake';
+                span.textContent = flakes[i % flakes.length];
+                span.style.left = Math.random() * 100 + 'vw';
+                const size = 7 + Math.random() * 13;
+                span.style.fontSize = size + 'px';
+                if (size < 11) {
+                    span.style.filter = 'blur(0.8px)';
+                    span.style.opacity = '0.6';
+                }
+                span.style.animationDuration = (6 + Math.random() * 11) + 's';
+                span.style.animationDelay = (Math.random() * 6) + 's';
+                container.appendChild(span);
+            }
+        }
+
+        function toggleSnow() {
+            isSnowing = !isSnowing;
+            const container = document.getElementById('snow-container');
+            const btn = document.getElementById('snow-toggle-btn');
+            if (isSnowing) {
+                container.classList.remove('hidden');
+                btn.textContent = '켜짐';
+                btn.className = 'px-3.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold';
+            } else {
+                container.classList.add('hidden');
+                btn.textContent = '꺼짐';
+                btn.className = 'px-3.5 py-1 rounded-lg bg-slate-600 text-white text-xs font-semibold';
+            }
+        }
+    </script>
+</body>
+</html>
