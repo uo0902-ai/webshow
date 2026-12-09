@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>눈사람 만들기 - Snowman Make</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 60%, #e0f2fe 100%);
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background 0.6s ease;
+        }
+        .title-font {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 눈 내리는 배경 애니메이션 */
+        .snowflake {
+            position: absolute;
+            top: -15px;
+            color: white;
+            user-select: none;
+            pointer-events: none;
+            z-index: 1;
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            to {
+                transform: translateY(105vh);
+            }
+        }
+        /* 팝업 애니메이션 */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 위에서 아래로 떨어지며 착지하는 눈덩이 애니메이션 */
+        @keyframes dropDown {
+            0% {
+                transform: translateY(-380px) scale(0.95);
+                opacity: 0.7;
+            }
+            75% {
+                transform: translateY(4px) scale(1.06, 0.94);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(0) scale(1, 1);
+                opacity: 1;
+            }
+        }
+        .animate-drop {
+            animation: dropDown 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        /* 점수 텍스트 떠오르기 */
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -45px) scale(1.15); opacity: 0; }
+        }
+        .floating-text {
+            position: absolute;
+            font-family: 'Jua', sans-serif;
+            pointer-events: none;
+            animation: floatUp 0.85s ease-out forwards;
+            z-index: 30;
+        }
+        /* 반짝이는 별 배경 요소 (밤하늘/오로라용) */
+        .star-twinkle {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 2s infinite alternate;
+        }
+        @keyframes twinkle {
+            0% { opacity: 0.2; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1.2); }
+        }
+        /* 스크롤바 숨김 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 화려한 배경 연출용 애니메이션 */
+        @keyframes shootingStar {
+            0% { transform: translate(0, 0) rotate(-35deg) scale(0.5); opacity: 0; }
+            15% { opacity: 1; }
+            70% { opacity: 0.9; }
+            100% { transform: translate(-220px, 160px) rotate(-35deg) scale(1.1); opacity: 0; }
+        }
+        .shooting-star {
+            position: absolute;
+            width: 70px;
+            height: 2px;
+            background: linear-gradient(90deg, #ffffff, rgba(255,255,255,0));
+            border-radius: 9999px;
+            animation: shootingStar 4.5s ease-in-out infinite;
+        }
+        @keyframes auroraWave {
+            0%, 100% { transform: translateX(-6%) skewX(-8deg) scaleY(1); opacity: 0.55; }
+            50% { transform: translateX(6%) skewX(8deg) scaleY(1.15); opacity: 0.85; }
+        }
+        .aurora-ribbon {
+            animation: auroraWave 6s ease-in-out infinite;
+        }
+        @keyframes fireflyGlow {
+            0%, 100% { transform: translate(0, 0) scale(0.8); opacity: 0.3; }
+            50% { transform: translate(8px, -12px) scale(1.3); opacity: 1; }
+        }
+        .firefly {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, #fef08a 0%, #84cc16 60%, transparent 100%);
+            box-shadow: 0 0 10px #fde047, 0 0 18px #a3e635;
+            animation: fireflyGlow 3.2s ease-in-out infinite;
+        }
+        @keyframes sunPulse {
+            0%, 100% { transform: translateX(-50%) scale(1); }
+            50% { transform: translateX(-50%) scale(1.06); }
+        }
+        .sun-glow {
+            animation: sunPulse 4s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body id="main-body" class="w-screen h-screen flex flex-col items-center justify-between relative">
+
+    <!-- 배경 장식 레이어 (별, 오로라 등) -->
+    <div id="bg-decor-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-0"></div>
+
+    <!-- 눈 내리는 효과 컨테이너 -->
+    <div id="snow-container" class="absolute inset-0 pointer-events-none overflow-hidden z-0"></div>
+
+    <!-- 상단 상태 표시바 (높이, 코인, 상점 버튼) -->
+    <header class="w-full max-w-md px-4 pt-4 z-20 flex justify-between items-center gap-2">
+        <!-- 현재 높이 -->
+        <div class="bg-white/90 backdrop-blur-sm px-3.5 py-2 rounded-2xl shadow-md border-2 border-sky-200 flex items-center gap-2">
+            <span class="text-lg">📏</span>
+            <div>
+                <div class="text-[11px] text-slate-500 font-bold leading-tight">현재 높이</div>
+                <div class="title-font text-lg text-sky-600 leading-tight"><span id="height-display">0</span>m</div>
+            </div>
+        </div>
+
+        <!-- 오른쪽: 코인 + BGM 버튼 + 상점 열기 버튼 -->
+        <div class="flex items-center gap-1.5">
+            <div class="bg-white/90 backdrop-blur-sm px-3 py-2 rounded-2xl shadow-md border-2 border-amber-200 flex items-center gap-1.5">
+                <span class="text-lg">🪙</span>
+                <div>
+                    <div class="text-[11px] text-slate-500 font-bold leading-tight">보유 코인</div>
+                    <div class="title-font text-lg text-amber-500 leading-tight"><span id="coin-display">0</span></div>
+                </div>
+            </div>
+
+            <button id="bgm-toggle-btn" class="bg-white/90 hover:bg-white backdrop-blur-sm text-sky-600 p-2.5 rounded-2xl shadow-md border-2 border-sky-200 active:scale-95 transition-transform flex flex-col items-center justify-center" title="배경음악 켜기/끄기">
+                <span id="bgm-icon" class="text-lg leading-none">🎵</span>
+                <span id="bgm-label" class="text-[10px] font-bold mt-0.5 leading-none">BGM</span>
+            </button>
+
+            <button id="header-shop-btn" class="bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white p-2.5 rounded-2xl shadow-md border-2 border-amber-200 active:scale-95 transition-transform flex flex-col items-center justify-center" title="상점 열기">
+                <span class="text-lg leading-none">🛍️</span>
+                <span class="text-[10px] font-bold mt-0.5 leading-none">상점</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 게임 메인 캔버스 영역 (눈사람이 쌓이는 곳) -->
+    <main id="game-area" class="relative w-full max-w-md flex-1 flex flex-col items-center justify-end overflow-hidden z-10 cursor-pointer">
+        
+        <!-- 상단 좌우로 움직이는 다음 눈덩이 미리보기 -->
+        <div id="preview-ball-container" class="absolute top-6 w-full h-16 pointer-events-none hidden">
+            <div id="preview-ball" class="w-12 h-12 bg-white rounded-full shadow-md border-2 border-sky-100 flex flex-col items-center justify-center relative mx-auto">
+                <div class="w-1.5 h-1.5 bg-slate-700 rounded-full mb-1"></div>
+                <div class="w-1.5 h-1.5 bg-slate-700 rounded-full"></div>
+                <span id="preview-ball-label" class="text-[10px] text-sky-600 bg-white/80 px-1.5 rounded-full font-bold absolute -top-5 whitespace-nowrap shadow-sm">눈사람 몸통</span>
+            </div>
+        </div>
+
+        <!-- 떨어지는 아이템 효과 컨테이너 (목도리, 나뭇가지) -->
+        <div id="falling-items-layer" class="absolute inset-0 pointer-events-none z-20"></div>
+
+        <!-- 눈사람 스택 컨테이너 (카메라 이동을 위해 transform 적용) -->
+        <div id="snowman-world" class="w-full flex flex-col items-center justify-end transition-transform duration-300 ease-out pb-4">
+            <!-- 눈사람 몸통들이 아래에서 위로 쌓이는 곳 -->
+            <div id="snowman-stack" class="flex flex-col-reverse items-center">
+                <!-- 기본 바닥 눈덩이 (0개 시작 표시용) -->
+            </div>
+            <!-- 하얀 눈밭 바닥 (배경 테마에 맞춰 색상 변경 가능) -->
+            <div id="ground-mound" class="w-[120%] h-8 bg-white rounded-t-[50%] shadow-inner border-t-4 border-sky-100 -mt-2 transition-colors duration-500"></div>
+        </div>
+
+        <!-- 터치 안내 문구 -->
+        <div id="tap-hint" class="absolute bottom-32 bg-slate-800/70 text-white px-4 py-1.5 rounded-full text-sm font-bold animate-bounce pointer-events-none hidden shadow-md">
+            👆 화면 아무 곳이나 터치해서 쌓기!
+        </div>
+    </main>
+
+    <!-- 하단 타이밍 게이지 바 영역 (조금 위로 올려 터치 편의성 개선) -->
+    <footer class="w-full max-w-md px-4 pb-12 pt-1 z-20">
+        <div class="bg-white/95 backdrop-blur-md p-4 rounded-3xl shadow-xl border-2 border-sky-200">
+            <div class="flex justify-between items-center mb-2 text-xs font-bold">
+                <span class="text-slate-500">타이밍 게이지</span>
+                <div class="flex gap-2">
+                    <span class="text-yellow-600 bg-yellow-100 px-2 py-0.5 rounded-full">노랑: 1개(+5m)</span>
+                    <span class="text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-full">초록: 2개(+10m)</span>
+                </div>
+            </div>
+
+            <!-- 게이지 트랙 -->
+            <div id="timing-bar" class="relative w-full h-12 bg-slate-200 rounded-2xl overflow-hidden border-2 border-slate-300 shadow-inner cursor-pointer">
+                <!-- 빗금 배경 패턴 (실패 영역) -->
+                <div class="absolute inset-0 opacity-20" style="background-image: repeating-linear-gradient(45deg, #64748b 0, #64748b 4px, transparent 4px, transparent 10px);"></div>
+
+                <!-- 성공 영역 (노란색 + 초록색) -->
+                <div id="target-zone" class="absolute top-0 bottom-0 flex transition-all duration-200" style="left: 35%; width: 30%;">
+                    <!-- 왼쪽 노란색 (몸통 1개) -->
+                    <div class="h-full bg-yellow-300 border-l-2 border-yellow-500 flex-1 flex items-center justify-center">
+                        <span class="text-[10px] font-bold text-yellow-800 opacity-70">1개</span>
+                    </div>
+                    <!-- 가운데 초록색 (몸통 2개) -->
+                    <div class="h-full bg-emerald-500 flex-1 flex items-center justify-center shadow-inner">
+                        <span class="text-[10px] font-bold text-white">2개</span>
+                    </div>
+                    <!-- 오른쪽 노란색 (몸통 1개) -->
+                    <div class="h-full bg-yellow-300 border-r-2 border-yellow-500 flex-1 flex items-center justify-center">
+                        <span class="text-[10px] font-bold text-yellow-800 opacity-70">1개</span>
+                    </div>
+                </div>
+
+                <!-- 좌우로 움직이는 빨간 바 -->
+                <div id="moving-cursor" class="absolute top-0 bottom-0 w-3 bg-red-600 rounded-sm shadow-md border border-white z-10" style="left: 0%;"></div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 시작 화면 오버레이 -->
+    <div id="start-modal" class="fixed inset-0 bg-sky-900/40 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border-4 border-sky-200 text-center animate-pop">
+            <!-- 로고 SVG -->
+            <div class="w-24 h-24 mx-auto bg-sky-100 rounded-full flex items-center justify-center mb-3 border-2 border-sky-300 relative">
+                <svg viewBox="0 0 100 100" class="w-20 h-20">
+                    <text x="12" y="28" font-size="14" fill="#38bdf8">❄</text>
+                    <text x="74" y="32" font-size="12" fill="#38bdf8">❄</text>
+                    <text x="15" y="75" font-size="12" fill="#38bdf8">❄</text>
+                    <circle cx="50" cy="68" r="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                    <circle cx="50" cy="63" r="2" fill="#334155"/>
+                    <circle cx="50" cy="72" r="2" fill="#334155"/>
+                    <line x1="30" y1="65" x2="15" y2="52" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>
+                    <line x1="70" y1="65" x2="85" y2="52" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>
+                    <rect x="36" y="47" width="28" height="6" rx="3" fill="#ef4444"/>
+                    <rect x="54" y="50" width="6" height="14" rx="2" fill="#ef4444"/>
+                    <circle cx="50" cy="35" r="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                    <circle cx="45" cy="32" r="2" fill="#1e293b"/>
+                    <circle cx="55" cy="32" r="2" fill="#1e293b"/>
+                    <polygon points="50,35 58,37 50,39" fill="#f97316"/>
+                </svg>
+            </div>
+
+            <h1 class="title-font text-3xl text-slate-800 mb-1">눈사람 만들기</h1>
+            <p class="text-xs text-sky-600 font-bold mb-4">눈이 안 와서 눈사람을 만들 수 없을 때!</p>
+
+            <div class="bg-sky-50 rounded-2xl p-3.5 text-left text-xs text-slate-600 space-y-1.5 mb-5 border border-sky-100">
+                <p>🎯 <b>타이밍 맞추기:</b> 빨간 바가 색칠된 곳에 올 때 터치!</p>
+                <p>🟡 <b>노란색:</b> 눈사람 몸통 1개 (+5m)</p>
+                <p>🟢 <b>초록색:</b> 눈사람 몸통 2개 (+10m)</p>
+                <p>🪙 <b>보상:</b> 100m를 넘을 때마다 <b>100코인</b> 지급!</p>
+                <p>🛍️ <b>상점:</b> 모은 코인으로 <b>배경</b>과 <b>눈사람 스킨</b>을 구매하세요!</p>
+            </div>
+
+            <div class="flex gap-2.5">
+                <button id="start-shop-btn" class="flex-1 py-4 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white title-font text-xl rounded-2xl shadow-lg shadow-amber-200 active:scale-95 transition-transform">
+                    상점 🛍️
+                </button>
+                <button id="start-btn" class="flex-[1.5] py-4 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white title-font text-2xl rounded-2xl shadow-lg shadow-sky-300 active:scale-95 transition-transform">
+                    시작하기 ⛄
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 게임 종료 화면 오버레이 -->
+    <div id="gameover-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border-4 border-sky-200 text-center animate-pop">
+            <div class="inline-block bg-red-100 text-red-600 text-xs font-bold px-3 py-1 rounded-full mb-2">
+                타이밍 실패! 눈사람 쌓기 종료
+            </div>
+            <h2 class="title-font text-3xl text-slate-800 mb-4">최종 눈사람 결과</h2>
+
+            <!-- 쌓인 눈사람 전체 축소 프리뷰 -->
+            <div id="result-preview-box" class="bg-gradient-to-b from-sky-200 to-sky-50 rounded-2xl p-4 mb-4 border-2 border-sky-200 flex items-center justify-center gap-6 h-52 relative overflow-hidden">
+                <!-- 왼쪽 높이 측정선 -->
+                <div class="h-40 flex flex-col items-center justify-between text-slate-700 font-bold text-sm z-10">
+                    <div class="w-4 h-0.5 bg-current"></div>
+                    <div class="w-0.5 flex-1 bg-current relative flex items-center">
+                        <span id="result-height-label" class="ml-2 bg-white/90 px-2 py-0.5 rounded-lg text-sky-700 title-font text-lg shadow-sm whitespace-nowrap">0m</span>
+                    </div>
+                    <div class="w-4 h-0.5 bg-current"></div>
+                </div>
+
+                <!-- 오른쪽 완성된 눈사람 미니 프리뷰 -->
+                <div id="result-snowman-preview" class="h-40 flex flex-col-reverse items-center justify-start overflow-hidden pt-2 z-10">
+                    <!-- JS로 동적 생성 -->
+                </div>
+            </div>
+
+            <!-- 점수 및 코인 요약 -->
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                    <div class="text-xs text-slate-500 font-bold">쌓은 몸통</div>
+                    <div class="title-font text-xl text-slate-800"><span id="result-count">0</span>개</div>
+                </div>
+                <div class="bg-amber-50 p-3 rounded-2xl border border-amber-200">
+                    <div class="text-xs text-amber-600 font-bold">보유 코인</div>
+                    <div class="title-font text-xl text-amber-500"><span id="result-coins">0</span> 🪙</div>
+                </div>
+            </div>
+
+            <div class="flex gap-2.5">
+                <button id="gameover-shop-btn" class="flex-1 py-3.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white title-font text-lg rounded-2xl shadow-lg shadow-amber-200 active:scale-95 transition-transform">
+                    상점 🛍️
+                </button>
+                <button id="restart-btn" class="flex-[1.5] py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white title-font text-xl rounded-2xl shadow-lg shadow-emerald-200 active:scale-95 transition-transform">
+                    다시 만들기 🔄
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 상점 모달 (배경 & 눈사람 스킨 구매/장착) -->
+    <div id="shop-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border-4 border-amber-200 flex flex-col max-h-[85vh] animate-pop">
+            <!-- 상점 헤더 -->
+            <div class="flex justify-between items-center mb-3 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🛍️</span>
+                    <h2 class="title-font text-2xl text-slate-800">눈사람 상점</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="bg-amber-100 px-3 py-1 rounded-full border border-amber-300 flex items-center gap-1">
+                        <span>🪙</span>
+                        <span id="shop-coin-display" class="title-font text-amber-600 text-lg">0</span>
+                    </div>
+                    <button id="close-shop-btn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- 탭 메뉴 (눈사람 종류 / 배경 테마) -->
+            <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl mb-4">
+                <button id="tab-snowmen" class="py-2 rounded-xl title-font text-base bg-white text-sky-600 shadow-sm transition-all">
+                    ⛄ 눈사람 종류 (6종)
+                </button>
+                <button id="tab-backgrounds" class="py-2 rounded-xl title-font text-base text-slate-500 hover:text-slate-700 transition-all">
+                    🖼️ 배경 테마 (6종)
+                </button>
+            </div>
+
+            <!-- 상점 알림 토스트 (잔액 부족 / 구매 완료 등) -->
+            <div id="shop-toast" class="hidden mb-3 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all"></div>
+
+            <!-- 아이템 리스트 컨테이너 -->
+            <div id="shop-items-container" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 pr-1">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+
+            <!-- 하단 닫기 버튼 -->
+            <button id="shop-done-btn" class="mt-4 w-full py-3 bg-slate-800 hover:bg-slate-900 text-white title-font text-lg rounded-2xl active:scale-95 transition-transform">
+                적용하고 돌아가기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 상점 데이터 (눈사람 6종 & 배경 6종)
+        // ==========================================
+        const SNOWMEN = [
+            {
+                id: 'classic',
+                name: '기본 눈사람',
+                price: 0,
+                desc: '새하얀 눈으로 빚은 클래식 눈사람',
+                ballClass: 'bg-white border-sky-100',
+                buttonClass: 'bg-slate-700',
+                previewBg: 'bg-sky-100',
+                hatHtml: '',
+                faceExtraHtml: ''
+            },
+            {
+                id: 'gentleman',
+                name: '신사 눈사람',
+                price: 100,
+                desc: '멋진 중절모와 단안경을 쓴 겨울 신사',
+                ballClass: 'bg-white border-slate-200',
+                buttonClass: 'bg-slate-900',
+                previewBg: 'bg-slate-200',
+                hatHtml: '<div class="absolute -top-3.5 w-7 h-3.5 bg-slate-800 rounded-t-sm border-b-2 border-amber-400"><div class="w-10 h-1 bg-slate-800 rounded-full -ml-1.5 mt-3"></div></div>',
+                faceExtraHtml: '<div class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full border border-amber-500"></div>'
+            },
+            {
+                id: 'santa',
+                name: '산타 눈사람',
+                price: 150,
+                desc: '빨간 산타 모자를 쓴 크리스마스 요정',
+                ballClass: 'bg-white border-red-100',
+                buttonClass: 'bg-red-600',
+                previewBg: 'bg-red-100',
+                hatHtml: '<div class="absolute -top-3 w-0 h-0 border-l-[12px] border-l-transparent border-r-[12px] border-r-transparent border-b-[14px] border-b-red-600"><div class="w-6 h-1.5 bg-white rounded-full -ml-3 mt-3"></div><div class="w-2 h-2 bg-white rounded-full -ml-1 -mt-4"></div></div>',
+                faceExtraHtml: '<div class="absolute top-3.5 flex gap-3.5"><span class="w-1.5 h-1 bg-pink-300 rounded-full"></span><span class="w-1.5 h-1 bg-pink-300 rounded-full"></span></div>'
+            },
+            {
+                id: 'choco',
+                name: '초코 쿠키 눈사람',
+                price: 200,
+                desc: '달콤한 초코 반죽과 핑크 캔디 단추',
+                ballClass: 'bg-amber-800 border-amber-950',
+                buttonClass: 'bg-pink-400',
+                previewBg: 'bg-amber-100',
+                hatHtml: '<div class="absolute -top-1.5 w-8 h-2.5 bg-white rounded-full shadow-sm"></div>',
+                faceExtraHtml: ''
+            },
+            {
+                id: 'ninja',
+                name: '닌자 눈사람',
+                price: 250,
+                desc: '붉은 머리띠를 두른 날렵한 그림자 닌자',
+                ballClass: 'bg-slate-800 border-slate-950',
+                buttonClass: 'bg-red-500',
+                previewBg: 'bg-slate-300',
+                hatHtml: '<div class="absolute top-1 w-full h-1.5 bg-red-600"></div>',
+                faceExtraHtml: ''
+            },
+            {
+                id: 'golden',
+                name: '황금 왕관 눈사람',
+                price: 350,
+                desc: '찬란한 황금빛 몸체와 빛나는 왕관',
+                ballClass: 'bg-gradient-to-br from-yellow-200 via-amber-300 to-yellow-500 border-amber-600',
+                buttonClass: 'bg-amber-900',
+                previewBg: 'bg-amber-100',
+                hatHtml: '<div class="absolute -top-3 text-xs leading-none">👑</div>',
+                faceExtraHtml: ''
+            }
+        ];
+
+        const BACKGROUNDS = [
+            {
+                id: 'winter_sky',
+                name: '맑은 겨울 하늘',
+                price: 0,
+                desc: '눈 덮인 산과 뭉게구름이 떠 있는 기본 겨울 풍경',
+                gradient: 'linear-gradient(180deg, #7dd3fc 0%, #bae6fd 60%, #e0f2fe 100%)',
+                groundClass: 'bg-white border-sky-100',
+                snowColor: '#ffffff',
+                decorType: 'winter_hills',
+                previewStyle: 'background: linear-gradient(180deg, #7dd3fc, #e0f2fe);'
+            },
+            {
+                id: 'sunset_village',
+                name: '노을 지는 마을',
+                price: 100,
+                desc: '붉은 노을 아래 따뜻한 불빛이 켜진 아기자기한 마을',
+                gradient: 'linear-gradient(180deg, #fb7185 0%, #fdba74 55%, #fef08a 100%)',
+                groundClass: 'bg-orange-50 border-orange-200',
+                snowColor: '#fff7ed',
+                decorType: 'sunset_village',
+                previewStyle: 'background: linear-gradient(180deg, #fb7185, #fdba74);'
+            },
+            {
+                id: 'clock_tower',
+                name: '밤에 빛나는 시계탑',
+                price: 200,
+                desc: '초승달과 별빛 아래 황금빛 문자판이 빛나는 시계탑',
+                gradient: 'linear-gradient(180deg, #0f172a 0%, #1e1b4b 60%, #312e81 100%)',
+                groundClass: 'bg-indigo-100 border-indigo-300',
+                snowColor: '#e0e7ff',
+                decorType: 'clock_tower',
+                previewStyle: 'background: linear-gradient(180deg, #0f172a, #312e81);'
+            },
+            {
+                id: 'emerald_jungle',
+                name: '신비한 초록 정글',
+                price: 250,
+                desc: '울창한 야자수와 반딧불이 춤추는 초록빛 정글',
+                gradient: 'linear-gradient(180deg, #064e3b 0%, #059669 55%, #6ee7b7 100%)',
+                groundClass: 'bg-emerald-100 border-emerald-300',
+                snowColor: '#fef08a',
+                decorType: 'jungle',
+                previewStyle: 'background: linear-gradient(180deg, #064e3b, #10b981);'
+            },
+            {
+                id: 'aurora_borealis',
+                name: '신비로운 오로라',
+                price: 300,
+                desc: '극지방 밤하늘을 수놓는 에메랄드빛 오로라와 빙산',
+                gradient: 'linear-gradient(180deg, #022c22 0%, #065f46 50%, #115e59 100%)',
+                groundClass: 'bg-teal-100 border-teal-300',
+                snowColor: '#ccfbf1',
+                decorType: 'aurora',
+                previewStyle: 'background: linear-gradient(180deg, #022c22, #0d9488);'
+            },
+            {
+                id: 'cherry_blossom',
+                name: '봄날의 벚꽃 정원',
+                price: 400,
+                desc: '분홍빛 벚꽃잎이 흩날리는 화사한 봄의 정원',
+                gradient: 'linear-gradient(180deg, #fbcfe8 0%, #fce7f3 60%, #fff1f2 100%)',
+                groundClass: 'bg-pink-50 border-pink-200',
+                snowColor: '#f472b6',
+                decorType: 'cherry_garden',
+                previewStyle: 'background: linear-gradient(180deg, #f9a8d4, #fff1f2);'
+            }
+        ];
+
+        // ==========================================
+        // 2. 게임 및 상점 상태 변수 + DOM 참조
+        // ==========================================
+        let isPlaying = false;
+        let isEnding = false;
+        let bodyCount = 0;
+        let hasHeadDropped = false;
+        let totalCoins = 0;
+        let lastRewardMilestone = 0;
+
+        let cursorPos = 0;
+        let direction = 1;
+        let baseSpeed = 1.1;
+        let currentSpeed = 1.1;
+        let targetLeft = 34;
+        let targetWidth = 32;
+        let animationFrameId = null;
+
+        let hasScarf = false;
+        let hasArms = false;
+        let scarfColor = '#ef4444';
+
+        // 상점 해금 및 장착 상태
+        let unlockedSnowmen = ['classic'];
+        let equippedSnowmanId = 'classic';
+        let unlockedBgs = ['winter_sky'];
+        let equippedBgId = 'winter_sky';
+        let currentShopTab = 'snowmen';
+
+        // DOM 요소 참조
+        const mainBody = document.getElementById('main-body');
+        const bgDecorLayer = document.getElementById('bg-decor-layer');
+        const groundMound = document.getElementById('ground-mound');
+        const startModal = document.getElementById('start-modal');
+        const gameoverModal = document.getElementById('gameover-modal');
+        const shopModal = document.getElementById('shop-modal');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const gameArea = document.getElementById('game-area');
+        const timingBar = document.getElementById('timing-bar');
+        const movingCursor = document.getElementById('moving-cursor');
+        const targetZone = document.getElementById('target-zone');
+        const snowmanStack = document.getElementById('snowman-stack');
+        const snowmanWorld = document.getElementById('snowman-world');
+        const heightDisplay = document.getElementById('height-display');
+        const coinDisplay = document.getElementById('coin-display');
+        const shopCoinDisplay = document.getElementById('shop-coin-display');
+        const tapHint = document.getElementById('tap-hint');
+        const previewBallContainer = document.getElementById('preview-ball-container');
+        const previewBall = document.getElementById('preview-ball');
+        const fallingItemsLayer = document.getElementById('falling-items-layer');
+
+        // ==========================================
+        // 3. Web Audio API 효과음 & Last Christmas BGM
+        // ==========================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let isBgmEnabled = true;
+        let bgmPlaying = false;
+        let bgmTimer = null;
+        let bgmStep = 0;
+
+        // Last Christmas 후렴구 멜로디 (음정 주파수 Hz, 박자 길이 16분음표 단위)
+        const LAST_CHRISTMAS_NOTES = [
+            // "Last Christmas I gave you my heart"
+            { f: 659.25, d: 3 }, { f: 659.25, d: 1 }, { f: 587.33, d: 3 }, { f: 440.00, d: 1 },
+            { f: 659.25, d: 1 }, { f: 659.25, d: 1 }, { f: 739.99, d: 1 }, { f: 587.33, d: 5 },
+            // "But the very next day you gave it away"
+            { f: 587.33, d: 1 }, { f: 587.33, d: 1 }, { f: 659.25, d: 1 }, { f: 739.99, d: 2 },
+            { f: 587.33, d: 1 }, { f: 587.33, d: 1 }, { f: 659.25, d: 1 }, { f: 739.99, d: 1 },
+            { f: 659.25, d: 1 }, { f: 587.33, d: 2 }, { f: 554.37, d: 1 }, { f: 587.33, d: 3 },
+            // "This year, to save me from tears"
+            { f: 739.99, d: 3 }, { f: 659.25, d: 3 }, { f: 0, d: 2 },
+            { f: 739.99, d: 1 }, { f: 739.99, d: 1 }, { f: 659.25, d: 1 }, { f: 587.33, d: 1 },
+            { f: 554.37, d: 2 }, { f: 587.33, d: 2 },
+            // "I'll give it to someone special"
+            { f: 493.88, d: 1 }, { f: 554.37, d: 1 }, { f: 587.33, d: 1 }, { f: 554.37, d: 1 },
+            { f: 587.33, d: 2 }, { f: 659.25, d: 2 }, { f: 554.37, d: 3 }, { f: 493.88, d: 3 }, { f: 0, d: 2 }
+        ];
+
+        function playBgmNote(freq, durationSec) {
+            if (!isBgmEnabled || freq <= 0) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const now = audioCtx.currentTime;
+            // 따뜻한 오르골/일렉트릭 피아노 느낌의 하모닉 신스
+            const osc = audioCtx.createOscillator();
+            const subOsc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            subOsc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            subOsc.frequency.setValueAtTime(freq * 0.5, now); // 한 옥타브 아래 베이스 보강
+
+            osc.connect(gain);
+            subOsc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.09, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec * 0.95);
+
+            osc.start(now);
+            subOsc.start(now);
+            osc.stop(now + durationSec);
+            subOsc.stop(now + durationSec);
+        }
+
+        function scheduleNextBgmStep() {
+            if (!bgmPlaying || !isBgmEnabled) return;
+
+            const note = LAST_CHRISTMAS_NOTES[bgmStep];
+            const sixteenthMs = 140; // 약 107 BPM (원곡 템포)
+            const durationMs = note.d * sixteenthMs;
+
+            playBgmNote(note.f, durationMs / 1000);
+
+            bgmStep = (bgmStep + 1) % LAST_CHRISTMAS_NOTES.length;
+            bgmTimer = setTimeout(scheduleNextBgmStep, durationMs);
+        }
+
+        function startBgm() {
+            if (!isBgmEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            if (bgmPlaying) return;
+            bgmPlaying = true;
+            scheduleNextBgmStep();
+        }
+
+        function stopBgm() {
+            bgmPlaying = false;
+            if (bgmTimer) {
+                clearTimeout(bgmTimer);
+                bgmTimer = null;
+            }
+        }
+
+        function toggleBgm(e) {
+            if (e) e.stopPropagation();
+            isBgmEnabled = !isBgmEnabled;
+            const icon = document.getElementById('bgm-icon');
+            const label = document.getElementById('bgm-label');
+            const btn = document.getElementById('bgm-toggle-btn');
+
+            if (isBgmEnabled) {
+                icon.textContent = '🎵';
+                label.textContent = 'ON';
+                btn.classList.remove('opacity-60', 'text-slate-400');
+                btn.classList.add('text-sky-600');
+                startBgm();
+            } else {
+                icon.textContent = '🔇';
+                label.textContent = 'OFF';
+                btn.classList.add('opacity-60', 'text-slate-400');
+                btn.classList.remove('text-sky-600');
+                stopBgm();
+            }
+        }
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+            if (type === 'good') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.1);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'perfect') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(587.33, now);
+                osc.frequency.setValueAtTime(880, now + 0.08);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            } else if (type === 'coin' || type === 'buy') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(987.77, now);
+                osc.frequency.setValueAtTime(1318.51, now + 0.08);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            } else if (type === 'fail') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.linearRampToValueAtTime(110, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+        }
+
+        // ==========================================
+        // 4. 배경 테마 적용 및 눈/꽃잎 효과
+        // ==========================================
+        function getEquippedBg() {
+            return BACKGROUNDS.find(b => b.id === equippedBgId) || BACKGROUNDS[0];
+        }
+
+        function getEquippedSnowman() {
+            return SNOWMEN.find(s => s.id === equippedSnowmanId) || SNOWMEN[0];
+        }
+
+        function applyBackgroundTheme() {
+            const bg = getEquippedBg();
+            mainBody.style.background = bg.gradient;
+            groundMound.className = `w-[120%] h-8 rounded-t-[50%] shadow-inner border-t-4 -mt-2 transition-colors duration-500 ${bg.groundClass}`;
+
+            // 배경 특수 장식(마을, 시계탑, 정글, 산, 정자 등) 렌더링
+            bgDecorLayer.innerHTML = '';
+
+            // 1. 밤하늘/오로라 반짝이는 별 효과
+            if (bg.decorType === 'clock_tower' || bg.decorType === 'aurora') {
+                for (let i = 0; i < 32; i++) {
+                    const star = document.createElement('div');
+                    star.className = 'star-twinkle';
+                    const size = Math.random() * 3 + 1.5;
+                    star.style.width = size + 'px';
+                    star.style.height = size + 'px';
+                    star.style.left = Math.random() * 100 + 'vw';
+                    star.style.top = Math.random() * 55 + 'vh';
+                    star.style.animationDelay = (Math.random() * 2) + 's';
+                    bgDecorLayer.appendChild(star);
+                }
+            }
+
+            // 2. 테마별 풍경 일러스트 컨테이너 (화면 전체 너비로 확장)
+            const scenery = document.createElement('div');
+            scenery.className = 'w-full h-full relative overflow-hidden';
+
+            if (bg.decorType === 'winter_hills') {
+                scenery.innerHTML = `
+                    <!-- 상단 반짝이는 다이아몬드 눈빛 & 햇살 광채 -->
+                    <div class="w-40 h-40 rounded-full bg-white/40 blur-2xl absolute top-10 right-6"></div>
+                    <div class="text-white/90 text-xl absolute top-24 right-14 animate-pulse">✦</div>
+                    <div class="text-sky-100 text-sm absolute top-36 left-12 animate-pulse" style="animation-delay:0.8s;">✦</div>
+                    <!-- 둥실둥실 입체 구름 -->
+                    <div class="absolute top-20 left-5 opacity-90 drop-shadow-sm">
+                        <div class="w-24 h-8 bg-white rounded-full relative">
+                            <div class="w-11 h-11 bg-white rounded-full absolute -top-5 left-3"></div>
+                            <div class="w-9 h-9 bg-white rounded-full absolute -top-3 right-3"></div>
+                        </div>
+                    </div>
+                    <div class="absolute top-32 right-6 opacity-80 scale-90">
+                        <div class="w-24 h-8 bg-white rounded-full relative">
+                            <div class="w-11 h-11 bg-white rounded-full absolute -top-5 left-4"></div>
+                            <div class="w-8 h-8 bg-white rounded-full absolute -top-2 right-2"></div>
+                        </div>
+                    </div>
+                    <!-- 하단 눈 덮인 웅장한 산맥 + 아늑한 통나무 오두막 + 침엽수 숲 -->
+                    <svg viewBox="0 0 400 250" class="absolute bottom-24 left-0 w-full h-64" preserveAspectRatio="none">
+                        <!-- 먼 산맥 -->
+                        <polygon points="-20,250 75,95 175,250" fill="#bae6fd"/>
+                        <polygon points="75,95 48,136 67,130 77,142 91,128 103,136" fill="#ffffff"/>
+                        <polygon points="125,250 255,65 385,250" fill="#7dd3fc"/>
+                        <polygon points="255,65 220,112 242,105 256,118 273,103 288,112" fill="#ffffff"/>
+                        <polygon points="280,250 365,115 430,250" fill="#bae6fd"/>
+                        <polygon points="365,115 344,148 365,142 384,150" fill="#ffffff"/>
+                        <!-- 언덕 능선 -->
+                        <path d="M0,210 Q130,180 260,205 T400,195 L400,250 L0,250 Z" fill="#e0f2fe"/>
+                        <!-- 아늑한 눈 덮인 통나무 오두막 -->
+                        <rect x="65" y="182" width="38" height="28" rx="2" fill="#78350f"/>
+                        <polygon points="58,183 84,162 110,183" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                        <rect x="73" y="191" width="9" height="9" rx="1" fill="#fde047"/>
+                        <rect x="87" y="191" width="9" height="9" rx="1" fill="#fde047"/>
+                        <!-- 오른쪽 통나무 오두막 추가 -->
+                        <rect x="275" y="186" width="34" height="24" rx="2" fill="#78350f"/>
+                        <polygon points="269,187 292,168 315,187" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                        <rect x="282" y="194" width="8" height="8" rx="1" fill="#fde047"/>
+                        <rect x="294" y="194" width="8" height="8" rx="1" fill="#fde047"/>
+                        <!-- 눈 쌓인 전나무 숲 (화면 전체 분포) -->
+                        <g>
+                            <polygon points="15,228 28,182 41,228" fill="#0369a1"/>
+                            <polygon points="18,200 28,166 38,200" fill="#0284c7"/>
+                            <polygon points="23,182 28,166 33,182" fill="#ffffff"/>
+
+                            <polygon points="118,225 130,186 142,225" fill="#0369a1"/>
+                            <polygon points="124,200 130,186 136,200" fill="#ffffff"/>
+
+                            <polygon points="235,225 248,185 261,225" fill="#0369a1"/>
+                            <polygon points="242,200 248,185 254,200" fill="#ffffff"/>
+
+                            <polygon points="318,225 335,172 352,225" fill="#0369a1"/>
+                            <polygon points="322,195 335,156 348,195" fill="#0284c7"/>
+                            <polygon points="329,172 335,156 341,172" fill="#ffffff"/>
+
+                            <polygon points="358,230 374,184 390,230" fill="#0369a1"/>
+                            <polygon points="367,200 374,184 381,200" fill="#ffffff"/>
+                        </g>
+                    </svg>
+                `;
+            } else if (bg.decorType === 'sunset_village') {
+                scenery.innerHTML = `
+                    <!-- 지는 황금빛 대형 태양 & 후광 -->
+                    <div class="w-40 h-40 rounded-full bg-amber-200/90 absolute bottom-44 left-1/2 sun-glow shadow-[0_0_70px_#fde047,0_0_110px_#fb923c]"></div>
+                    <!-- 노을 구름띠 -->
+                    <div class="w-44 h-4 rounded-full bg-rose-200/45 blur-sm absolute top-28 left-6"></div>
+                    <div class="w-36 h-3.5 rounded-full bg-amber-100/50 blur-sm absolute top-36 right-8"></div>
+                    <!-- 노을 지는 마을 실루엣 & 반짝이는 마을 불빛 + 가로등 -->
+                    <svg viewBox="0 0 400 260" class="absolute bottom-24 left-0 w-full h-64" preserveAspectRatio="none">
+                        <!-- 다층 언덕 -->
+                        <path d="M0,185 Q110,145 230,180 T400,165 L400,260 L0,260 Z" fill="#9a3412" opacity="0.7"/>
+                        <path d="M0,205 Q160,175 300,200 T400,190 L400,260 L0,260 Z" fill="#7c2d12"/>
+                        <!-- 왼쪽 마을 교회/시계 지붕 & 집 -->
+                        <rect x="24" y="162" width="48" height="46" fill="#431407"/>
+                        <polygon points="18,162 48,132 78,162" fill="#7f1d1d"/>
+                        <rect x="58" y="135" width="8" height="18" fill="#431407"/>
+                        <!-- 모락모락 굴뚝 연기 -->
+                        <circle cx="62" cy="124" r="4.5" fill="#fed7aa" opacity="0.75"/>
+                        <circle cx="67" cy="112" r="6" fill="#fed7aa" opacity="0.5"/>
+                        <circle cx="61" cy="98" r="7.5" fill="#fed7aa" opacity="0.3"/>
+                        <!-- 따뜻한 창문 불빛 -->
+                        <rect x="33" y="173" width="12" height="12" rx="1.5" fill="#fde047"/>
+                        <rect x="51" y="173" width="12" height="12" rx="1.5" fill="#fde047"/>
+
+                        <!-- 가로등 불빛 -->
+                        <line x1="96" y1="205" x2="96" y2="178" stroke="#431407" stroke-width="2.5"/>
+                        <circle cx="96" cy="176" r="4" fill="#fef08a"/>
+                        <circle cx="96" cy="176" r="9" fill="#fde047" opacity="0.35"/>
+
+                        <!-- 중앙 부근 작은 마을 집들 추가 (화면 전체 채움) -->
+                        <rect x="122" y="178" width="32" height="30" fill="#581c0c"/>
+                        <polygon points="118,178 138,158 158,178" fill="#991b1b"/>
+                        <rect x="133" y="186" width="10" height="10" rx="1.5" fill="#fde047"/>
+
+                        <rect x="224" y="176" width="32" height="32" fill="#431407"/>
+                        <polygon points="220,176 240,155 260,176" fill="#7f1d1d"/>
+                        <rect x="235" y="185" width="10" height="10" rx="1.5" fill="#fef08a"/>
+
+                        <!-- 오른쪽 마을 집들 -->
+                        <rect x="262" y="172" width="36" height="34" fill="#581c0c"/>
+                        <polygon points="258,172 280,150 302,172" fill="#991b1b"/>
+                        <rect x="274" y="180" width="11" height="11" rx="1.5" fill="#fde047"/>
+
+                        <rect x="304" y="152" width="56" height="54" fill="#431407"/>
+                        <polygon points="296,152 332,120 368,152" fill="#7f1d1d"/>
+                        <rect x="315" y="164" width="13" height="13" rx="1.5" fill="#fef08a"/>
+                        <rect x="336" y="164" width="13" height="13" rx="1.5" fill="#fef08a"/>
+                        <rect x="326" y="185" width="12" height="21" rx="1" fill="#78350f"/>
+
+                        <!-- 날아가는 저녁 새 떼 -->
+                        <path d="M135,105 Q140,100 145,105 Q150,100 155,105" fill="none" stroke="#7c2d12" stroke-width="1.8"/>
+                        <path d="M162,95 Q166,91 170,95 Q174,91 178,95" fill="none" stroke="#7c2d12" stroke-width="1.5"/>
+                    </svg>
+                `;
+            } else if (bg.decorType === 'clock_tower') {
+                scenery.innerHTML = `
+                    <!-- 밤하늘 유성(별똥별) -->
+                    <div class="shooting-star" style="top: 14%; right: 10%;"></div>
+                    <div class="shooting-star" style="top: 24%; right: 32%; animation-delay: 2.2s;"></div>
+                    <div class="shooting-star" style="top: 18%; left: 30%; animation-delay: 1.1s;"></div>
+                    <!-- 밝게 빛나는 초승달 & 은은한 달무리 -->
+                    <div class="w-24 h-24 rounded-full bg-amber-200/15 blur-xl absolute top-20 right-6"></div>
+                    <div class="w-16 h-16 rounded-full bg-amber-100 shadow-[0_0_35px_#fef08a] absolute top-24 right-10">
+                        <div class="w-14 h-14 rounded-full bg-[#16193b] absolute -top-2 -left-2"></div>
+                    </div>
+                    <!-- 밤에 황금빛으로 빛나는 웅장한 시계탑 & 화면 전체 도시 성곽 -->
+                    <svg viewBox="0 0 400 290" class="absolute bottom-24 left-0 w-full h-72" preserveAspectRatio="none">
+                        <!-- 좌우 고딕풍 첨탑과 도시 실루엣 (화면 가로 100% 꽉 채움) -->
+                        <rect x="0" y="190" width="44" height="100" fill="#1e1b4b"/>
+                        <polygon points="0,190 22,158 44,190" fill="#312e81"/>
+                        <rect x="46" y="205" width="52" height="85" fill="#17153b"/>
+                        <rect x="100" y="218" width="56" height="72" fill="#1e1b4b"/>
+                        <polygon points="100,218 128,195 156,218" fill="#312e81"/>
+
+                        <rect x="244" y="215" width="52" height="75" fill="#1e1b4b"/>
+                        <polygon points="244,215 270,192 296,215" fill="#312e81"/>
+                        <rect x="298" y="202" width="50" height="88" fill="#17153b"/>
+                        <rect x="350" y="185" width="50" height="105" fill="#1e1b4b"/>
+                        <polygon points="350,185 375,150 400,185" fill="#312e81"/>
+
+                        <!-- 반짝이는 도시 창문 불빛 (전체 건물 분포) -->
+                        <rect x="12" y="205" width="6" height="8" rx="1" fill="#fde047" opacity="0.85"/>
+                        <rect x="26" y="205" width="6" height="8" rx="1" fill="#fef08a" opacity="0.6"/>
+                        <rect x="62" y="220" width="6" height="8" rx="1" fill="#fde047" opacity="0.75"/>
+                        <rect x="78" y="220" width="6" height="8" rx="1" fill="#fef08a" opacity="0.5"/>
+                        <rect x="124" y="230" width="6" height="8" rx="1" fill="#fde047" opacity="0.8"/>
+                        <rect x="266" y="228" width="6" height="8" rx="1" fill="#fde047" opacity="0.8"/>
+                        <rect x="314" y="218" width="6" height="8" rx="1" fill="#fef08a" opacity="0.75"/>
+                        <rect x="364" y="202" width="6" height="8" rx="1" fill="#fde047" opacity="0.85"/>
+                        <rect x="380" y="202" width="6" height="8" rx="1" fill="#fef08a" opacity="0.7"/>
+
+                        <!-- 중앙의 화려한 시계탑 -->
+                        <rect x="160" y="108" width="80" height="182" fill="#0f172a" stroke="#4338ca" stroke-width="2"/>
+                        <!-- 시계탑 지붕 & 황금 첨탑 -->
+                        <polygon points="150,108 200,26 250,108" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.5"/>
+                        <line x1="200" y1="8" x2="200" y2="28" stroke="#fde047" stroke-width="3"/>
+                        <circle cx="200" cy="8" r="4" fill="#fde047"/>
+                        <!-- 빛나는 대형 시계 문자판 & 이중 후광 -->
+                        <circle cx="200" cy="148" r="34" fill="#fde047" opacity="0.22"/>
+                        <circle cx="200" cy="148" r="26" fill="#fef08a" stroke="#f59e0b" stroke-width="4"/>
+                        <!-- 시계 눈금 점들 -->
+                        <circle cx="200" cy="127" r="1.5" fill="#92400e"/>
+                        <circle cx="221" cy="148" r="1.5" fill="#92400e"/>
+                        <circle cx="200" cy="169" r="1.5" fill="#92400e"/>
+                        <circle cx="179" cy="148" r="1.5" fill="#92400e"/>
+                        <!-- 시계 바늘 -->
+                        <line x1="200" y1="148" x2="200" y2="130" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="200" y1="148" x2="215" y2="140" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+                        <circle cx="200" cy="148" r="3" fill="#b45309"/>
+                        <!-- 시계탑 스테인드글라스 아치 창문 -->
+                        <path d="M186,222 L186,198 A14,14 0 0,1 214,198 L214,222 Z" fill="#fde047" opacity="0.9"/>
+                        <line x1="200" y1="184" x2="200" y2="222" stroke="#1e1b4b" stroke-width="1.5"/>
+                    </svg>
+                `;
+            } else if (bg.decorType === 'jungle') {
+                scenery.innerHTML = `
+                    <!-- 정글 나무 사이로 비치는 신비로운 햇살 줄기 -->
+                    <div class="absolute top-0 left-1/4 w-28 h-80 bg-gradient-to-b from-emerald-200/25 to-transparent -rotate-12 pointer-events-none"></div>
+                    <div class="absolute top-0 right-1/4 w-24 h-72 bg-gradient-to-b from-lime-200/20 to-transparent rotate-12 pointer-events-none"></div>
+                    <!-- 화면 전역에 반짝이는 정글 반딧불이 -->
+                    <div class="firefly w-2.5 h-2.5" style="top: 35%; left: 12%;"></div>
+                    <div class="firefly w-2 h-2" style="top: 48%; left: 32%; animation-delay: 0.8s;"></div>
+                    <div class="firefly w-2.5 h-2.5" style="top: 42%; left: 68%; animation-delay: 1.5s;"></div>
+                    <div class="firefly w-2 h-2" style="top: 52%; left: 86%; animation-delay: 1.1s;"></div>
+                    <div class="firefly w-3 h-3" style="top: 30%; left: 50%; animation-delay: 2s;"></div>
+
+                    <!-- 상단 덩굴 & 열대 꽃 (전체 상단 분포) -->
+                    <svg viewBox="0 0 400 170" class="absolute top-14 left-0 w-full h-44 opacity-95" preserveAspectRatio="none">
+                        <path d="M18,0 Q32,60 14,125" fill="none" stroke="#064e3b" stroke-width="3.5"/>
+                        <ellipse cx="24" cy="40" rx="11" ry="5" transform="rotate(25 24 40)" fill="#16a34a"/>
+                        <ellipse cx="12" cy="78" rx="12" ry="5.5" transform="rotate(-25 12 78)" fill="#22c55e"/>
+                        <circle cx="16" cy="124" r="5" fill="#f43f5e"/>
+
+                        <path d="M120,0 Q132,45 116,95" fill="none" stroke="#064e3b" stroke-width="2.5"/>
+                        <ellipse cx="126" cy="35" rx="9" ry="4" transform="rotate(20 126 35)" fill="#22c55e"/>
+                        <circle cx="117" cy="94" r="4" fill="#facc15"/>
+
+                        <path d="M285,0 Q272,50 288,100" fill="none" stroke="#064e3b" stroke-width="2.5"/>
+                        <ellipse cx="278" cy="40" rx="9" ry="4" transform="rotate(-20 278 40)" fill="#16a34a"/>
+                        <circle cx="287" cy="99" r="4" fill="#fb7185"/>
+
+                        <path d="M378,0 Q360,70 382,135" fill="none" stroke="#064e3b" stroke-width="3.5"/>
+                        <ellipse cx="368" cy="48" rx="12" ry="5.5" transform="rotate(-25 368 48)" fill="#22c55e"/>
+                        <ellipse cx="380" cy="90" rx="11" ry="5" transform="rotate(25 380 90)" fill="#16a34a"/>
+                        <circle cx="381" cy="134" r="5" fill="#fbbf24"/>
+                    </svg>
+
+                    <!-- 하단 울창한 열대 야자수 + 고대 정글 신전 & 폭포 (전체 너비 분포) -->
+                    <svg viewBox="0 0 400 260" class="absolute bottom-24 left-0 w-full h-64" preserveAspectRatio="none">
+                        <!-- 뒷배경 깊은 숲 수풀 -->
+                        <circle cx="25" cy="235" r="70" fill="#065f46"/>
+                        <circle cx="105" cy="242" r="62" fill="#047857"/>
+                        <circle cx="200" cy="248" r="65" fill="#065f46"/>
+                        <circle cx="295" cy="242" r="62" fill="#047857"/>
+                        <circle cx="375" cy="232" r="72" fill="#065f46"/>
+
+                        <!-- 멀리 보이는 고대 이끼 낀 정글 유적 & 작은 폭포 -->
+                        <polygon points="168,245 182,190 218,190 232,245" fill="#064e3b" opacity="0.85"/>
+                        <rect x="194" y="205" width="12" height="40" fill="#6ee7b7" opacity="0.6"/>
+
+                        <!-- 왼쪽 끝 야자수 -->
+                        <path d="M36,260 Q26,178 48,112" fill="none" stroke="#78350f" stroke-width="8" stroke-linecap="round"/>
+                        <g fill="#16a34a">
+                            <path d="M48,112 Q10,92 -4,124 Q22,114 48,112 Z"/>
+                            <path d="M48,112 Q16,72 2,88 Q26,94 48,112 Z"/>
+                            <path d="M48,112 Q84,82 102,110 Q74,104 48,112 Z"/>
+                            <path d="M48,112 Q80,114 94,142 Q68,126 48,112 Z"/>
+                        </g>
+
+                        <!-- 중간 왼쪽 서브 야자수 -->
+                        <path d="M122,260 Q114,200 130,148" fill="none" stroke="#78350f" stroke-width="6" stroke-linecap="round"/>
+                        <g fill="#15803d">
+                            <path d="M130,148 Q98,134 86,156 Q108,150 130,148 Z"/>
+                            <path d="M130,148 Q162,134 174,156 Q152,150 130,148 Z"/>
+                        </g>
+
+                        <!-- 중간 오른쪽 서브 야자수 -->
+                        <path d="M278,260 Q286,200 270,148" fill="none" stroke="#78350f" stroke-width="6" stroke-linecap="round"/>
+                        <g fill="#15803d">
+                            <path d="M270,148 Q238,134 226,156 Q248,150 270,148 Z"/>
+                            <path d="M270,148 Q302,134 314,156 Q292,150 270,148 Z"/>
+                        </g>
+
+                        <!-- 오른쪽 끝 야자수 -->
+                        <path d="M364,260 Q374,174 350,104" fill="none" stroke="#78350f" stroke-width="8" stroke-linecap="round"/>
+                        <g fill="#15803d">
+                            <path d="M350,104 Q310,80 290,108 Q320,100 350,104 Z"/>
+                            <path d="M350,104 Q320,64 306,80 Q332,86 350,104 Z"/>
+                            <path d="M350,104 Q390,80 406,110 Q376,102 350,104 Z"/>
+                            <path d="M350,104 Q382,110 394,138 Q368,122 350,104 Z"/>
+                        </g>
+
+                        <!-- 앞쪽 선명한 열대 잎 & 히비스커스 꽃 -->
+                        <ellipse cx="18" cy="240" rx="28" ry="12" transform="rotate(-35 18 240)" fill="#22c55e"/>
+                        <ellipse cx="145" cy="246" rx="24" ry="10" transform="rotate(20 145 246)" fill="#16a34a"/>
+                        <ellipse cx="255" cy="246" rx="24" ry="10" transform="rotate(-20 255 246)" fill="#16a34a"/>
+                        <ellipse cx="382" cy="240" rx="28" ry="12" transform="rotate(35 382 240)" fill="#22c55e"/>
+                        <circle cx="30" cy="228" r="5.5" fill="#fb7185"/>
+                        <circle cx="370" cy="228" r="5.5" fill="#facc15"/>
+                    </svg>
+                `;
+            } else if (bg.decorType === 'aurora') {
+                scenery.innerHTML = `
+                    <!-- 다층으로 일렁이는 화려한 오로라 빛띠 -->
+                    <div class="aurora-ribbon absolute top-14 -left-12 -right-12 h-44 blur-2xl pointer-events-none" style="background: linear-gradient(90deg, #34d399, #22d3ee, #a855f7, #34d399);"></div>
+                    <div class="aurora-ribbon absolute top-28 -left-8 -right-8 h-28 blur-xl pointer-events-none" style="background: linear-gradient(90deg, #6ee7b7, #818cf8, #2dd4bf); animation-delay: 2s;"></div>
+                    <!-- 하단 극지방 빙산 + 반짝이는 얼음 결정 -->
+                    <svg viewBox="0 0 400 240" class="absolute bottom-24 left-0 w-full h-60 opacity-95" preserveAspectRatio="none">
+                        <polygon points="-10,240 52,110 118,240" fill="#047857"/>
+                        <polygon points="52,110 34,146 53,139 71,148" fill="#a7f3d0"/>
+                        <polygon points="85,240 135,165 185,240" fill="#065f46"/>
+                        <polygon points="135,165 122,188 136,184 149,190" fill="#6ee7b7"/>
+
+                        <polygon points="180,240 225,150 270,240" fill="#047857"/>
+                        <polygon points="225,150 212,176 226,171 239,178" fill="#a7f3d0"/>
+
+                        <polygon points="265,240 338,95 410,240" fill="#047857"/>
+                        <polygon points="338,95 314,138 338,130 362,140" fill="#a7f3d0"/>
+                    </svg>
+                `;
+            } else if (bg.decorType === 'cherry_garden') {
+                scenery.innerHTML = `
+                    <!-- 상단 벚꽃 가지 & 따뜻한 봄 햇살 -->
+                    <div class="w-36 h-36 rounded-full bg-white/50 blur-2xl absolute top-14 left-8"></div>
+                    <!-- 하단 만개한 벚꽃 언덕 + 전통 정자 + 꽃등불 (전체 너비 분포) -->
+                    <svg viewBox="0 0 400 250" class="absolute bottom-24 left-0 w-full h-64" preserveAspectRatio="none">
+                        <!-- 분홍 언덕 능선 -->
+                        <path d="M0,200 Q110,165 220,195 T400,180 L400,250 L0,250 Z" fill="#f9a8d4" opacity="0.8"/>
+                        <path d="M0,220 Q160,195 320,218 T400,210 L400,250 L0,250 Z" fill="#f472b6" opacity="0.45"/>
+
+                        <!-- 왼쪽 풍성한 벚나무 -->
+                        <path d="M45,245 L45,165 M45,188 L22,165 M45,182 L70,162" stroke="#831843" stroke-width="6.5" stroke-linecap="round"/>
+                        <circle cx="45" cy="142" r="36" fill="#f472b6"/>
+                        <circle cx="20" cy="156" r="25" fill="#f9a8d4"/>
+                        <circle cx="72" cy="154" r="26" fill="#fbcfe8"/>
+                        <circle cx="46" cy="128" r="22" fill="#fce7f3"/>
+
+                        <!-- 중앙 부근 아담한 벚꽃 덤불 & 꽃등불 -->
+                        <circle cx="145" cy="215" r="22" fill="#f9a8d4"/>
+                        <circle cx="165" cy="222" r="18" fill="#fbcfe8"/>
+                        <circle cx="245" cy="218" r="20" fill="#f9a8d4"/>
+
+                        <!-- 오른쪽 한국풍 전통 정자와 매달린 초롱등불 -->
+                        <rect x="312" y="170" width="48" height="40" fill="none" stroke="#9d174d" stroke-width="3.5"/>
+                        <line x1="336" y1="170" x2="336" y2="210" stroke="#9d174d" stroke-width="2"/>
+                        <path d="M296,170 Q336,142 376,170 Z" fill="#be185d"/>
+                        <!-- 정자 처마 아래 빛나는 초롱등불 -->
+                        <rect x="303" y="172" width="7" height="10" rx="2" fill="#fef08a" stroke="#be185d" stroke-width="1"/>
+                        <rect x="362" y="172" width="7" height="10" rx="2" fill="#fef08a" stroke="#be185d" stroke-width="1"/>
+                        <!-- 정자 옆 벚꽃 -->
+                        <circle cx="372" cy="150" r="25" fill="#f472b6" opacity="0.9"/>
+                        <circle cx="385" cy="166" r="18" fill="#fbcfe8"/>
+                    </svg>
+                `;
+            }
+
+            bgDecorLayer.appendChild(scenery);
+
+            // 눈송이/꽃잎/반딧불 재생성
+            createSnowflakes(bg);
+        }
+
+        function createSnowflakes(bg = getEquippedBg()) {
+            const container = document.getElementById('snow-container');
+            container.innerHTML = '';
+            let flakes = ['❄', '❅', '•'];
+            if (bg.decorType === 'cherry_garden') {
+                flakes = ['🌸', '💮', '•'];
+            } else if (bg.decorType === 'jungle') {
+                flakes = ['🍃', '✨', '•'];
+            }
+
+            for (let i = 0; i < 28; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.textContent = flakes[Math.floor(Math.random() * flakes.length)];
+                flake.style.color = bg.snowColor;
+                flake.style.left = Math.random() * 100 + 'vw';
+                flake.style.fontSize = (Math.random() * 12 + 10) + 'px';
+                flake.style.opacity = Math.random() * 0.75 + 0.25;
+                flake.style.animationDuration = (Math.random() * 5 + 4) + 's';
+                flake.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(flake);
+            }
+        }
+
+        // 미리보기 공 스타일 업데이트 (장착된 눈사람 스킨 반영)
+        function updatePreviewBallStyle() {
+            const skin = getEquippedSnowman();
+            previewBall.className = `w-12 h-12 rounded-full shadow-md border-2 flex flex-col items-center justify-center relative mx-auto ${skin.ballClass}`;
+            previewBall.innerHTML = `
+                <div class="w-1.5 h-1.5 rounded-full mb-1 ${skin.buttonClass}"></div>
+                <div class="w-1.5 h-1.5 rounded-full ${skin.buttonClass}"></div>
+                <span class="text-[10px] text-sky-700 bg-white/90 px-1.5 rounded-full font-bold absolute -top-5 whitespace-nowrap shadow-sm">${skin.name}</span>
+            `;
+        }
+
+        // ==========================================
+        // 5. 상점 로직 (열기, 탭 전환, 구매, 장착)
+        // ==========================================
+        let wasPlayingBeforeShop = false;
+
+        function openShop() {
+            // 게임 중이었다면 일시 정지
+            if (isPlaying) {
+                wasPlayingBeforeShop = true;
+                isPlaying = false;
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            } else {
+                wasPlayingBeforeShop = false;
+            }
+
+            shopCoinDisplay.textContent = totalCoins;
+            renderShopItems();
+            shopModal.classList.remove('hidden');
+            shopModal.classList.add('flex');
+        }
+
+        function closeShop() {
+            shopModal.classList.add('hidden');
+            shopModal.classList.remove('flex');
+
+            // 현재 화면에 변경된 배경 및 눈사람 즉시 반영
+            applyBackgroundTheme();
+            updatePreviewBallStyle();
+            if (bodyCount > 0) {
+                renderSnowman(0, hasHeadDropped);
+            }
+
+            // 게임 중이었다면 이어서 진행
+            if (wasPlayingBeforeShop) {
+                isPlaying = true;
+                gameLoop();
+            }
+        }
+
+        function showShopToast(msg, isSuccess = true) {
+            const toast = document.getElementById('shop-toast');
+            toast.textContent = msg;
+            toast.className = `mb-3 py-2 px-3 rounded-xl text-xs font-bold text-center animate-pop ${
+                isSuccess ? 'bg-emerald-100 text-emerald-700 border border-emerald-300' : 'bg-red-100 text-red-600 border border-red-300'
+            }`;
+            toast.classList.remove('hidden');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2000);
+        }
+
+        function renderShopItems() {
+            const container = document.getElementById('shop-items-container');
+            container.innerHTML = '';
+
+            // 탭 버튼 활성화 스타일 갱신
+            const tabSnowmen = document.getElementById('tab-snowmen');
+            const tabBgs = document.getElementById('tab-backgrounds');
+            if (currentShopTab === 'snowmen') {
+                tabSnowmen.className = 'py-2 rounded-xl title-font text-base bg-white text-sky-600 shadow-sm transition-all';
+                tabBgs.className = 'py-2 rounded-xl title-font text-base text-slate-500 hover:text-slate-700 transition-all';
+
+                SNOWMEN.forEach(item => {
+                    const isUnlocked = unlockedSnowmen.includes(item.id);
+                    const isEquipped = equippedSnowmanId === item.id;
+
+                    const card = document.createElement('div');
+                    card.className = `p-3 rounded-2xl border-2 flex items-center justify-between gap-3 transition-all ${
+                        isEquipped ? 'bg-sky-50 border-sky-400' : 'bg-white border-slate-200'
+                    }`;
+
+                    // 미니 눈사람 아바타 프리뷰
+                    const avatarHtml = `
+                        <div class="w-14 h-14 rounded-2xl ${item.previewBg} flex flex-col items-center justify-center shrink-0 relative border border-slate-200/60 pt-1">
+                            <div class="w-7 h-7 rounded-full border ${item.ballClass} relative flex flex-col items-center justify-center z-10">
+                                ${item.hatHtml}
+                                ${item.faceExtraHtml}
+                                <div class="flex gap-1.5 z-10">
+                                    <span class="w-1 h-1 ${item.id === 'ninja' ? 'bg-white' : 'bg-slate-900'} rounded-full"></span>
+                                    <span class="w-1 h-1 ${item.id === 'ninja' ? 'bg-white' : 'bg-slate-900'} rounded-full"></span>
+                                </div>
+                                <div class="w-0 h-0 border-t-[2px] border-t-transparent border-b-[2px] border-b-transparent border-l-[5px] border-l-orange-500 ml-1 mt-0.5 z-10"></div>
+                            </div>
+                            <div class="w-9 h-7 rounded-full border ${item.ballClass} -mt-1.5 flex flex-col items-center justify-center">
+                                <span class="w-1 h-1 rounded-full ${item.buttonClass} mb-0.5"></span>
+                                <span class="w-1 h-1 rounded-full ${item.buttonClass}"></span>
+                            </div>
+                        </div>
+                    `;
+
+                    let actionBtnHtml = '';
+                    if (isEquipped) {
+                        actionBtnHtml = `<button disabled class="px-3.5 py-2 rounded-xl bg-sky-500 text-white title-font text-sm shrink-0">장착중 ✓</button>`;
+                    } else if (isUnlocked) {
+                        actionBtnHtml = `<button onclick="equipSnowman('${item.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white title-font text-sm shrink-0 active:scale-95 transition-transform">장착하기</button>`;
+                    } else {
+                        actionBtnHtml = `<button onclick="buySnowman('${item.id}')" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 title-font text-sm shrink-0 shadow-sm active:scale-95 transition-transform flex items-center gap-1">🪙 ${item.price}</button>`;
+                    }
+
+                    card.innerHTML = `
+                        <div class="flex items-center gap-3 min-w-0">
+                            ${avatarHtml}
+                            <div class="min-w-0">
+                                <div class="title-font text-base text-slate-800 truncate">${item.name}</div>
+                                <div class="text-[11px] text-slate-500 leading-snug line-clamp-2">${item.desc}</div>
+                            </div>
+                        </div>
+                        ${actionBtnHtml}
+                    `;
+                    container.appendChild(card);
+                });
+            } else {
+                tabBgs.className = 'py-2 rounded-xl title-font text-base bg-white text-sky-600 shadow-sm transition-all';
+                tabSnowmen.className = 'py-2 rounded-xl title-font text-base text-slate-500 hover:text-slate-700 transition-all';
+
+                BACKGROUNDS.forEach(bg => {
+                    const isUnlocked = unlockedBgs.includes(bg.id);
+                    const isEquipped = equippedBgId === bg.id;
+
+                    const card = document.createElement('div');
+                    card.className = `p-3 rounded-2xl border-2 flex items-center justify-between gap-3 transition-all ${
+                        isEquipped ? 'bg-sky-50 border-sky-400' : 'bg-white border-slate-200'
+                    }`;
+
+                    const previewHtml = `
+                        <div class="w-14 h-14 rounded-2xl shrink-0 border border-slate-300 relative overflow-hidden flex items-end justify-center" style="${bg.previewStyle}">
+                            <span class="text-white text-xs absolute top-1.5 left-2 opacity-90">${bg.decorType === 'cherry_garden' ? '🌸' : (bg.decorType === 'jungle' ? '🌴' : (bg.decorType === 'clock_tower' ? '🕰️' : (bg.decorType === 'sunset_village' ? '🏠' : '❄')))}</span>
+                            <div class="w-full h-3 bg-white/90 rounded-t-full"></div>
+                        </div>
+                    `;
+
+                    let actionBtnHtml = '';
+                    if (isEquipped) {
+                        actionBtnHtml = `<button disabled class="px-3.5 py-2 rounded-xl bg-sky-500 text-white title-font text-sm shrink-0">적용중 ✓</button>`;
+                    } else if (isUnlocked) {
+                        actionBtnHtml = `<button onclick="equipBg('${bg.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white title-font text-sm shrink-0 active:scale-95 transition-transform">적용하기</button>`;
+                    } else {
+                        actionBtnHtml = `<button onclick="buyBg('${bg.id}')" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 title-font text-sm shrink-0 shadow-sm active:scale-95 transition-transform flex items-center gap-1">🪙 ${bg.price}</button>`;
+                    }
+
+                    card.innerHTML = `
+                        <div class="flex items-center gap-3 min-w-0">
+                            ${previewHtml}
+                            <div class="min-w-0">
+                                <div class="title-font text-base text-slate-800 truncate">${bg.name}</div>
+                                <div class="text-[11px] text-slate-500 leading-snug line-clamp-2">${bg.desc}</div>
+                            </div>
+                        </div>
+                        ${actionBtnHtml}
+                    `;
+                    container.appendChild(card);
+                });
+            }
+        }
+
+        // 전역 함수로 등록 (인라인 onclick 호출용)
+        window.buySnowman = function(id) {
+            const item = SNOWMEN.find(s => s.id === id);
+            if (!item || unlockedSnowmen.includes(id)) return;
+            if (totalCoins < item.price) {
+                playSound('fail');
+                showShopToast(`코인이 부족해요! (${item.price - totalCoins}코인 더 필요)`, false);
+                return;
+            }
+            totalCoins -= item.price;
+            unlockedSnowmen.push(id);
+            equippedSnowmanId = id;
+            updateAllCoinDisplays();
+            playSound('buy');
+            showShopToast(`🎉 '${item.name}' 구매 및 장착 완료!`, true);
+            renderShopItems();
+        };
+
+        window.equipSnowman = function(id) {
+            if (!unlockedSnowmen.includes(id)) return;
+            equippedSnowmanId = id;
+            playSound('good');
+            showShopToast('눈사람이 변경되었습니다!', true);
+            renderShopItems();
+        };
+
+        window.buyBg = function(id) {
+            const bg = BACKGROUNDS.find(b => b.id === id);
+            if (!bg || unlockedBgs.includes(id)) return;
+            if (totalCoins < bg.price) {
+                playSound('fail');
+                showShopToast(`코인이 부족해요! (${bg.price - totalCoins}코인 더 필요)`, false);
+                return;
+            }
+            totalCoins -= bg.price;
+            unlockedBgs.push(id);
+            equippedBgId = id;
+            updateAllCoinDisplays();
+            applyBackgroundTheme();
+            playSound('buy');
+            showShopToast(`🎉 '${bg.name}' 배경 구매 및 적용 완료!`, true);
+            renderShopItems();
+        };
+
+        window.equipBg = function(id) {
+            if (!unlockedBgs.includes(id)) return;
+            equippedBgId = id;
+            applyBackgroundTheme();
+            playSound('good');
+            showShopToast('배경이 적용되었습니다!', true);
+            renderShopItems();
+        };
+
+        function updateAllCoinDisplays() {
+            coinDisplay.textContent = totalCoins;
+            shopCoinDisplay.textContent = totalCoins;
+            document.getElementById('result-coins').textContent = totalCoins;
+        }
+
+        // ==========================================
+        // 6. 게임 핵심 플레이 로직
+        // ==========================================
+        function startGame() {
+            startBgm();
+            isPlaying = true;
+            isEnding = false;
+            bodyCount = 0;
+            hasHeadDropped = false;
+            lastRewardMilestone = 0;
+            cursorPos = 0;
+            direction = 1;
+            currentSpeed = baseSpeed;
+            targetLeft = 34;
+            targetWidth = 32;
+            hasScarf = false;
+            hasArms = false;
+
+            snowmanStack.innerHTML = '';
+            snowmanWorld.style.transform = 'translateY(0px)';
+            heightDisplay.textContent = '0';
+            updateTargetZoneUI();
+            updatePreviewBallStyle();
+            renderZeroGuide();
+
+            startModal.classList.add('hidden');
+            gameoverModal.classList.add('hidden');
+            gameoverModal.classList.remove('flex');
+            tapHint.classList.remove('hidden');
+            previewBallContainer.classList.remove('hidden');
+
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            gameLoop();
+        }
+
+        function renderZeroGuide() {
+            const guide = document.createElement('div');
+            guide.id = 'zero-guide';
+            guide.className = 'w-20 h-20 rounded-full border-2 border-dashed border-sky-400/80 bg-white/40 flex items-center justify-center text-xs text-sky-800 font-bold mb-1';
+            guide.textContent = '0개 (터치!)';
+            snowmanStack.appendChild(guide);
+        }
+
+        function updateTargetZoneUI() {
+            targetZone.style.left = targetLeft + '%';
+            targetZone.style.width = targetWidth + '%';
+        }
+
+        function gameLoop() {
+            if (!isPlaying) return;
+
+            cursorPos += currentSpeed * direction;
+            if (cursorPos >= 97) {
+                cursorPos = 97;
+                direction = -1;
+            } else if (cursorPos <= 0) {
+                cursorPos = 0;
+                direction = 1;
+            }
+
+            movingCursor.style.left = cursorPos + '%';
+            const ballX = (cursorPos - 48.5) * 2.2;
+            previewBall.style.transform = `translateX(${ballX}px)`;
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function handleTap(e) {
+            if (!isPlaying || isEnding) return;
+            if (e.type === 'touchstart') e.preventDefault();
+
+            tapHint.classList.add('hidden');
+            const zeroGuide = document.getElementById('zero-guide');
+            if (zeroGuide) zeroGuide.remove();
+
+            const cursorCenter = cursorPos + 1.5;
+            const zoneStart = targetLeft;
+            const zoneEnd = targetLeft + targetWidth;
+            const greenStart = zoneStart + (targetWidth / 3);
+            const greenEnd = zoneEnd - (targetWidth / 3);
+
+            if (cursorCenter >= greenStart && cursorCenter <= greenEnd) {
+                playSound('perfect');
+                addSnowmanBodies(2);
+                showFloatingText('초록색 대성공! +2개 (+10m)', '#059669');
+            } else if (cursorCenter >= zoneStart && cursorCenter <= zoneEnd) {
+                playSound('good');
+                addSnowmanBodies(1);
+                showFloatingText('노란색 성공! +1개 (+5m)', '#d97706');
+            } else {
+                playSound('fail');
+                endGame();
+            }
+        }
+
+        function addSnowmanBodies(count) {
+            for (let i = 0; i < count; i++) {
+                bodyCount++;
+                triggerRandomItemDrop();
+            }
+
+            // 플레이 중에는 몸통만 위에서 떨어지며 쌓임 (머리는 미포함)
+            renderSnowman(count, false);
+
+            const currentHeight = bodyCount * 5;
+            heightDisplay.textContent = currentHeight;
+
+            // 100m 돌파 시마다 100코인 지급
+            const currentMilestone = Math.floor(currentHeight / 100);
+            if (currentMilestone > lastRewardMilestone) {
+                const earned = (currentMilestone - lastRewardMilestone) * 100;
+                totalCoins += earned;
+                lastRewardMilestone = currentMilestone;
+                updateAllCoinDisplays();
+                playSound('coin');
+                setTimeout(() => {
+                    showFloatingText(`🎉 ${currentMilestone * 100}m 돌파! +${earned}코인!`, '#f59e0b', true);
+                }, 200);
+            }
+
+            // 난이도 점진적 상승
+            currentSpeed = Math.min(2.8, baseSpeed + (bodyCount * 0.045));
+            targetWidth = Math.max(14, 32 - (bodyCount * 0.55));
+            const maxLeft = 92 - targetWidth;
+            targetLeft = Math.floor(Math.random() * (maxLeft - 8 + 1)) + 8;
+            updateTargetZoneUI();
+
+            const ballHeightPx = 52;
+            if (bodyCount > 4) {
+                const offset = (bodyCount - 4) * ballHeightPx;
+                snowmanWorld.style.transform = `translateY(${offset}px)`;
+            }
+        }
+
+        function triggerRandomItemDrop() {
+            const rand = Math.random();
+            if (rand < 0.25) {
+                hasArms = true;
+                spawnFallingDecor('🪵', '나뭇가지 팔 장착!');
+            } else if (rand < 0.50) {
+                hasScarf = true;
+                const colors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
+                scarfColor = colors[Math.floor(Math.random() * colors.length)];
+                spawnFallingDecor('🧣', '따뜻한 목도리 장착!');
+            }
+        }
+
+        function spawnFallingDecor(emoji, label) {
+            const item = document.createElement('div');
+            item.className = 'absolute text-3xl transition-all duration-700 ease-in pointer-events-none flex flex-col items-center';
+            item.style.left = (25 + Math.random() * 50) + '%';
+            item.style.top = '10%';
+            item.innerHTML = `<span>${emoji}</span><span class="text-[10px] bg-white/90 px-1.5 py-0.5 rounded-full font-bold text-slate-700 shadow-sm">${label}</span>`;
+            fallingItemsLayer.appendChild(item);
+
+            requestAnimationFrame(() => {
+                item.style.top = '65%';
+                item.style.opacity = '0';
+                item.style.transform = 'rotate(25deg) scale(1.2)';
+            });
+
+            setTimeout(() => item.remove(), 750);
+        }
+
+        // 선택된 눈사람 스킨에 맞춰 눈사람 렌더링
+        // dropCount: 새로 추가되어 위에서 떨어질 공 개수, includeHead: 게임 종료 시 머리 추가 여부
+        function renderSnowman(dropCount = 0, includeHead = false) {
+            snowmanStack.innerHTML = '';
+            const skin = getEquippedSnowman();
+            const totalBalls = bodyCount + (includeHead ? 1 : 0);
+
+            for (let i = 0; i < totalBalls; i++) {
+                const isHead = includeHead && (i === totalBalls - 1);
+                // 목도리와 나뭇가지 팔 위치: 머리가 있으면 머리 바로 아래 몸통, 없으면 현재 맨 위 몸통
+                const isNeck = includeHead ? (i === bodyCount - 1) : (i === bodyCount - 1 && bodyCount >= 2);
+
+                const ball = document.createElement('div');
+                const sizeClass = isHead ? 'w-14 h-14' : (i === 0 ? 'w-20 h-20' : 'w-16 h-16');
+
+                ball.className = `${sizeClass} ${skin.ballClass} rounded-full shadow-md border-2 relative flex flex-col items-center justify-center -mt-2 transition-all`;
+
+                // 새로 추가된 몸통이나 마지막에 추가되는 머리에 위에서 아래로 떨어지는 애니메이션 적용
+                if (dropCount > 0 && i >= totalBalls - dropCount) {
+                    ball.classList.add('animate-drop');
+                    // 2개 연속 떨어질 때 두 번째 공은 살짝 시차를 두고 떨어짐
+                    const dropOrder = i - (totalBalls - dropCount);
+                    if (dropOrder > 0) {
+                        ball.style.animationDelay = `${dropOrder * 0.12}s`;
+                    }
+                }
+
+                if (isHead) {
+                    // 눈사람 얼굴 (게임 종료 시 마지막에 추가됨)
+                    const eyeColor = skin.id === 'ninja' ? 'bg-white' : 'bg-slate-800';
+                    const mouthColor = skin.id === 'ninja' ? 'bg-slate-400' : 'bg-slate-600';
+                    ball.innerHTML = `
+                        ${skin.hatHtml}
+                        ${skin.faceExtraHtml}
+                        <div class="flex gap-2.5 mb-0.5 z-10">
+                            <div class="w-1.5 h-1.5 ${eyeColor} rounded-full"></div>
+                            <div class="w-1.5 h-1.5 ${eyeColor} rounded-full"></div>
+                        </div>
+                        <div class="w-0 h-0 border-t-[3px] border-t-transparent border-b-[3px] border-b-transparent border-l-[9px] border-l-orange-500 ml-1.5 z-10"></div>
+                        <div class="flex gap-1 mt-1 z-10">
+                            <div class="w-1 h-1 ${mouthColor} rounded-full"></div>
+                            <div class="w-1 h-1 ${mouthColor} rounded-full"></div>
+                            <div class="w-1 h-1 ${mouthColor} rounded-full"></div>
+                        </div>
+                    `;
+                } else {
+                    // 몸통 단추 (스킨별 단추 색상 적용)
+                    ball.innerHTML = `
+                        <div class="w-1.5 h-1.5 ${skin.buttonClass} rounded-full mb-1.5"></div>
+                        <div class="w-1.5 h-1.5 ${skin.buttonClass} rounded-full"></div>
+                    `;
+
+                    if (isNeck) {
+                        if (hasArms) {
+                            ball.innerHTML += `
+                                <div class="absolute -left-6 top-3 w-7 h-1 bg-amber-800 rounded-full -rotate-25 origin-right"></div>
+                                <div class="absolute -right-6 top-3 w-7 h-1 bg-amber-800 rounded-full rotate-25 origin-left"></div>
+                            `;
+                        }
+                        if (hasScarf) {
+                            ball.innerHTML += `
+                                <div class="absolute -top-1 w-14 h-3 rounded-full shadow-sm z-10" style="background-color: ${scarfColor};">
+                                    <div class="w-2.5 h-6 rounded-b-md ml-9 mt-1" style="background-color: ${scarfColor};"></div>
+                                </div>
+                            `;
+                        }
+                    }
+                }
+
+                snowmanStack.appendChild(ball);
+            }
+        }
+
+        function showFloatingText(text, color, isBig = false) {
+            const el = document.createElement('div');
+            el.className = `floating-text ${isBig ? 'text-xl' : 'text-base'} font-bold bg-white/95 px-3.5 py-1 rounded-full shadow-md border border-slate-100 whitespace-nowrap`;
+            el.style.color = color;
+            el.style.left = '50%';
+            el.style.top = isBig ? '32%' : '44%';
+            el.textContent = text;
+            gameArea.appendChild(el);
+
+            setTimeout(() => el.remove(), 850);
+        }
+
+        function endGame() {
+            isPlaying = false;
+            isEnding = true;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+            // 상단 미리보기 공 숨김
+            previewBallContainer.classList.add('hidden');
+
+            // 몸통이 1개 이상 쌓였을 때만 마지막에 눈사람 머리가 위에서 떨어져 완성됨
+            if (bodyCount > 0) {
+                hasHeadDropped = true;
+                renderSnowman(1, true);
+                showFloatingText('⛄ 눈사람 머리 완성!', '#0284c7');
+
+                // 카메라 높이도 머리 1칸만큼 살짝 조정
+                const ballHeightPx = 52;
+                if (bodyCount + 1 > 4) {
+                    const offset = (bodyCount + 1 - 4) * ballHeightPx;
+                    snowmanWorld.style.transform = `translateY(${offset}px)`;
+                }
+            }
+
+            // 머리가 떨어져 착지하는 모습을 보여준 뒤 결과 모달 오픈
+            const delay = bodyCount > 0 ? 750 : 200;
+            setTimeout(() => {
+                isEnding = false;
+                showGameOverModal();
+            }, delay);
+        }
+
+        function showGameOverModal() {
+            const finalHeight = bodyCount * 5;
+            const skin = getEquippedSnowman();
+            const bg = getEquippedBg();
+
+            document.getElementById('result-height-label').textContent = finalHeight + 'm';
+            document.getElementById('result-count').textContent = bodyCount;
+            document.getElementById('result-coins').textContent = totalCoins;
+
+            // 결과 창 배경에도 장착된 배경 테마 반영
+            const previewBox = document.getElementById('result-preview-box');
+            previewBox.style.background = bg.gradient;
+            previewBox.style.color = (bg.id === 'clock_tower' || bg.id === 'aurora_borealis' || bg.id === 'emerald_jungle') ? '#ffffff' : '#334155';
+
+            const previewContainer = document.getElementById('result-snowman-preview');
+            previewContainer.innerHTML = '';
+
+            if (bodyCount === 0) {
+                previewContainer.innerHTML = '<div class="text-xs bg-white/80 px-2.5 py-1 rounded-full text-slate-700 font-bold my-auto">눈사람 0개 😢</div>';
+            } else {
+                // 결과 프리뷰에서는 쌓인 몸통(bodyCount) + 마지막에 올라간 머리(1개)까지 함께 표시
+                const totalResultBalls = bodyCount + 1;
+                const ballSize = Math.max(10, Math.min(26, Math.floor(145 / totalResultBalls)));
+                for (let i = 0; i < totalResultBalls; i++) {
+                    const isHead = (i === totalResultBalls - 1);
+                    const isNeck = (i === bodyCount - 1);
+                    const miniBall = document.createElement('div');
+                    miniBall.style.width = ballSize + 'px';
+                    miniBall.style.height = ballSize + 'px';
+                    miniBall.className = `${skin.ballClass} rounded-full border flex flex-col items-center justify-center relative -mt-0.5 shrink-0`;
+
+                    if (isHead && ballSize >= 14) {
+                        const eyeColor = skin.id === 'ninja' ? 'bg-white' : 'bg-slate-800';
+                        miniBall.innerHTML = `<div class="flex gap-1"><span class="w-1 h-1 ${eyeColor} rounded-full"></span><span class="w-1 h-1 ${eyeColor} rounded-full"></span></div>`;
+                    } else if (!isHead && ballSize >= 14) {
+                        miniBall.innerHTML = `<span class="w-0.5 h-0.5 ${skin.buttonClass} rounded-full mb-0.5"></span><span class="w-0.5 h-0.5 ${skin.buttonClass} rounded-full"></span>`;
+                    }
+
+                    if (isNeck && hasArms) {
+                        miniBall.innerHTML += `
+                            <div class="absolute -left-2.5 w-3 h-0.5 bg-amber-800 -rotate-25"></div>
+                            <div class="absolute -right-2.5 w-3 h-0.5 bg-amber-800 rotate-25"></div>
+                        `;
+                    }
+                    if (isNeck && hasScarf) {
+                        miniBall.innerHTML += `<div class="absolute -top-0.5 w-full h-1.5 rounded-full" style="background-color:${scarfColor};"></div>`;
+                    }
+
+                    previewContainer.appendChild(miniBall);
+                }
+            }
+
+            gameoverModal.classList.remove('hidden');
+            gameoverModal.classList.add('flex');
+        }
+
+        // ==========================================
+        // 7. 이벤트 리스너 연결
+        // ==========================================
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        document.getElementById('bgm-toggle-btn').addEventListener('click', toggleBgm);
+
+        // 첫 화면 클릭/터치 시 브라우저 자동재생 정책 해제 후 BGM 시작
+        document.addEventListener('pointerdown', () => {
+            if (isBgmEnabled && !bgmPlaying) {
+                startBgm();
+            }
+        }, { once: true });
+
+        // 상점 열기/닫기/탭 전환 이벤트
+        document.getElementById('header-shop-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openShop();
+        });
+        document.getElementById('start-shop-btn').addEventListener('click', openShop);
+        document.getElementById('gameover-shop-btn').addEventListener('click', openShop);
+        document.getElementById('close-shop-btn').addEventListener('click', closeShop);
+        document.getElementById('shop-done-btn').addEventListener('click', closeShop);
+
+        document.getElementById('tab-snowmen').addEventListener('click', () => {
+            currentShopTab = 'snowmen';
+            renderShopItems();
+        });
+        document.getElementById('tab-backgrounds').addEventListener('click', () => {
+            currentShopTab = 'backgrounds';
+            renderShopItems();
+        });
+
+        // 게임 조작 이벤트
+        gameArea.addEventListener('touchstart', handleTap, { passive: false });
+        gameArea.addEventListener('mousedown', handleTap);
+        timingBar.addEventListener('touchstart', handleTap, { passive: false });
+        timingBar.addEventListener('mousedown', handleTap);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && isPlaying) {
+                e.preventDefault();
+                handleTap(e);
+            }
+        });
+
+        // 초기 배경 및 눈 효과 실행
+        applyBackgroundTheme();
+    </script>
+</body>
+</html>
