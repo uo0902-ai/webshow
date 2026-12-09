@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>눈사람 요리사 - 붕어빵 타이쿤</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            /* 몽글몽글하고 포근한 겨울 파스텔 톤 배경 */
+            background: radial-gradient(circle at 20% 15%, #fff7ed 0%, #e0f2fe 45%, #fce7f3 85%, #fef3c7 100%);
+        }
+
+        /* 눈 내리는 애니메이션 (배경: 눈이 오는 아침) */
+        .snowflake {
+            position: fixed;
+            top: -15px;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.95), 0 0 14px rgba(186, 230, 253, 0.8);
+            z-index: 5;
+            pointer-events: none;
+            animation: fall linear infinite;
+        }
+
+        @keyframes fall {
+            0% { transform: translateY(-10vh) translateX(0px) rotate(0deg); opacity: 0.95; }
+            50% { transform: translateY(48vh) translateX(18px) rotate(180deg); opacity: 0.85; }
+            100% { transform: translateY(105vh) translateX(-10px) rotate(360deg); opacity: 0.35; }
+        }
+
+        /* 몽글몽글 둥실둥실 애니메이션 */
+        @keyframes floatFluffy {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-6px) scale(1.015); }
+        }
+        .animate-fluffy {
+            animation: floatFluffy 2.6s infinite ease-in-out;
+        }
+
+        /* 나뭇가지 팔 살랑살랑 흔들기 */
+        @keyframes waveLeft {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-8deg); }
+        }
+        @keyframes waveRight {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(8deg); }
+        }
+        .arm-left {
+            transform-origin: 58px 152px;
+            animation: waveLeft 2.2s infinite ease-in-out;
+        }
+        .arm-right {
+            transform-origin: 142px 152px;
+            animation: waveRight 2.2s infinite ease-in-out;
+        }
+
+        /* 붕어빵 틀 구멍 내부 스타일 */
+        .mold-slot {
+            transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .mold-slot:active {
+            transform: scale(0.97);
+        }
+
+        /* 재료 버튼 선택 강조 */
+        .ingredient-btn.selected {
+            transform: translateY(-4px) scale(1.04);
+            box-shadow: 0 0 0 3px #fb7185, 0 8px 14px -3px rgba(251, 113, 133, 0.3);
+            background-color: #fff1f2;
+        }
+
+        /* 토스트 알림 애니메이션 */
+        @keyframes popIn {
+            0% { transform: translate(-50%, -20px) scale(0.8); opacity: 0; }
+            100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+        }
+        .toast-msg {
+            animation: popIn 0.25s ease-out forwards;
+        }
+
+        /* 황금 붕어빵 반짝임 애니메이션 */
+        @keyframes goldenShimmer {
+            0%, 100% {
+                box-shadow: 0 0 10px rgba(250, 204, 21, 0.7), inset 0 0 8px rgba(254, 240, 138, 0.8);
+                border-color: #eab308;
+            }
+            50% {
+                box-shadow: 0 0 22px rgba(245, 158, 11, 0.95), inset 0 0 14px rgba(255, 255, 255, 0.95);
+                border-color: #fde047;
+            }
+        }
+        .golden-glow {
+            background: linear-gradient(135deg, #fef9c3 0%, #fde047 50%, #fef08a 100%) !important;
+            animation: goldenShimmer 1.4s infinite ease-in-out;
+        }
+
+        /* 꼬마전구 반짝임 & 김 모락모락 애니메이션 */
+        @keyframes fairyGlow {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.55; transform: scale(0.88); }
+        }
+        .fairy-bulb {
+            animation: fairyGlow 1.8s infinite ease-in-out;
+        }
+
+        @keyframes steamRise {
+            0% { transform: translateY(4px) scale(0.85); opacity: 0; }
+            40% { opacity: 0.75; }
+            100% { transform: translateY(-16px) scale(1.2); opacity: 0; }
+        }
+        .steam-puff {
+            animation: steamRise 2s infinite ease-out;
+        }
+
+        /* 악성 리뷰 흔들림 등장 애니메이션 */
+        @keyframes angryShake {
+            0% { transform: translate(-50%, -18px) scale(0.85); opacity: 0; }
+            25% { transform: translate(-53%, 0) scale(1.03); opacity: 1; }
+            45% { transform: translate(-47%, 0) scale(1.02); }
+            65% { transform: translate(-52%, 0) scale(1); }
+            85% { transform: translate(-49%, 0) scale(1); }
+            100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+        }
+        .angry-review-card {
+            animation: angryShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
+        }
+
+        /* 축하 컨페티 둥실 효과 */
+        @keyframes confettiFall {
+            0% { transform: translateY(-15px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(260px) rotate(540deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: absolute;
+            animation: confettiFall 2.4s linear infinite;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center p-2 sm:p-4 relative">
+
+    <!-- 몽글몽글 구름 & 포근한 눈 언덕 배경 장식 (화면 빈 공간 채우기) -->
+    <div class="fixed top-4 left-4 w-44 h-20 bg-white/75 rounded-full blur-md pointer-events-none"></div>
+    <div class="fixed top-12 left-20 w-32 h-16 bg-pink-100/70 rounded-full blur-md pointer-events-none"></div>
+    <div class="fixed top-8 right-6 w-48 h-20 bg-white/75 rounded-full blur-md pointer-events-none"></div>
+    <div class="fixed bottom-16 left-6 w-44 h-20 bg-sky-100/75 rounded-full blur-md pointer-events-none"></div>
+    <div class="fixed bottom-6 right-6 w-52 h-24 bg-pink-100/70 rounded-full blur-md pointer-events-none"></div>
+
+    <!-- 하단 몽글몽글 눈 언덕 레이어 -->
+    <div class="fixed -bottom-12 -left-10 w-[65vw] h-36 bg-white/80 rounded-[100%] blur-[2px] pointer-events-none z-0"></div>
+    <div class="fixed -bottom-14 -right-10 w-[70vw] h-40 bg-sky-50/90 rounded-[100%] blur-[1px] pointer-events-none z-0"></div>
+
+    <!-- 눈송이 컨테이너 -->
+    <div id="snow-container"></div>
+
+    <!-- 일반 알림 토스트 박스 -->
+    <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-sm"></div>
+
+    <!-- 악성 리뷰 팝업 컨테이너 (붕어빵이 탔을 때 화면에 등장) -->
+    <div id="bad-review-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-sm pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- 스마트폰 프레임 컨테이너 (몽글몽글 파스텔 베이커리 포장마차) -->
+    <div class="relative w-full max-w-md h-full max-h-[860px] bg-gradient-to-b from-white/95 via-sky-50/90 to-rose-50/95 backdrop-blur-md rounded-[2.8rem] shadow-[0_22px_55px_rgba(148,163,184,0.4)] border-[5px] border-white ring-4 ring-pink-200/75 flex flex-col overflow-hidden z-10">
+        
+        <!-- 몽글몽글 파스텔 스트라이프 가게 어닝(지붕) & 반짝이는 꼬마전구 장식 -->
+        <div class="w-full shrink-0 relative z-20">
+            <!-- 상단 노치 바 -->
+            <div class="w-full pt-2.5 pb-1 bg-rose-100/90 flex justify-center items-center">
+                <div class="w-20 h-1.5 bg-rose-300/80 rounded-full"></div>
+            </div>
+            <!-- 몽글몽글 물결 어닝 지붕 -->
+            <div class="grid grid-cols-8 h-5 w-full shadow-xs">
+                <div class="bg-rose-300 rounded-b-full border-b-2 border-rose-400/50"></div>
+                <div class="bg-amber-100 rounded-b-full border-b-2 border-amber-200/80"></div>
+                <div class="bg-sky-300 rounded-b-full border-b-2 border-sky-400/50"></div>
+                <div class="bg-amber-100 rounded-b-full border-b-2 border-amber-200/80"></div>
+                <div class="bg-rose-300 rounded-b-full border-b-2 border-rose-400/50"></div>
+                <div class="bg-amber-100 rounded-b-full border-b-2 border-amber-200/80"></div>
+                <div class="bg-sky-300 rounded-b-full border-b-2 border-sky-400/50"></div>
+                <div class="bg-amber-100 rounded-b-full border-b-2 border-amber-200/80"></div>
+            </div>
+            <!-- 매달린 반짝이는 꼬마전구 라인 -->
+            <div class="flex justify-around items-center px-4 -mt-0.5 pointer-events-none">
+                <span class="fairy-bulb w-2.5 h-2.5 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047]" style="animation-delay: 0s;"></span>
+                <span class="fairy-bulb w-2.5 h-2.5 rounded-full bg-pink-300 shadow-[0_0_8px_#f9a8d4]" style="animation-delay: 0.3s;"></span>
+                <span class="fairy-bulb w-2.5 h-2.5 rounded-full bg-sky-300 shadow-[0_0_8px_#7dd3fc]" style="animation-delay: 0.6s;"></span>
+                <span class="fairy-bulb w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_#fcd34d]" style="animation-delay: 0.9s;"></span>
+                <span class="fairy-bulb w-2.5 h-2.5 rounded-full bg-rose-300 shadow-[0_0_8px_#fda4af]" style="animation-delay: 1.2s;"></span>
+                <span class="fairy-bulb w-2.5 h-2.5 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047]" style="animation-delay: 1.5s;"></span>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             화면 1: 처음 화면 (타이틀 & 시작하기)
+        =========================================== -->
+        <section id="screen-start" class="flex-1 flex flex-col items-center justify-between p-4 sm:p-5 text-center relative overflow-hidden">
+            <!-- 배경 떠다니는 파스텔 구름 포인트 -->
+            <div class="absolute top-12 -left-6 w-24 h-10 bg-white/80 rounded-full blur-[1px] pointer-events-none"></div>
+            <div class="absolute top-24 -right-6 w-28 h-12 bg-pink-100/75 rounded-full blur-[1px] pointer-events-none"></div>
+
+            <div class="mt-0.5 bg-gradient-to-r from-sky-100 via-white to-pink-100 text-slate-700 px-4 py-1.5 rounded-full text-xs sm:text-sm border-2 border-white shadow-sm z-10">
+                ☁️ 눈이 소복소복 내리는 포근한 아침 ❄️
+            </div>
+
+            <!-- 고퀄리티 귀여운 요리사 눈사람 SVG 일러스트 -->
+            <div class="relative my-0.5 animate-fluffy z-10">
+                <svg width="205" height="218" viewBox="0 0 200 225" class="drop-shadow-[0_10px_14px_rgba(100,116,139,0.22)]">
+                    <defs>
+                        <radialGradient id="snowBodyGrad" cx="40%" cy="30%" r="70%">
+                            <stop offset="0%" stop-color="#ffffff"/>
+                            <stop offset="72%" stop-color="#f8fafc"/>
+                            <stop offset="100%" stop-color="#e0f2fe"/>
+                        </radialGradient>
+                        <radialGradient id="chefHatGrad" cx="45%" cy="25%" r="75%">
+                            <stop offset="0%" stop-color="#ffffff"/>
+                            <stop offset="80%" stop-color="#fef9c3"/>
+                            <stop offset="100%" stop-color="#fde68a"/>
+                        </radialGradient>
+                        <linearGradient id="scarfGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#fb7185"/>
+                            <stop offset="50%" stop-color="#fda4af"/>
+                            <stop offset="100%" stop-color="#f43f5e"/>
+                        </linearGradient>
+                        <linearGradient id="carrotGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#fb923c"/>
+                            <stop offset="100%" stop-color="#ea580c"/>
+                        </linearGradient>
+                    </defs>
+
+                    <ellipse cx="100" cy="212" rx="64" ry="10" fill="#bae6fd" opacity="0.65"/>
+
+                    <g class="arm-left">
+                        <path d="M58 152 L22 134 M34 140 L21 124 M31 139 L17 148" stroke="#854d0e" stroke-width="4.5" stroke-linecap="round"/>
+                    </g>
+                    <g class="arm-right">
+                        <path d="M142 152 L178 134 M166 140 L179 124 M169 139 L183 148" stroke="#854d0e" stroke-width="4.5" stroke-linecap="round"/>
+                    </g>
+
+                    <circle cx="100" cy="164" r="47" fill="url(#snowBodyGrad)" stroke="#cbd5e1" stroke-width="2.5"/>
+                    <circle cx="100" cy="147" r="4.5" fill="#fb7185" stroke="#ffffff" stroke-width="1.5"/>
+                    <circle cx="100" cy="164" r="4.5" fill="#fbbf24" stroke="#ffffff" stroke-width="1.5"/>
+                    <circle cx="100" cy="181" r="4.5" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>
+
+                    <circle cx="100" cy="94" r="36" fill="url(#snowBodyGrad)" stroke="#cbd5e1" stroke-width="2.5"/>
+
+                    <path d="M68 122 Q100 134 132 122 Q136 130 130 136 Q100 146 70 136 Q64 130 68 122 Z" fill="url(#scarfGrad)" stroke="#e11d48" stroke-width="1.8"/>
+                    <path d="M114 132 L122 162 L134 158 L125 130 Z" fill="url(#scarfGrad)" stroke="#e11d48" stroke-width="1.8" stroke-linejoin="round"/>
+                    <line x1="118" y1="152" x2="130" y2="149" stroke="#ffe4e6" stroke-width="2.5" stroke-linecap="round"/>
+
+                    <circle cx="86" cy="88" r="5" fill="#1e293b"/>
+                    <circle cx="84.5" cy="86.2" r="1.8" fill="#ffffff"/>
+                    <circle cx="87.5" cy="89.5" r="0.9" fill="#ffffff"/>
+
+                    <circle cx="114" cy="88" r="5" fill="#1e293b"/>
+                    <circle cx="112.5" cy="86.2" r="1.8" fill="#ffffff"/>
+                    <circle cx="115.5" cy="89.5" r="0.9" fill="#ffffff"/>
+
+                    <ellipse cx="77" cy="98" rx="6.5" ry="4" fill="#fda4af" opacity="0.75"/>
+                    <ellipse cx="123" cy="98" rx="6.5" ry="4" fill="#fda4af" opacity="0.75"/>
+
+                    <path d="M98 93 Q125 95 124 100 Q123 105 98 103 Q94 98 98 93 Z" fill="url(#carrotGrad)" stroke="#c2410c" stroke-width="1.5"/>
+                    <path d="M106 95 Q107 98 106 101 M113 96 Q114 98 113 100" stroke="#9a3412" stroke-width="1.2" stroke-linecap="round"/>
+
+                    <path d="M91 109 Q100 117 109 109" fill="none" stroke="#475569" stroke-width="2.8" stroke-linecap="round"/>
+
+                    <path d="M64 60 C46 58, 43 32, 65 27 C72 10, 128 10, 135 27 C157 32, 154 58, 136 60 Z" fill="url(#chefHatGrad)" stroke="#cbd5e1" stroke-width="2.5" stroke-linejoin="round"/>
+                    <path d="M84 26 Q86 42 84 52 M100 22 Q100 40 100 52 M116 26 Q114 42 116 52" fill="none" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
+                    <rect x="66" y="53" width="68" height="14" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="2.2"/>
+                    <circle cx="100" cy="60" r="3.5" fill="#fb7185"/>
+                </svg>
+            </div>
+
+            <!-- 몽글몽글 진열대 미리보기 카드 -->
+            <div class="w-full border-2 border-white py-2 px-3 flex items-center justify-around bg-white/85 rounded-3xl shadow-sm z-10">
+                <div class="flex flex-col items-center">
+                    <span class="text-2xl transform -rotate-6">🐟</span>
+                    <span class="text-[10px] text-amber-700">6가지 맛</span>
+                </div>
+                <div class="h-6 w-0.5 bg-pink-100 rounded-full"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-2xl transform rotate-3">👑</span>
+                    <span class="text-[10px] text-amber-600 font-bold">10% 황금붕어빵</span>
+                </div>
+                <div class="h-6 w-0.5 bg-pink-100 rounded-full"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-2xl transform -rotate-3">🍓</span>
+                    <span class="text-[10px] text-rose-500">포근한 베이커리</span>
+                </div>
+            </div>
+
+            <!-- 타이틀 -->
+            <div class="z-10">
+                <h1 class="text-4xl sm:text-5xl text-slate-800 tracking-wider drop-shadow-xs">눈사람 요리사</h1>
+                <p class="text-slate-500 mt-0.5 text-sm sm:text-base">몽글몽글 달콤한 겨울 붕어빵 가게</p>
+            </div>
+
+            <!-- 시작하기 버튼 -->
+            <button id="btn-start-game" type="button" class="w-full py-3.5 mb-1 bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 hover:from-amber-400 hover:to-rose-500 text-white text-2xl rounded-3xl shadow-lg border-b-4 border-rose-500/80 active:border-b-0 active:translate-y-1 transition-all cursor-pointer z-10">
+                시작하기 ✨
+            </button>
+        </section>
+
+        <!-- ==========================================
+             화면 2 & 3: 붕어빵 만들기 화면 (3개 틀 & 6종 속재료)
+        =========================================== -->
+        <section id="screen-cook" class="hidden flex-1 flex flex-col justify-between p-3 overflow-hidden">
+            <!-- 상단 바: 시간(1:00), 보유 돈, 돌아가기 버튼 -->
+            <div class="flex items-center justify-between gap-1.5 shrink-0">
+                <div class="bg-white/95 border-2 border-sky-200 rounded-2xl px-2.5 py-1 shadow-xs flex items-center gap-1">
+                    <span class="text-slate-400 text-[11px]">시간:</span>
+                    <span id="cook-timer-display" class="text-base text-slate-700 font-bold">1:00</span>
+                </div>
+
+                <div class="bg-white/95 border-2 border-emerald-200 rounded-2xl px-2.5 py-1 shadow-xs flex items-center gap-1">
+                    <span class="text-xs">💰</span>
+                    <span id="cook-money-display" class="text-xs sm:text-sm text-emerald-600 font-bold">15,000원</span>
+                </div>
+
+                <div class="text-[11px] text-center text-slate-700 bg-pink-100/95 px-2.5 py-1 rounded-full border border-pink-200">
+                    진열: <span id="cooked-count-badge" class="font-bold text-rose-600 text-xs">0</span>/8
+                </div>
+
+                <button id="btn-go-shop" type="button" class="bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 rounded-2xl px-2.5 py-1 text-slate-800 text-xs sm:text-sm shadow-xs active:scale-95 transition flex items-center gap-0.5 cursor-pointer">
+                    <span>돌아가기</span>
+                    <span>➔</span>
+                </button>
+            </div>
+
+            <!-- 안내 가이드 배너 -->
+            <div class="bg-white/95 border border-sky-200 rounded-2xl px-2.5 py-1 text-center text-[11px] text-slate-600 my-1 shrink-0 shadow-2xs">
+                💡 <b>반죽</b> 후 8초 전 <b>속재료</b> 넣기! (<b>8초 완성</b> / <b>10초 초과 시 탐 & -3,000원!</b>)
+            </div>
+
+            <!-- 중앙: 붕어빵 틀 3개 -->
+            <div id="molds-container" class="flex-1 flex flex-col justify-between gap-2 my-0.5 min-h-0">
+                <!-- JS로 3개의 붕어빵 틀 동적 렌더링 -->
+            </div>
+
+            <!-- 하단: 재료 선택 트레이 -->
+            <div class="shrink-0 pt-0.5">
+                <div class="inline-block bg-rose-400 text-white text-[11px] px-3 py-0.5 rounded-t-2xl ml-2 shadow-2xs">
+                    재료 (선택 후 틀 터치!)
+                </div>
+                <div class="bg-white/95 border-2 border-rose-200 rounded-3xl p-2 shadow-md">
+                    <div class="grid grid-cols-4 gap-1.5 mb-1.5">
+                        <button type="button" data-ing="batter" id="btn-ing-batter" class="ingredient-btn selected flex items-center justify-center gap-1 py-1.5 px-1 rounded-2xl border-2 border-amber-200 bg-amber-50/80 transition cursor-pointer">
+                            <span class="text-base">🥣</span>
+                            <span class="text-xs text-slate-800 font-bold">반죽</span>
+                        </button>
+
+                        <button type="button" data-ing="redbean" id="btn-ing-redbean" class="ingredient-btn flex items-center justify-center gap-1 py-1.5 px-1 rounded-2xl border-2 border-rose-200 bg-rose-50/80 transition cursor-pointer">
+                            <span class="text-base">🫘</span>
+                            <span class="text-xs text-slate-800 font-bold">팥</span>
+                        </button>
+
+                        <button type="button" data-ing="cream" id="btn-ing-cream" class="ingredient-btn flex items-center justify-center gap-1 py-1.5 px-1 rounded-2xl border-2 border-yellow-200 bg-yellow-50/80 transition cursor-pointer">
+                            <span class="text-base">🍦</span>
+                            <span class="text-xs text-slate-800 font-bold">슈크림</span>
+                        </button>
+
+                        <button type="button" data-ing="pizza" id="btn-ing-pizza" class="ingredient-btn flex items-center justify-center gap-1 py-1.5 px-1 rounded-2xl border-2 border-orange-200 bg-orange-50/80 transition cursor-pointer">
+                            <span class="text-base">🍕</span>
+                            <span class="text-xs text-slate-800 font-bold">피자</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" data-ing="strawberry" id="btn-ing-strawberry" class="ingredient-btn flex items-center justify-center gap-1 py-1.5 px-1 rounded-2xl border-2 border-pink-200 bg-pink-50/90 transition cursor-pointer">
+                            <span class="text-base">🍓</span>
+                            <span class="text-xs text-pink-900 font-bold">딸기크림</span>
+                        </button>
+
+                        <button type="button" data-ing="sweetpotato" id="btn-ing-sweetpotato" class="ingredient-btn flex items-center justify-center gap-1 py-1.5 px-1 rounded-2xl border-2 border-purple-200 bg-purple-50/90 transition cursor-pointer">
+                            <span class="text-base">🍠</span>
+                            <span class="text-xs text-purple-900 font-bold">고구마</span>
+                        </button>
+
+                        <button type="button" data-ing="choco" id="btn-ing-choco" class="ingredient-btn flex items-center justify-center gap-1 py-1.5 px-1 rounded-2xl border-2 border-amber-300 bg-stone-100 transition cursor-pointer">
+                            <span class="text-base">🍫</span>
+                            <span class="text-xs text-stone-800 font-bold">초코</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             화면 4: 판매 화면 (손님에게 붕어빵 판매)
+        =========================================== -->
+        <section id="screen-shop" class="hidden flex-1 flex flex-col justify-between p-3 overflow-hidden relative">
+            <!-- 상단 바: 돈(15000원) & 만들기 버튼 -->
+            <div class="flex items-center justify-between gap-2 shrink-0 z-10">
+                <div class="bg-white/95 border-2 border-emerald-200 rounded-2xl px-3 py-1 shadow-xs">
+                    <div class="text-[10px] text-slate-400 leading-none">돈</div>
+                    <div id="money-display" class="text-lg sm:text-xl text-emerald-600 font-bold">15000 원</div>
+                </div>
+
+                <div class="bg-white/90 border border-sky-200 rounded-2xl px-2.5 py-1 text-center shadow-2xs">
+                    <div class="text-[10px] text-slate-400">남은 영업시간</div>
+                    <div id="shop-timer-display" class="text-sm text-slate-700 font-bold">1:00</div>
+                </div>
+
+                <button id="btn-go-cook" type="button" class="bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-white border-2 border-white rounded-2xl px-3.5 py-1.5 text-base shadow-md active:scale-95 transition flex items-center gap-1 cursor-pointer">
+                    <span>만들기</span>
+                    <span>➔</span>
+                </button>
+            </div>
+
+            <!-- 중앙 상단: 귀여운 눈사람 요리사 & 아기자기한 가게 소품(메뉴판/간판) -->
+            <div class="flex items-center justify-around my-0.5 shrink-0 z-10 px-1">
+                <!-- 왼쪽 몽글몽글 메뉴 간판 -->
+                <div class="bg-white/90 border-2 border-pink-200 rounded-2xl p-2 text-center shadow-xs -rotate-3">
+                    <div class="text-[10px] text-rose-500 font-bold">☃️ 오늘의 시세</div>
+                    <div class="text-[10px] text-slate-600 mt-0.5">일반 <b>+5,000원</b></div>
+                    <div class="text-[10px] text-amber-600 font-bold">황금 <b>+10,000원</b></div>
+                </div>
+
+                <!-- 눈사람 요리사 -->
+                <div class="animate-fluffy">
+                    <svg width="114" height="122" viewBox="0 0 200 225" class="drop-shadow">
+                        <ellipse cx="100" cy="212" rx="60" ry="9" fill="#bae6fd" opacity="0.6"/>
+                        <g class="arm-left">
+                            <path d="M58 152 L22 134 M34 140 L21 124 M31 139 L17 148" stroke="#854d0e" stroke-width="4.5" stroke-linecap="round"/>
+                        </g>
+                        <g class="arm-right">
+                            <path d="M142 152 L178 134 M166 140 L179 124 M169 139 L183 148" stroke="#854d0e" stroke-width="4.5" stroke-linecap="round"/>
+                        </g>
+                        <circle cx="100" cy="164" r="47" fill="url(#snowBodyGrad)" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <circle cx="100" cy="147" r="4.5" fill="#fb7185" stroke="#ffffff" stroke-width="1.5"/>
+                        <circle cx="100" cy="164" r="4.5" fill="#fbbf24" stroke="#ffffff" stroke-width="1.5"/>
+                        <circle cx="100" cy="181" r="4.5" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>
+                        <circle cx="100" cy="94" r="36" fill="url(#snowBodyGrad)" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <path d="M68 122 Q100 134 132 122 Q136 130 130 136 Q100 146 70 136 Q64 130 68 122 Z" fill="url(#scarfGrad)" stroke="#e11d48" stroke-width="1.8"/>
+                        <path d="M114 132 L122 162 L134 158 L125 130 Z" fill="url(#scarfGrad)" stroke="#e11d48" stroke-width="1.8" stroke-linejoin="round"/>
+                        <circle cx="86" cy="88" r="5" fill="#1e293b"/>
+                        <circle cx="84.5" cy="86.2" r="1.8" fill="#ffffff"/>
+                        <circle cx="114" cy="88" r="5" fill="#1e293b"/>
+                        <circle cx="112.5" cy="86.2" r="1.8" fill="#ffffff"/>
+                        <ellipse cx="77" cy="98" rx="6.5" ry="4" fill="#fda4af" opacity="0.75"/>
+                        <ellipse cx="123" cy="98" rx="6.5" ry="4" fill="#fda4af" opacity="0.75"/>
+                        <path d="M98 93 Q125 95 124 100 Q123 105 98 103 Q94 98 98 93 Z" fill="url(#carrotGrad)" stroke="#c2410c" stroke-width="1.5"/>
+                        <path d="M91 109 Q100 117 109 109" fill="none" stroke="#475569" stroke-width="2.8" stroke-linecap="round"/>
+                        <path d="M64 60 C46 58, 43 32, 65 27 C72 10, 128 10, 135 27 C157 32, 154 58, 136 60 Z" fill="url(#chefHatGrad)" stroke="#cbd5e1" stroke-width="2.5" stroke-linejoin="round"/>
+                        <path d="M84 26 Q86 42 84 52 M100 22 Q100 40 100 52 M116 26 Q114 42 116 52" fill="none" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
+                        <rect x="66" y="53" width="68" height="14" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="2.2"/>
+                        <circle cx="100" cy="60" r="3.5" fill="#fb7185"/>
+                    </svg>
+                </div>
+
+                <!-- 오른쪽 따뜻한 주전자 & 컵 소품 -->
+                <div class="bg-white/90 border-2 border-sky-200 rounded-2xl p-2 text-center shadow-xs rotate-3">
+                    <div class="text-base leading-none">🫖☕</div>
+                    <div class="text-[10px] text-sky-700 font-bold mt-1">따끈따끈</div>
+                    <div class="text-[9px] text-slate-500">갓 구운 붕어빵</div>
+                </div>
+            </div>
+
+            <!-- 진열대: 최대 8개 넉넉히 진열 (4x2 그리드) -->
+            <div class="bg-amber-50/95 border-2 border-amber-200 rounded-3xl p-2 shadow-inner shrink-0 z-10">
+                <div class="flex justify-between items-center mb-1 px-1">
+                    <span class="text-xs text-amber-900 font-bold">🔥 진열된 붕어빵 (터치해서 판매!)</span>
+                    <span id="inventory-count" class="text-[11px] bg-amber-400 text-white px-2 py-0.5 rounded-full font-bold">0 / 8개</span>
+                </div>
+                <div id="display-rack" class="grid grid-cols-4 gap-1.5 min-h-[82px]">
+                    <!-- 진열된 붕어빵 아이템 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 하단: 붕어빵을 사러 온 손님 3명 -->
+            <div class="mt-1 pt-1.5 border-t-2 border-white shrink-0 z-10">
+                <div class="text-center text-xs text-slate-600 mb-1">
+                    👇 손님 또는 진열대 붕어빵을 터치해 판매하세요!
+                </div>
+                <div id="customers-container" class="grid grid-cols-3 gap-2">
+                    <!-- JS로 3명의 손님 카드 렌더링 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             게임 종료 엔딩 모달 (요청 2: 금액별 Bad / Good / Great / Perfect 등급 & 다시 시작하기)
+        =========================================== -->
+        <div id="gameover-modal" class="hidden absolute inset-0 bg-slate-900/65 backdrop-blur-sm z-40 flex items-center justify-center p-5 overflow-hidden">
+            <!-- 축하 컨페티 컨테이너 (Good 이상일 때 활성화) -->
+            <div id="ending-confetti" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+            <div class="relative bg-gradient-to-b from-white via-rose-50/60 to-amber-50/70 rounded-[2.4rem] p-5 w-full max-w-sm text-center border-4 border-white ring-4 ring-pink-200/80 shadow-2xl z-10">
+                <div id="ending-emoji" class="text-5xl mb-1 animate-bounce">☃️🎉</div>
+                <h2 class="text-2xl sm:text-3xl text-slate-800">아침 영업 종료!</h2>
+                <p class="text-slate-500 text-xs sm:text-sm mb-3">눈사람 요리사의 붕어빵 가게 최종 성적표</p>
+
+                <!-- 등급 배지 영역 (Bad... / Good / Great / Perfect) -->
+                <div id="ending-rank-box" class="mb-3 py-2.5 px-4 rounded-3xl border-2 shadow-sm">
+                    <div class="text-[11px] opacity-80 font-bold tracking-wider uppercase">최종 평가 등급</div>
+                    <div id="ending-rank-title" class="text-4xl font-extrabold tracking-wide mt-0.5">Good</div>
+                    <div id="ending-rank-desc" class="text-xs mt-1">포근한 겨울 아침 장사에 성공했어요!</div>
+                </div>
+                
+                <!-- 상세 결과 카드 -->
+                <div class="bg-white/90 rounded-2xl p-3.5 mb-4 border-2 border-amber-100 space-y-1.5 text-sm shadow-2xs">
+                    <div class="flex justify-between text-slate-600">
+                        <span>판매한 붕어빵:</span>
+                        <span id="final-sold-count" class="font-bold text-slate-800">0마리</span>
+                    </div>
+                    <div class="flex justify-between text-rose-500">
+                        <span>태운 붕어빵 패널티:</span>
+                        <span id="final-burnt-count" class="font-bold">0회 (-0원)</span>
+                    </div>
+                    <div class="flex justify-between text-base sm:text-lg text-emerald-600 border-t border-amber-200 pt-2">
+                        <span>최종 보유 금액:</span>
+                        <span id="final-money" class="font-bold text-2xl">15,000 원</span>
+                    </div>
+                </div>
+
+                <!-- 기준 안내 미니 표 -->
+                <div class="text-[10px] text-slate-400 mb-3 bg-slate-100/80 rounded-xl py-1 px-2">
+                    2만 이하: Bad... | 5만 이상: Good | 7만 이상: Great | 10만 이상: Perfect
+                </div>
+
+                <button id="btn-restart-game" type="button" class="w-full py-3.5 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 hover:from-amber-500 hover:to-rose-500 text-white text-xl rounded-2xl shadow-lg border-b-4 border-rose-500 active:translate-y-1 transition cursor-pointer">
+                    다시 시작하기 🔄
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /* =========================================================
+           1. 게임 상수 및 재료/손님/악성리뷰 데이터 정의
+        ========================================================= */
+        const INITIAL_MONEY = 15000;
+        const PRICE_PER_BREAD = 5000;
+        const GOLDEN_PRICE_PER_BREAD = 10000; // 황금 붕어빵 2배 보너스
+        const BURN_PENALTY = 3000;            // 붕어빵이 타면 -3,000원 차감
+        const GOLDEN_CHANCE = 0.1;            // 10% 확률
+        const GAME_DURATION = 60;             // 1:00 (60초)
+        const COOK_COMPLETE_SEC = 8;          // 8초가 지나면 다 구워짐
+        const COOK_BURN_SEC = 10;             // 10초 넘게 구우면 타버림
+        const MAX_SHELF = 8;                  // 진열대 최대 8칸
+
+        const INGREDIENTS = {
+            batter:      { id: 'batter',      label: '반죽',     icon: '🥣', color: '#fef3c7', textColor: '#92400e' },
+            redbean:     { id: 'redbean',     label: '팥',       icon: '🫘', color: '#7f1d1d', textColor: '#ffffff' },
+            cream:       { id: 'cream',       label: '슈크림',   icon: '🍦', color: '#fef08a', textColor: '#854d0e' },
+            pizza:       { id: 'pizza',       label: '피자',     icon: '🍕', color: '#ea580c', textColor: '#ffffff' },
+            strawberry:  { id: 'strawberry',  label: '딸기크림', icon: '🍓', color: '#f472b6', textColor: '#ffffff' },
+            sweetpotato: { id: 'sweetpotato', label: '고구마',   icon: '🍠', color: '#9333ea', textColor: '#ffffff' },
+            choco:       { id: 'choco',       label: '초코',     icon: '🍫', color: '#451a03', textColor: '#ffffff' }
+        };
+
+        const FILLING_KEYS = ['redbean', 'cream', 'pizza', 'strawberry', 'sweetpotato', 'choco'];
+
+        const CUSTOMER_PROFILES = [
+            { name: '단발 소녀', hairColor: '#334155', scarfColor: '#fb7185' },
+            { name: '모자 소년', hairColor: '#78350f', scarfColor: '#38bdf8' },
+            { name: '양갈래 꼬마', hairColor: '#1e293b', scarfColor: '#a78bfa' },
+            { name: '안경 학생', hairColor: '#475569', scarfColor: '#34d399' },
+            { name: '귀마개 친구', hairColor: '#92400e', scarfColor: '#fbbf24' }
+        ];
+
+        // 요청 1: 붕어빵이 탔을 때 가게를 욕하는 리얼 악성 리뷰 문구 목록
+        const ANGRY_REVIEWS = [
+            { reviewer: '화난 단골손님 😡', text: '최악의 가게! 붕어빵을 다 태워서 숯덩이로 만드네요! 다신 안 옵니다!' },
+            { reviewer: '미식가 블로거 🤬', text: '별점 1점도 아깝다! 온 동네에 탄 냄새 진동하네요! 당장 환불해 주세요!' },
+            { reviewer: '지나가던 행인 💢', text: '눈사람 요리사 실망이에요... 붕어빵을 이렇게 태우다니 장사 접으세요!' },
+            { reviewer: '까칠한 학생 😤', text: '이걸 먹으라고 파는 건가요? 시커멓게 다 탔잖아요! 최악이에요!' }
+        ];
+
+        /* =========================================================
+           2. 게임 상태 및 타이머 제어 (단일 인터벌 보장)
+        ========================================================= */
+        let mainLoopInterval = null;
+        let isGameRunning = false;
+
+        let state = {
+            screen: 'start',
+            timeLeft: GAME_DURATION,
+            money: INITIAL_MONEY,
+            soldCount: 0,
+            burntCount: 0,
+            selectedIngredient: 'batter',
+            molds: [
+                { id: 0, hasBatter: false, filling: null, cookTime: 0, status: 'empty', isGolden: false },
+                { id: 1, hasBatter: false, filling: null, cookTime: 0, status: 'empty', isGolden: false },
+                { id: 2, hasBatter: false, filling: null, cookTime: 0, status: 'empty', isGolden: false }
+            ],
+            inventory: [],
+            customers: []
+        };
+
+        /* =========================================================
+           3. 초기화 및 이벤트 바인딩
+        ========================================================= */
+        document.addEventListener('DOMContentLoaded', () => {
+            createSnowflakes();
+            bindStaticEvents();
+            switchScreen('start');
+        });
+
+        function bindStaticEvents() {
+            const btnStart = document.getElementById('btn-start-game');
+            const btnGoShop = document.getElementById('btn-go-shop');
+            const btnGoCook = document.getElementById('btn-go-cook');
+            const btnRestart = document.getElementById('btn-restart-game');
+
+            if (btnStart) btnStart.addEventListener('click', startGame);
+            if (btnGoShop) btnGoShop.addEventListener('click', goToShopScreen);
+            if (btnGoCook) btnGoCook.addEventListener('click', goToCookScreen);
+            if (btnRestart) btnRestart.addEventListener('click', resetAndStart);
+
+            document.querySelectorAll('.ingredient-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const ingKey = btn.getAttribute('data-ing');
+                    if (ingKey) selectIngredient(ingKey);
+                });
+            });
+        }
+
+        function createSnowflakes() {
+            const container = document.getElementById('snow-container');
+            if (!container) return;
+            container.innerHTML = '';
+            const symbols = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 36; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.textContent = symbols[i % symbols.length];
+                flake.style.left = `${Math.random() * 100}vw`;
+                flake.style.fontSize = `${10 + Math.random() * 15}px`;
+                flake.style.animationDuration = `${6 + Math.random() * 8}s`;
+                flake.style.animationDelay = `${Math.random() * 6}s`;
+                container.appendChild(flake);
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            while (container.children.length >= 3) {
+                container.removeChild(container.firstChild);
+            }
+
+            const colors = {
+                info: 'bg-slate-800/95 text-white border-sky-300',
+                success: 'bg-emerald-600/95 text-white border-emerald-200',
+                warning: 'bg-amber-500/95 text-white border-yellow-200',
+                danger: 'bg-rose-600/95 text-white border-rose-200'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `toast-msg px-4 py-2 rounded-2xl border-2 text-center text-xs sm:text-sm shadow-xl ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.25s ease';
+                    setTimeout(() => {
+                        if (toast.parentNode) toast.parentNode.removeChild(toast);
+                    }, 250);
+                }
+            }, 2200);
+        }
+
+        // 요청 1: 붕어빵이 탔을 때 화면에 가게를 욕하는 악성 리뷰 카드 팝업 & -3,000원 차감
+        function triggerBurntPenaltyAndReview(moldNumber) {
+            state.burntCount += 1;
+            state.money = Math.max(0, state.money - BURN_PENALTY);
+            updateMoneyDisplays();
+
+            const container = document.getElementById('bad-review-container');
+            if (!container) return;
+
+            while (container.children.length >= 2) {
+                container.removeChild(container.firstChild);
+            }
+
+            const review = ANGRY_REVIEWS[Math.floor(Math.random() * ANGRY_REVIEWS.length)];
+            const card = document.createElement('div');
+            card.className = 'angry-review-card bg-white/95 border-4 border-rose-500 rounded-3xl p-3 shadow-2xl text-left';
+            card.innerHTML = `
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-extrabold text-rose-600 flex items-center gap-1">
+                        <span>📢 악성 리뷰 등록! (${moldNumber}번 틀 탄 냄새)</span>
+                    </span>
+                    <span class="bg-rose-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                        -${BURN_PENALTY.toLocaleString()}원
+                    </span>
+                </div>
+                <div class="text-[11px] font-bold text-slate-700 mb-0.5">
+                    ${review.reviewer} <span class="text-amber-400">★☆☆☆☆</span>
+                </div>
+                <p class="text-xs text-slate-800 bg-rose-50 border border-rose-200 rounded-xl px-2.5 py-1.5 leading-snug">
+                    "${review.text}"
+                </p>
+            `;
+            container.appendChild(card);
+
+            setTimeout(() => {
+                if (card.parentNode) {
+                    card.style.opacity = '0';
+                    card.style.transition = 'opacity 0.3s ease';
+                    setTimeout(() => {
+                        if (card.parentNode) card.parentNode.removeChild(card);
+                    }, 300);
+                }
+            }, 3400);
+        }
+
+        /* =========================================================
+           4. 화면 전환 및 게임 타이머 루프
+        ========================================================= */
+        function stopMainTimer() {
+            if (mainLoopInterval !== null) {
+                clearInterval(mainLoopInterval);
+                mainLoopInterval = null;
+            }
+            isGameRunning = false;
+        }
+
+        function startMainTimer() {
+            stopMainTimer();
+            isGameRunning = true;
+
+            mainLoopInterval = setInterval(() => {
+                if (!isGameRunning) return;
+
+                if (state.timeLeft > 0) {
+                    state.timeLeft -= 1;
+                    updateTimerDisplays();
+                }
+
+                let needsMoldRender = false;
+                state.molds.forEach(mold => {
+                    if (!mold.hasBatter || mold.status === 'burnt') return;
+
+                    mold.cookTime += 1;
+                    needsMoldRender = true;
+
+                    // 8초 도달 시 완성 처리
+                    if (mold.cookTime === COOK_COMPLETE_SEC) {
+                        if (!mold.filling) {
+                            mold.status = 'no_filling';
+                            if (state.screen === 'cook') {
+                                showToast(`⚠️ ${mold.id + 1}번 틀에 속재료가 없어요! 곧 타버립니다!`, 'warning');
+                            }
+                        } else {
+                            mold.status = 'ready';
+                            if (Math.random() < GOLDEN_CHANCE) {
+                                mold.isGolden = true;
+                                if (state.screen === 'cook') {
+                                    showToast(`✨ 대박! ${mold.id + 1}번 틀에서 10% 확률 황금 붕어빵 탄생!`, 'warning');
+                                }
+                            } else if (state.screen === 'cook') {
+                                showToast(`🎉 ${mold.id + 1}번 붕어빵 완성! 터치해서 꺼내세요!`, 'success');
+                            }
+                        }
+                    }
+
+                    // 10초 초과 시 타버림 -> 즉시 -3,000원 차감 & 악성 리뷰 팝업
+                    if (mold.cookTime > COOK_BURN_SEC) {
+                        mold.status = 'burnt';
+                        mold.isGolden = false;
+                        triggerBurntPenaltyAndReview(mold.id + 1);
+                    }
+                });
+
+                if (needsMoldRender && state.screen === 'cook') {
+                    renderMolds();
+                }
+
+                if (state.timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function switchScreen(target) {
+            state.screen = target;
+            const screenStart = document.getElementById('screen-start');
+            const screenCook = document.getElementById('screen-cook');
+            const screenShop = document.getElementById('screen-shop');
+
+            if (screenStart) screenStart.classList.toggle('hidden', target !== 'start');
+            if (screenCook) screenCook.classList.toggle('hidden', target !== 'cook');
+            if (screenShop) screenShop.classList.toggle('hidden', target !== 'shop');
+        }
+
+        function resetGameState() {
+            stopMainTimer();
+            const badReviewContainer = document.getElementById('bad-review-container');
+            if (badReviewContainer) badReviewContainer.innerHTML = '';
+
+            state = {
+                screen: 'cook',
+                timeLeft: GAME_DURATION,
+                money: INITIAL_MONEY,
+                soldCount: 0,
+                burntCount: 0,
+                selectedIngredient: 'batter',
+                molds: [
+                    { id: 0, hasBatter: false, filling: null, cookTime: 0, status: 'empty', isGolden: false },
+                    { id: 1, hasBatter: false, filling: null, cookTime: 0, status: 'empty', isGolden: false },
+                    { id: 2, hasBatter: false, filling: null, cookTime: 0, status: 'empty', isGolden: false }
+                ],
+                inventory: [],
+                customers: [
+                    generateCustomer(0),
+                    generateCustomer(1),
+                    generateCustomer(2)
+                ]
+            };
+            selectIngredient('batter');
+            updateMoneyDisplays();
+        }
+
+        function startGame() {
+            const modal = document.getElementById('gameover-modal');
+            if (modal) modal.classList.add('hidden');
+
+            resetGameState();
+            updateTimerDisplays();
+            goToCookScreen();
+            startMainTimer();
+            showToast('🥣 반죽을 붓고 속재료를 넣어 붕어빵을 구워보세요!', 'info');
+        }
+
+        function resetAndStart() {
+            startGame();
+        }
+
+        function goToCookScreen() {
+            if (!isGameRunning && state.timeLeft > 0 && state.screen !== 'start') {
+                startMainTimer();
+            }
+            switchScreen('cook');
+            updateCookHeader();
+            updateMoneyDisplays();
+            renderMolds();
+        }
+
+        function goToShopScreen() {
+            switchScreen('shop');
+            renderShop();
+        }
+
+        /* =========================================================
+           요청 2: 영업 종료 시 금액별 엔딩 등급 판정 & 다시 시작하기
+           - 20,000원 이하: Bad...
+           - 50,000원 이상: Good
+           - 70,000원 이상: Great
+           - 100,000원 이상: Perfect
+        ========================================================= */
+        function endGame() {
+            stopMainTimer();
+
+            const finalMoney = state.money;
+            let rankTitle = 'Good';
+            let rankDesc = '조금만 더 힘내면 50,000원 고지에 도달해요!';
+            let emoji = '☃️✨';
+            let boxClass = 'bg-sky-50 border-sky-300 text-sky-700';
+            let showConfetti = false;
+
+            if (finalMoney >= 100000) {
+                rankTitle = 'Perfect';
+                rankDesc = '전설의 붕어빵 장인! 눈사람 요리사 대성공!';
+                emoji = '👑🎉';
+                boxClass = 'bg-gradient-to-r from-amber-100 via-yellow-100 to-rose-100 border-amber-400 text-amber-700';
+                showConfetti = true;
+            } else if (finalMoney >= 70000) {
+                rankTitle = 'Great';
+                rankDesc = '손님들이 줄 서서 먹는 인기 폭발 맛집이에요!';
+                emoji = '🌟🥳';
+                boxClass = 'bg-purple-50 border-purple-300 text-purple-700';
+                showConfetti = true;
+            } else if (finalMoney >= 50000) {
+                rankTitle = 'Good';
+                rankDesc = '포근한 겨울 아침 붕어빵 장사에 성공했어요!';
+                emoji = '😊👍';
+                boxClass = 'bg-emerald-50 border-emerald-300 text-emerald-700';
+                showConfetti = true;
+            } else if (finalMoney <= 20000) {
+                rankTitle = 'Bad...';
+                rankDesc = '아쉬운 매출이에요... 다음엔 태우지 말고 많이 팔아봐요!';
+                emoji = '🥶💧';
+                boxClass = 'bg-slate-100 border-slate-300 text-slate-600';
+            } else {
+                // 20,001원 ~ 49,999원 구간: Bad는 면했으나 50,000원 Good 직전
+                rankTitle = 'So-So';
+                rankDesc = '나쁘지 않아요! 50,000원 이상 모으면 Good 등급이에요!';
+                emoji = '⛄🍀';
+                boxClass = 'bg-amber-50 border-amber-200 text-amber-700';
+            }
+
+            const emojiEl = document.getElementById('ending-emoji');
+            const rankBoxEl = document.getElementById('ending-rank-box');
+            const rankTitleEl = document.getElementById('ending-rank-title');
+            const rankDescEl = document.getElementById('ending-rank-desc');
+            const soldEl = document.getElementById('final-sold-count');
+            const burntEl = document.getElementById('final-burnt-count');
+            const moneyEl = document.getElementById('final-money');
+            const confettiEl = document.getElementById('ending-confetti');
+            const modal = document.getElementById('gameover-modal');
+
+            if (emojiEl) emojiEl.textContent = emoji;
+            if (rankBoxEl) rankBoxEl.className = `mb-3 py-2.5 px-4 rounded-3xl border-2 shadow-sm ${boxClass}`;
+            if (rankTitleEl) rankTitleEl.textContent = rankTitle;
+            if (rankDescEl) rankDescEl.textContent = rankDesc;
+            if (soldEl) soldEl.textContent = `${state.soldCount}마리`;
+            if (burntEl) burntEl.textContent = `${state.burntCount}회 (-${(state.burntCount * BURN_PENALTY).toLocaleString()}원)`;
+            if (moneyEl) moneyEl.textContent = `${finalMoney.toLocaleString()} 원`;
+
+            if (confettiEl) {
+                confettiEl.innerHTML = '';
+                if (showConfetti) {
+                    const pieces = ['✨', '🎉', '🌸', '⭐', '💛'];
+                    for (let i = 0; i < 18; i++) {
+                        const span = document.createElement('span');
+                        span.className = 'confetti-piece text-lg';
+                        span.textContent = pieces[i % pieces.length];
+                        span.style.left = `${5 + Math.random() * 90}%`;
+                        span.style.top = `${Math.random() * 20}%`;
+                        span.style.animationDelay = `${Math.random() * 1.5}s`;
+                        confettiEl.appendChild(span);
+                    }
+                }
+            }
+
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function formatTime(sec) {
+            const safeSec = Math.max(0, sec);
+            const m = Math.floor(safeSec / 60);
+            const s = safeSec % 60;
+            return `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+
+        function updateTimerDisplays() {
+            const formatted = formatTime(state.timeLeft);
+            const cookTimer = document.getElementById('cook-timer-display');
+            const shopTimer = document.getElementById('shop-timer-display');
+            if (cookTimer) cookTimer.textContent = formatted;
+            if (shopTimer) shopTimer.textContent = formatted;
+        }
+
+        function updateMoneyDisplays() {
+            const shopMoneyEl = document.getElementById('money-display');
+            const cookMoneyEl = document.getElementById('cook-money-display');
+            if (shopMoneyEl) shopMoneyEl.textContent = `${state.money.toLocaleString()} 원`;
+            if (cookMoneyEl) cookMoneyEl.textContent = `${state.money.toLocaleString()}원`;
+        }
+
+        /* =========================================================
+           5. 붕어빵 만들기 로직 (화면 2 & 3)
+        ========================================================= */
+        function selectIngredient(ingKey) {
+            if (!INGREDIENTS[ingKey]) return;
+            state.selectedIngredient = ingKey;
+
+            document.querySelectorAll('.ingredient-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            const activeBtn = document.getElementById(`btn-ing-${ingKey}`);
+            if (activeBtn) {
+                activeBtn.classList.add('selected');
+            }
+        }
+
+        function handleMoldClick(moldId) {
+            if (!isGameRunning) return;
+            const mold = state.molds[moldId];
+            if (!mold) return;
+
+            const selected = state.selectedIngredient;
+
+            // 1. 타버린 붕어빵 버리기
+            if (mold.status === 'burnt') {
+                showToast(`🗑️ 탄 ${mold.id + 1}번 붕어빵을 치웠어요!`, 'info');
+                resetMold(moldId);
+                return;
+            }
+
+            // 2. 다 구워진(8초~10초) 붕어빵 꺼내기
+            if (mold.status === 'ready') {
+                if (!mold.filling || !INGREDIENTS[mold.filling]) {
+                    showToast('속재료가 없는 반죽은 진열대에 올릴 수 없어요!', 'warning');
+                    resetMold(moldId);
+                    return;
+                }
+
+                if (state.inventory.length >= MAX_SHELF) {
+                    showToast('⚠️ 진열대(8칸)가 꽉 찼어요! 돌아가기 버튼을 눌러 먼저 판매하세요!', 'warning');
+                    return;
+                }
+
+                const ing = INGREDIENTS[mold.filling];
+                state.inventory.push({
+                    uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                    filling: mold.filling,
+                    isGolden: Boolean(mold.isGolden)
+                });
+
+                if (mold.isGolden) {
+                    showToast(`👑 반짝반짝 황금 ${ing.label} 붕어빵을 진열대에 담았어요!`, 'warning');
+                } else {
+                    showToast(`${ing.icon} 달콤한 ${ing.label} 붕어빵 완성!`, 'success');
+                }
+
+                resetMold(moldId);
+                updateCookHeader();
+                return;
+            }
+
+            // 3. 속재료 없이 8초가 지난 반죽 비우기
+            if (mold.status === 'no_filling') {
+                showToast('⏰ 8초가 지나 속재료를 넣을 수 없어요! 터치해서 비웠습니다.', 'warning');
+                resetMold(moldId);
+                return;
+            }
+
+            // 4. 빈 틀에 반죽 붓기
+            if (!mold.hasBatter) {
+                if (selected !== 'batter') {
+                    showToast('먼저 [🥣 반죽]을 선택해서 틀에 부어주세요!', 'warning');
+                    return;
+                }
+                mold.hasBatter = true;
+                mold.cookTime = 0;
+                mold.status = 'cooking';
+                mold.isGolden = false;
+                renderMolds();
+                return;
+            }
+
+            // 5. 반죽이 부어진 상태(8초 미만)에서 속재료 넣기
+            if (mold.hasBatter && mold.cookTime < COOK_COMPLETE_SEC) {
+                if (selected === 'batter') {
+                    showToast('이미 반죽이 있어요! 이제 속재료를 선택해서 넣어주세요.', 'info');
+                    return;
+                }
+                if (mold.filling) {
+                    showToast(`이미 [${INGREDIENTS[mold.filling].label}] 재료가 들어있어요!`, 'info');
+                    return;
+                }
+                mold.filling = selected;
+                showToast(`${INGREDIENTS[selected].icon} ${INGREDIENTS[selected].label} 재료를 쏙 넣었어요!`, 'success');
+                renderMolds();
+                return;
+            }
+        }
+
+        function resetMold(moldId) {
+            if (!state.molds[moldId]) return;
+            state.molds[moldId] = {
+                id: moldId,
+                hasBatter: false,
+                filling: null,
+                cookTime: 0,
+                status: 'empty',
+                isGolden: false
+            };
+            renderMolds();
+        }
+
+        function updateCookHeader() {
+            const badge = document.getElementById('cooked-count-badge');
+            if (badge) {
+                badge.textContent = String(state.inventory.length);
+            }
+        }
+
+        function renderMolds() {
+            const container = document.getElementById('molds-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            state.molds.forEach(mold => {
+                let fishFill = '#e2e8f0';
+                let fishStroke = '#94a3b8';
+                let statusBadge = '<span class="text-slate-400 text-[11px]">비어 있음 (반죽 터치)</span>';
+                let borderClass = 'border-sky-200 bg-white/85';
+                let steamHtml = '';
+
+                if (mold.hasBatter) {
+                    if (mold.status === 'cooking') {
+                        fishFill = mold.cookTime >= 4 ? '#fbbf24' : '#fef08a';
+                        fishStroke = '#b45309';
+                        borderClass = 'border-amber-300 bg-amber-50/90';
+                        statusBadge = `<span class="text-amber-700 font-bold text-[11px]">🔥 굽는 중 (${mold.cookTime}초 / 8초 완성)</span>`;
+                        steamHtml = `
+                            <span class="steam-puff absolute left-6 bottom-6 text-sm pointer-events-none">♨️</span>
+                            <span class="steam-puff absolute right-6 bottom-6 text-sm pointer-events-none" style="animation-delay:0.8s;">☁️</span>
+                        `;
+                    } else if (mold.status === 'no_filling') {
+                        fishFill = '#f59e0b';
+                        fishStroke = '#b45309';
+                        borderClass = 'border-orange-400 bg-orange-50/95';
+                        statusBadge = `<span class="text-orange-700 font-bold text-[11px]">⚠️ 속재료 없음! (${mold.cookTime}초 / 터치해 비우기)</span>`;
+                    } else if (mold.status === 'ready') {
+                        if (mold.isGolden) {
+                            fishFill = `url(#goldenFishGrad-${mold.id})`;
+                            fishStroke = '#ca8a04';
+                            borderClass = 'golden-glow border-yellow-400 ring-2 ring-amber-300';
+                            statusBadge = `<span class="bg-amber-500 text-white px-2 py-0.5 rounded-full font-bold text-[11px] shadow-2xs">👑 황금! (${mold.cookTime}초 / 터치해 꺼내기)</span>`;
+                        } else {
+                            fishFill = '#f59e0b';
+                            fishStroke = '#92400e';
+                            borderClass = 'border-emerald-400 bg-emerald-50/95 ring-2 ring-emerald-300';
+                            statusBadge = `<span class="text-emerald-700 font-bold text-[11px]">✨ 완성! (${mold.cookTime}초 / 터치해 꺼내기)</span>`;
+                        }
+                        steamHtml = `<span class="steam-puff absolute right-7 bottom-7 text-sm pointer-events-none">✨</span>`;
+                    } else if (mold.status === 'burnt') {
+                        fishFill = '#334155';
+                        fishStroke = '#0f172a';
+                        borderClass = 'border-rose-400 bg-slate-200/95';
+                        statusBadge = `<span class="text-rose-600 font-bold text-[11px]">💀 타버림! (-3,000원 / 터치해 버리기)</span>`;
+                        steamHtml = `<span class="steam-puff absolute left-8 bottom-6 text-sm pointer-events-none">💨</span>`;
+                    }
+                }
+
+                let fillingSVG = '';
+                if (mold.filling && INGREDIENTS[mold.filling]) {
+                    const ing = INGREDIENTS[mold.filling];
+                    const fillCol = mold.status === 'burnt' ? '#1e293b' : ing.color;
+                    const txtCol = mold.status === 'burnt' ? '#94a3b8' : ing.textColor;
+                    fillingSVG = `
+                        <ellipse cx="108" cy="55" rx="34" ry="20" fill="${fillCol}" stroke="${fishStroke}" stroke-width="2" />
+                        <text x="108" y="60" text-anchor="middle" fill="${txtCol}" font-size="13" font-weight="bold">${ing.label}</text>
+                    `;
+                } else if (mold.hasBatter && mold.status === 'cooking') {
+                    fillingSVG = `
+                        <text x="108" y="60" text-anchor="middle" fill="#b45309" font-size="12">속재료를 넣으세요!</text>
+                    `;
+                }
+
+                const progressPercent = Math.min(100, (mold.cookTime / COOK_BURN_SEC) * 100);
+                let barColor = 'bg-amber-400';
+                if (mold.status === 'ready') barColor = mold.isGolden ? 'bg-yellow-500' : 'bg-emerald-500';
+                if (mold.status === 'no_filling') barColor = 'bg-orange-500';
+                if (mold.status === 'burnt') barColor = 'bg-rose-500';
+
+                const goldenDefsAndSparkles = mold.isGolden ? `
+                    <defs>
+                        <linearGradient id="goldenFishGrad-${mold.id}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#fef08a"/>
+                            <stop offset="45%" stop-color="#fde047"/>
+                            <stop offset="100%" stop-color="#f59e0b"/>
+                        </linearGradient>
+                    </defs>
+                    <text x="22" y="26" font-size="14">✨</text>
+                    <text x="186" y="24" font-size="13">👑</text>
+                    <text x="184" y="98" font-size="14">✨</text>
+                ` : '';
+
+                const slotEl = document.createElement('div');
+                slotEl.className = `mold-slot flex-1 rounded-3xl border-2 ${borderClass} px-3 py-1.5 flex flex-col justify-between shadow-xs cursor-pointer relative overflow-hidden`;
+                slotEl.addEventListener('click', () => handleMoldClick(mold.id));
+
+                slotEl.innerHTML = `
+                    ${steamHtml}
+                    <div class="w-full flex justify-between items-center z-10">
+                        <span class="text-[11px] font-bold text-slate-600 bg-white/85 px-2 py-0.5 rounded-full">#${mold.id + 1} 틀</span>
+                        ${statusBadge}
+                    </div>
+
+                    <div class="my-auto flex items-center justify-center z-10">
+                        <svg width="175" height="64" viewBox="0 0 220 110">
+                            ${goldenDefsAndSparkles}
+                            <path d="M25 55 C45 20, 125 18, 162 46 L198 24 L186 55 L198 86 L162 64 C125 92, 45 90, 25 55 Z" 
+                                  fill="${fishFill}" stroke="${fishStroke}" stroke-width="4" stroke-linejoin="round"/>
+                            <circle cx="52" cy="48" r="4.5" fill="${fishStroke}"/>
+                            <path d="M72 36 Q80 55 72 74" fill="none" stroke="${fishStroke}" stroke-width="3" stroke-linecap="round"/>
+                            ${fillingSVG}
+                        </svg>
+                    </div>
+
+                    <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden relative z-10">
+                        <div class="h-full ${barColor} transition-all duration-300" style="width: ${progressPercent}%"></div>
+                        <div class="absolute top-0 bottom-0 w-0.5 bg-emerald-600" style="left: 80%" title="8초 완성 지점"></div>
+                    </div>
+                `;
+
+                container.appendChild(slotEl);
+            });
+        }
+
+        /* =========================================================
+           6. 붕어빵 판매 로직 (화면 4)
+        ========================================================= */
+        function generateCustomer(slotIndex) {
+            const profile = CUSTOMER_PROFILES[Math.floor(Math.random() * CUSTOMER_PROFILES.length)];
+            const want = FILLING_KEYS[Math.floor(Math.random() * FILLING_KEYS.length)];
+            return {
+                slotIndex,
+                profile,
+                want
+            };
+        }
+
+        function renderShop() {
+            updateMoneyDisplays();
+            const invCountEl = document.getElementById('inventory-count');
+            const rack = document.getElementById('display-rack');
+            const custContainer = document.getElementById('customers-container');
+
+            if (invCountEl) invCountEl.textContent = `${state.inventory.length} / ${MAX_SHELF}개`;
+
+            if (rack) {
+                rack.innerHTML = '';
+                for (let i = 0; i < MAX_SHELF; i++) {
+                    const item = state.inventory[i];
+                    const cell = document.createElement('div');
+
+                    if (item && INGREDIENTS[item.filling]) {
+                        const ing = INGREDIENTS[item.filling];
+                        if (item.isGolden) {
+                            cell.className = 'golden-glow border-2 border-yellow-400 rounded-2xl p-1 flex flex-col items-center justify-center shadow-sm cursor-pointer active:scale-95 transition';
+                            cell.innerHTML = `
+                                <span class="text-sm leading-none">👑🐟</span>
+                                <span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full mt-0.5 whitespace-nowrap bg-amber-600 text-yellow-100 shadow-2xs">
+                                    황금 ${ing.label}
+                                </span>
+                            `;
+                        } else {
+                            cell.className = 'bg-white border-2 border-amber-300 rounded-2xl p-1 flex flex-col items-center justify-center shadow-2xs cursor-pointer active:scale-95 transition';
+                            cell.innerHTML = `
+                                <span class="text-sm leading-none">🐟</span>
+                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full mt-0.5 whitespace-nowrap" style="background:${ing.color}; color:${ing.textColor}">
+                                    ${ing.icon}${ing.label}
+                                </span>
+                            `;
+                        }
+                        cell.addEventListener('click', () => sellByInventoryIndex(i));
+                    } else {
+                        cell.className = 'bg-amber-100/50 border border-dashed border-amber-300 rounded-2xl flex items-center justify-center text-amber-300 text-xs';
+                        cell.textContent = '빈 칸';
+                    }
+
+                    rack.appendChild(cell);
+                }
+            }
+
+            if (custContainer) {
+                custContainer.innerHTML = '';
+                state.customers.forEach((cust, idx) => {
+                    const ing = INGREDIENTS[cust.want];
+                    const matchingItems = state.inventory.filter(b => b.filling === cust.want);
+                    const hasBread = matchingItems.length > 0;
+                    const hasGolden = matchingItems.some(b => b.isGolden);
+
+                    const card = document.createElement('div');
+                    card.className = `flex flex-col items-center p-2 rounded-3xl border-2 transition cursor-pointer active:scale-95 ${
+                        hasBread
+                            ? (hasGolden
+                                ? 'bg-yellow-50 border-amber-400 shadow-md ring-2 ring-amber-300/70'
+                                : 'bg-white border-emerald-400 shadow-md ring-2 ring-emerald-200/60')
+                            : 'bg-white/85 border-slate-200'
+                    }`;
+                    card.addEventListener('click', () => sellToCustomer(idx));
+
+                    card.innerHTML = `
+                        <div class="relative bg-white border-2 ${hasBread ? 'border-emerald-400' : 'border-slate-300'} rounded-2xl px-2 py-1 mb-1 w-full text-center shadow-2xs">
+                            <div class="text-[10px] text-slate-400">원하는 맛</div>
+                            <div class="text-xs font-bold text-slate-800 whitespace-nowrap">${ing.icon} ${ing.label}</div>
+                            ${hasBread
+                                ? (hasGolden
+                                    ? '<span class="absolute -top-2 -right-1 bg-amber-500 text-white text-[9px] px-1.5 rounded-full font-bold shadow-2xs">👑+1만</span>'
+                                    : '<span class="absolute -top-2 -right-1 bg-emerald-500 text-white text-[9px] px-1.5 rounded-full">판매가능!</span>')
+                                : ''}
+                        </div>
+
+                        <svg width="62" height="66" viewBox="0 0 100 110">
+                            <path d="M22 105 C22 76, 78 76, 78 105 Z" fill="${cust.profile.scarfColor}" stroke="#334155" stroke-width="2.5"/>
+                            <circle cx="50" cy="48" r="26" fill="#ffedd5" stroke="#334155" stroke-width="2.5"/>
+                            <path d="M24 44 C24 18, 76 18, 76 44 C70 30, 30 30, 24 44 Z" fill="${cust.profile.hairColor}"/>
+                            <path d="M37 46 Q41 41 45 46" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+                            <path d="M55 46 Q59 41 63 46" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+                            <circle cx="34" cy="53" r="3.5" fill="#fda4af" opacity="0.8"/>
+                            <circle cx="66" cy="53" r="3.5" fill="#fda4af" opacity="0.8"/>
+                            <path d="M42 56 Q50 67 58 56 Z" fill="#fb7185" stroke="#334155" stroke-width="2"/>
+                        </svg>
+                        <span class="text-[11px] text-slate-600 mt-0.5">${cust.profile.name}</span>
+                    `;
+
+                    custContainer.appendChild(card);
+                });
+            }
+        }
+
+        function sellToCustomer(customerIndex) {
+            if (!isGameRunning) return;
+            const customer = state.customers[customerIndex];
+            if (!customer) return;
+
+            let breadIndex = state.inventory.findIndex(b => b.filling === customer.want && b.isGolden);
+            if (breadIndex === -1) {
+                breadIndex = state.inventory.findIndex(b => b.filling === customer.want);
+            }
+
+            if (breadIndex === -1) {
+                const ing = INGREDIENTS[customer.want];
+                showToast(`진열대에 [${ing.icon} ${ing.label} 붕어빵]이 없어요! 만들기 버튼을 눌러 구워주세요.`, 'warning');
+                return;
+            }
+
+            completeSale(breadIndex, customerIndex);
+        }
+
+        function sellByInventoryIndex(breadIndex) {
+            if (!isGameRunning) return;
+            const bread = state.inventory[breadIndex];
+            if (!bread) return;
+
+            const customerIndex = state.customers.findIndex(c => c.want === bread.filling);
+            if (customerIndex === -1) {
+                const ing = INGREDIENTS[bread.filling];
+                showToast(`지금은 [${ing.icon} ${ing.label}] 맛을 찾는 손님이 없어요!`, 'info');
+                return;
+            }
+
+            completeSale(breadIndex, customerIndex);
+        }
+
+        function completeSale(breadIndex, customerIndex) {
+            const soldBread = state.inventory[breadIndex];
+            if (!soldBread) return;
+
+            state.inventory.splice(breadIndex, 1);
+
+            const earned = soldBread.isGolden ? GOLDEN_PRICE_PER_BREAD : PRICE_PER_BREAD;
+            state.money += earned;
+            state.soldCount += 1;
+
+            if (soldBread.isGolden) {
+                showToast(`👑 황금 붕어빵 2배 보너스! +${earned.toLocaleString()}원 대박!`, 'warning');
+            } else {
+                showToast(`💰 판매 완료! +${earned.toLocaleString()}원`, 'success');
+            }
+
+            state.customers[customerIndex] = generateCustomer(customerIndex);
+            renderShop();
+        }
+    </script>
+</body>
+</html>

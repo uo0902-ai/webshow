@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>할 일 없을 때 - AI 겨울 미션</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 로컬/오프라인 브라우저 실행 시에도 실제 사물을 인식하기 위한 TensorFlow.js & MobileNet 로드 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+    <!-- 구글 폰트 (Jua & Noto Sans KR) -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(180deg, #E0F2FE 0%, #F0F9FF 50%, #FFFFFF 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-title {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 은은하게 내리는 눈송이 애니메이션 */
+        @keyframes snowfall {
+            0% { transform: translateY(-10vh) translateX(0); opacity: 0.8; }
+            50% { transform: translateY(50vh) translateX(15px); opacity: 0.9; }
+            100% { transform: translateY(105vh) translateX(-10px); opacity: 0.2; }
+        }
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: #FFFFFF;
+            text-shadow: 0 0 5px rgba(186, 230, 253, 0.8);
+            user-select: none;
+            pointer-events: none;
+            z-index: 1;
+            animation: snowfall linear infinite;
+        }
+        /* 부드러운 둥실둥실 애니메이션 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F0F9FF;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #BAE6FD;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-3 sm:p-4 text-slate-700 select-none">
+
+    <!-- 배경 눈송이 컨테이너 -->
+    <div id="snow-container" aria-hidden="true"></div>
+
+    <!-- 스마트폰 프레임 컨테이너 -->
+    <main class="relative z-10 w-full max-w-md bg-white/95 backdrop-blur-md rounded-[2.5rem] shadow-2xl border-4 border-sky-100 overflow-hidden flex flex-col min-h-[700px] max-h-[92vh] transition-all duration-300">
+        
+        <!-- 상단 노치/상태바 장식 -->
+        <div class="w-full pt-3 pb-2 px-6 flex items-center justify-between bg-sky-50/80 border-b border-sky-100/80 shrink-0">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="goToScreen(1)">
+                <svg class="w-6 h-6 text-sky-500" viewBox="0 0 64 64" fill="none">
+                    <circle cx="32" cy="44" r="14" fill="#FFFFFF" stroke="#38BDF8" stroke-width="3"/>
+                    <circle cx="32" cy="22" r="10" fill="#FFFFFF" stroke="#38BDF8" stroke-width="3"/>
+                    <circle cx="29" cy="20" r="1.5" fill="#334155"/>
+                    <circle cx="35" cy="20" r="1.5" fill="#334155"/>
+                    <polygon points="32,22 39,24 32,25" fill="#FB923C"/>
+                </svg>
+                <span class="font-title text-sky-700 text-lg tracking-wide">할 일 없을 때</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span id="round-badge" class="text-xs font-bold text-sky-600 bg-sky-100 px-2.5 py-1 rounded-full">ROUND 1</span>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             [화면 1] 처음 화면
+        ========================================================== -->
+        <section id="screen-1" class="flex-1 flex flex-col items-center justify-between p-6 text-center overflow-y-auto">
+            <div class="w-full mt-2">
+                <p class="text-xs text-sky-500 font-medium mb-2">겨울에 무기력하고 할 일이 없을 때! (AI 사진 인증)</p>
+                <div class="bg-gradient-to-b from-sky-50 to-white border-2 border-sky-200 rounded-3xl py-5 px-6 shadow-sm">
+                    <h1 class="font-title text-4xl text-sky-600 tracking-wider">겨울 미션 100</h1>
+                    <p class="text-xs text-slate-400 mt-1.5">미션에 딱 맞는 사진을 찍어야 AI가 통과시켜 줘요!</p>
+                </div>
+
+                <button onclick="startGame()" class="mt-6 w-52 py-3.5 px-6 bg-sky-400 hover:bg-sky-500 active:scale-95 text-white font-title text-2xl rounded-full shadow-lg shadow-sky-200 transition-all cursor-pointer border-2 border-white">
+                    미션 시작하기
+                </button>
+            </div>
+
+            <!-- 3단 눈사람 일러스트 -->
+            <div class="w-full mt-4 flex flex-col items-center justify-end relative">
+                <svg class="w-60 h-60 animate-float" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M85 125 L50 105 M50 105 L42 92 M50 105 L38 112" stroke="#78350F" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M155 125 L190 105 M190 105 L198 92 M190 105 L202 112" stroke="#78350F" stroke-width="3.5" stroke-linecap="round"/>
+                    <circle cx="120" cy="175" r="44" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="3"/>
+                    <circle cx="120" cy="118" r="32" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="3"/>
+                    <circle cx="120" cy="72" r="24" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="3"/>
+                    <circle cx="112" cy="67" r="2.5" fill="#334155"/>
+                    <circle cx="128" cy="67" r="2.5" fill="#334155"/>
+                    <circle cx="106" cy="73" r="3" fill="#FDA4AF" opacity="0.6"/>
+                    <circle cx="134" cy="73" r="3" fill="#FDA4AF" opacity="0.6"/>
+                    <polygon points="120,71 136,75 120,78" fill="#FB923C" stroke="#EA580C" stroke-width="1"/>
+                    <circle cx="120" cy="108" r="3.5" fill="#38BDF8"/>
+                    <circle cx="120" cy="124" r="3.5" fill="#38BDF8"/>
+                    <circle cx="120" cy="162" r="4" fill="#38BDF8"/>
+                    <circle cx="120" cy="180" r="4" fill="#38BDF8"/>
+                </svg>
+                <div class="w-full h-10 -mt-6 bg-gradient-to-t from-sky-100 to-white rounded-t-[100%] border-t-2 border-sky-200/70 flex items-center justify-center">
+                    <span class="text-xs text-sky-400">❄️ 100가지 겨울 미션에 도전하세요! ❄️</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             [화면 2] 겨울 미션 목록 (랜덤 4개 출제 + 누적 점수판)
+        ========================================================== -->
+        <section id="screen-2" class="hidden flex-1 flex flex-col justify-between p-5 overflow-y-auto">
+            <div>
+                <!-- 상단 헤더 & 누적 점수판 -->
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="font-title text-2xl text-slate-700">오늘의 랜덤 미션</h2>
+                            <button onclick="rerollUncompletedMissions()" class="text-xs bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-600 px-2 py-1 rounded-lg transition cursor-pointer" title="미완료 미션 새로고침">
+                                🔄 교체
+                            </button>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">4개 중 미션을 골라 맞는 사진을 찍어주세요!</p>
+                    </div>
+                    <!-- 누적 점수판 -->
+                    <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl px-3.5 py-1.5 shadow-sm text-right shrink-0">
+                        <span class="text-[11px] text-sky-500 block font-bold">누적 점수 (<span id="completed-total-count">0</span>개 완료)</span>
+                        <span class="font-title text-lg text-sky-700"><span id="score-display" class="text-2xl text-sky-500">0</span> 점</span>
+                    </div>
+                </div>
+
+                <!-- 4개의 랜덤 미션 리스트 -->
+                <div id="mission-list" class="space-y-2.5">
+                    <!-- JS 동적 렌더링 -->
+                </div>
+
+                <!-- 나만의 미션 추가하기 -->
+                <div class="mt-3.5 pt-3 border-t border-dashed border-sky-200">
+                    <div class="flex gap-2">
+                        <input id="custom-mission-input" type="text" placeholder="현재 목록에 나만의 미션 추가..." 
+                               onkeydown="if(event.key==='Enter') addCustomMission()"
+                               class="flex-1 text-xs bg-sky-50/60 border border-sky-200 rounded-xl px-3 py-2 focus:outline-none focus:border-sky-400 text-slate-700 placeholder-slate-400">
+                        <button onclick="addCustomMission()" class="bg-sky-100 hover:bg-sky-200 text-sky-700 font-bold text-xs px-3.5 py-2 rounded-xl transition cursor-pointer shrink-0">
+                            + 추가
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단: 미션 인증하기 버튼 -->
+            <div class="mt-4 pt-2">
+                <button onclick="openCameraForSelected()" class="w-full py-3.5 px-6 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-500 hover:to-blue-600 active:scale-[0.98] text-white font-title text-xl rounded-2xl shadow-lg shadow-sky-200 flex items-center justify-center gap-2.5 transition-all cursor-pointer">
+                    <span>선택한 미션 사진 인증하기</span>
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                        <circle cx="12" cy="13" r="3"/>
+                    </svg>
+                </button>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             [화면 3] AI 인증 카메라 화면
+        ========================================================== -->
+        <section id="screen-3" class="hidden flex-1 flex flex-col justify-between bg-slate-900 text-white overflow-hidden">
+            <!-- 상단 카메라 헤더 -->
+            <div class="p-3.5 bg-slate-800/95 flex items-center justify-between border-b border-slate-700 shrink-0">
+                <button onclick="closeCamera()" class="text-slate-300 hover:text-white text-xs flex items-center gap-1 bg-slate-700/80 px-3 py-1.5 rounded-xl cursor-pointer">
+                    ← 목록으로
+                </button>
+                <div class="text-center px-2 flex-1">
+                    <span class="text-[11px] text-sky-400 block font-medium">AI가 사진 내용을 검사합니다</span>
+                    <span id="camera-mission-title" class="font-bold text-sm text-white line-clamp-1">미션 제목</span>
+                </div>
+                <div class="w-16 text-right">
+                    <span id="camera-mission-points" class="text-xs font-bold text-amber-300">+20점</span>
+                </div>
+            </div>
+
+            <!-- 중앙 뷰파인더 영역 -->
+            <div class="relative flex-1 bg-black flex items-center justify-center overflow-hidden">
+                <!-- 모바일 Safari/Chrome 호환을 위한 muted, playsinline 속성 강화 -->
+                <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                <img id="captured-preview" class="hidden w-full h-full object-contain bg-slate-950" alt="인증 사진 미리보기">
+                <canvas id="camera-canvas" class="hidden"></canvas>
+
+                <!-- 카메라 연결 중 로딩 표시 -->
+                <div id="camera-connecting-msg" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-900/90 z-10">
+                    <div class="w-10 h-10 border-4 border-sky-400 border-t-transparent rounded-full animate-spin mb-3"></div>
+                    <p class="text-sm text-sky-300 font-bold">카메라에 연결하는 중...</p>
+                    <p class="text-xs text-slate-400 mt-1">권한 허용 창이 뜨면 [허용]을 눌러주세요</p>
+                </div>
+
+                <!-- 카메라 연결 실패 시 복구 및 대체 수단 안내 오버레이 -->
+                <div id="camera-fallback-msg" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-800/95 z-10">
+                    <div class="w-14 h-14 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center mb-3">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                            <circle cx="12" cy="13" r="3"/>
+                        </svg>
+                    </div>
+                    <p id="camera-error-title" class="text-sm text-slate-100 font-bold mb-1">카메라 연결을 확인해 주세요</p>
+                    <p id="camera-error-desc" class="text-xs text-slate-300 leading-relaxed mb-4">브라우저 권한이 차단되었거나 카메라가 사용 중일 수 있습니다.</p>
+                    
+                    <div class="flex flex-col sm:flex-row gap-2 w-full max-w-xs">
+                        <button onclick="startCameraStream()" class="flex-1 py-2.5 px-3 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl border border-slate-500 transition cursor-pointer">
+                            🔄 카메라 다시 연결
+                        </button>
+                        <button onclick="triggerNativeCamera()" class="flex-1 py-2.5 px-3 bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold rounded-xl shadow-md transition cursor-pointer">
+                            📷 기본 카메라로 찍기
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-3">또는 아래 <span class="text-sky-300 font-bold">[앨범 선택]</span>으로 사진을 올려주세요!</p>
+                </div>
+
+                <!-- AI 판별 로딩 오버레이 -->
+                <div id="ai-verifying-overlay" class="hidden absolute inset-0 bg-slate-900/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20">
+                    <div class="w-12 h-12 border-4 border-sky-400 border-t-transparent rounded-full animate-spin mb-4"></div>
+                    <p class="font-title text-xl text-sky-300 mb-1">AI가 사진을 꼼꼼히 확인 중...</p>
+                    <p id="ai-verifying-subtext" class="text-xs text-slate-300">미션 내용과 일치하는 사진인지 분석하고 있어요</p>
+                </div>
+
+                <!-- AI 판별 실패(거절) 피드백 배너 -->
+                <div id="ai-reject-banner" class="hidden absolute bottom-3 left-3 right-3 bg-rose-950/95 border-2 border-rose-500 rounded-2xl p-3.5 text-left shadow-xl z-10">
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-xl">❌</span>
+                        <div class="flex-1">
+                            <p class="text-xs font-bold text-rose-300 mb-0.5">미션 인증 실패! 다시 시도해 주세요</p>
+                            <p id="ai-reject-reason" class="text-xs text-white leading-relaxed">미션과 관련 없는 사진으로 보입니다.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 뷰파인더 모서리 가이드라인 -->
+                <div id="viewfinder-guide" class="pointer-events-none absolute inset-6 border-2 border-white/30 rounded-2xl"></div>
+            </div>
+
+            <!-- 하단 카메라 컨트롤 바 -->
+            <div class="p-5 bg-slate-800/95 border-t border-slate-700 shrink-0">
+                <!-- 촬영 전 버튼들 -->
+                <div id="camera-controls-before" class="flex items-center justify-around">
+                    <!-- 갤러리에서 사진 불러오기 -->
+                    <label class="flex flex-col items-center gap-1 cursor-pointer group" title="사진 앨범에서 선택">
+                        <div class="w-12 h-12 rounded-full bg-slate-700 group-hover:bg-slate-600 flex items-center justify-center transition border border-slate-500">
+                            <svg class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                        </div>
+                        <span class="text-[11px] text-slate-300">앨범 선택</span>
+                        <input id="gallery-file-input" type="file" accept="image/*" class="hidden" onchange="handleFileUpload(event)">
+                    </label>
+
+                    <!-- 네이티브 카메라 호출용 숨김 입력 (웹뷰/권한 제한 환경 완벽 대응) -->
+                    <input id="native-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileUpload(event)">
+
+                    <!-- 가운데 큰 원: 사진 찍기 -->
+                    <button id="shutter-btn" onclick="takePhoto()" class="w-20 h-20 rounded-full bg-white p-1.5 shadow-lg active:scale-90 transition cursor-pointer flex items-center justify-center" title="사진 찍기">
+                        <div class="w-full h-full rounded-full border-4 border-sky-400 bg-sky-50 flex items-center justify-center">
+                            <div class="w-12 h-12 rounded-full bg-sky-400/20"></div>
+                        </div>
+                    </button>
+
+                    <!-- 오른쪽: 전/후면 카메라 전환 버튼 -->
+                    <button onclick="switchCameraFacing()" class="flex flex-col items-center gap-1 cursor-pointer group" title="카메라 전환">
+                        <div class="w-12 h-12 rounded-full bg-slate-700 group-hover:bg-slate-600 flex items-center justify-center transition border border-slate-500">
+                            <svg class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                        </div>
+                        <span class="text-[11px] text-slate-300">화면 전환</span>
+                    </button>
+                </div>
+
+                <!-- 촬영 후 확인 버튼들 -->
+                <div id="camera-controls-after" class="hidden flex items-center justify-center gap-3">
+                    <button id="retake-btn" onclick="retakePhoto()" class="flex-1 py-3 px-4 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium transition cursor-pointer">
+                        다시 찍기 / 선택
+                    </button>
+                    <button id="verify-submit-btn" onclick="verifyPhotoWithAI()" class="flex-1 py-3 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-sm font-bold shadow-lg shadow-sky-900/50 transition cursor-pointer">
+                        AI 미션 인증하기 ✨
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             [화면 4] 라운드 클리어 화면
+        ========================================================== -->
+        <section id="screen-4" class="hidden flex-1 flex flex-col items-center justify-between p-6 text-center bg-gradient-to-b from-sky-50 via-white to-sky-100 overflow-y-auto">
+            <div class="w-full bg-white border-4 border-sky-300 rounded-3xl p-6 shadow-xl my-auto">
+                <div class="text-4xl mb-2">🎉⛄🎉</div>
+                <span id="clear-round-label" class="inline-block text-xs font-bold text-sky-600 bg-sky-100 px-3 py-1 rounded-full mb-2">ROUND 1 클리어!</span>
+                <h2 class="font-title text-3xl text-sky-600 mb-2 tracking-wide">4개 미션 모두 성공!</h2>
+                <p class="text-xs text-slate-500 mb-5">점수가 누적되었습니다. 다음 랜덤 미션에 도전해 보세요!</p>
+                
+                <!-- 누적 점수판 표시 -->
+                <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl py-3.5 px-6 mb-5 flex items-center justify-around">
+                    <div>
+                        <span class="text-[11px] text-sky-500 font-bold block">현재 누적 점수</span>
+                        <span class="font-title text-3xl text-sky-600"><span id="round-score-display">0</span> 점</span>
+                    </div>
+                    <div class="h-8 w-px bg-sky-200"></div>
+                    <div>
+                        <span class="text-[11px] text-sky-500 font-bold block">총 완료 미션</span>
+                        <span class="font-title text-2xl text-slate-700"><span id="round-total-missions">4</span> / 100</span>
+                    </div>
+                </div>
+
+                <!-- 이번 라운드 인증한 사진 4장 갤러리 -->
+                <p class="text-xs font-bold text-slate-500 text-left mb-2">📸 이번 라운드 인증샷</p>
+                <div id="completed-photos-grid" class="grid grid-cols-2 gap-2.5 mb-6">
+                    <!-- 완료된 사진 4개 썸네일 -->
+                </div>
+
+                <!-- 다음 미션으로 넘어가는 버튼 -->
+                <button onclick="proceedToNextRound()" class="w-full py-3.5 px-6 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-500 hover:to-blue-600 active:scale-95 text-white font-title text-xl rounded-2xl shadow-lg shadow-sky-200 transition cursor-pointer">
+                    다음 랜덤 미션 4개 받기 →
+                </button>
+            </div>
+        </section>
+
+        <!-- 사진 크게 보기 모달 -->
+        <div id="photo-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closePhotoModal()">
+            <div class="bg-white rounded-3xl p-4 max-w-sm w-full text-center shadow-2xl" onclick="event.stopPropagation()">
+                <img id="modal-photo-img" src="" alt="인증 사진 확대" class="w-full max-h-80 object-contain rounded-2xl bg-slate-100 mb-3">
+                <p id="modal-photo-title" class="font-bold text-slate-700 text-base mb-1"></p>
+                <p id="modal-photo-comment" class="text-xs text-sky-600 mb-4"></p>
+                <button onclick="closePhotoModal()" class="w-full py-2.5 bg-sky-400 text-white font-bold rounded-xl cursor-pointer">닫기</button>
+            </div>
+        </div>
+
+        <!-- 커스텀 알림 토스트 -->
+        <div id="toast-box" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-300">
+            <div id="toast-message" class="bg-slate-800/95 text-white text-xs sm:text-sm font-medium px-5 py-3 rounded-full shadow-lg backdrop-blur-sm whitespace-nowrap">
+                알림 메시지
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. 100가지 겨울 미션 풀 (카테고리, 미션명, 배점)
+        // =========================================================================
+        const WINTER_MISSIONS_POOL = [
+            // 따뜻한 음료 & 겨울 간식 (1~25)
+            { id: 1, category: '겨울 간식', title: '따뜻한 머그컵에 담긴 차나 커피 찍기', points: 15 },
+            { id: 2, category: '겨울 간식', title: '달콤한 귤이나 오렌지 까먹기 전 인증샷', points: 15 },
+            { id: 3, category: '겨울 간식', title: '바삭한 붕어빵 또는 잉어빵 사진 찍기', points: 25 },
+            { id: 4, category: '겨울 간식', title: '김이 모락모락 나는 호빵이나 찐빵 찍기', points: 25 },
+            { id: 5, category: '겨울 간식', title: '노릇노릇한 군고구마 또는 찐고구마 찍기', points: 25 },
+            { id: 6, category: '겨울 간식', title: '따끈한 라면이나 국물 요리 한 그릇 찍기', points: 20 },
+            { id: 7, category: '겨울 간식', title: '달콤한 핫초코나 따뜻한 우유 한 잔 찍기', points: 20 },
+            { id: 8, category: '겨울 간식', title: '겨울에 먹는 시원한 아이스크림 찍기', points: 25 },
+            { id: 9, category: '겨울 간식', title: '바삭하게 구운 토스트나 빵 찍기', points: 20 },
+            { id: 10, category: '겨울 간식', title: '달달한 초콜릿이나 쿠키 간식 찍기', points: 15 },
+            { id: 11, category: '겨울 간식', title: '따뜻한 어묵 꼬치나 어묵탕 찍기', points: 25 },
+            { id: 12, category: '겨울 간식', title: '매콤달콤한 떡볶이 접시 인증샷', points: 25 },
+            { id: 13, category: '겨울 간식', title: '속이 든든한 따뜻한 죽이나 스프 찍기', points: 20 },
+            { id: 14, category: '겨울 간식', title: '노릇노릇 구운 군밤이나 견과류 찍기', points: 25 },
+            { id: 15, category: '겨울 간식', title: '향긋한 유자차나 레몬차 컵 찍기', points: 20 },
+            { id: 16, category: '겨울 간식', title: '달콤한 케이크나 디저트 한 조각 찍기', points: 20 },
+            { id: 17, category: '겨울 간식', title: '직접 만든 간단한 집밥이나 요리 찍기', points: 30 },
+            { id: 18, category: '겨울 간식', title: '속이 꽉 찬 만두나 떡국 그릇 찍기', points: 25 },
+            { id: 19, category: '겨울 간식', title: '개인 텀블러에 따뜻한 물 담아 인증하기', points: 15 },
+            { id: 20, category: '겨울 간식', title: '사과나 배 등 아삭한 겨울 과일 찍기', points: 15 },
+            { id: 21, category: '겨울 간식', title: '달콤한 와플이나 크로플 디저트 찍기', points: 25 },
+            { id: 22, category: '겨울 간식', title: '신선한 샌드위치 한 끼 식사 찍기', points: 20 },
+            { id: 23, category: '겨울 간식', title: '좋아하는 봉지 과자나 스낵 찍기', points: 15 },
+            { id: 24, category: '겨울 간식', title: '홈베이킹으로 구운 쿠키나 빵 찍기', points: 35 },
+            { id: 25, category: '겨울 간식', title: '아침에 물 한 잔 마시기 전 물컵 찍기', points: 15 },
+
+            // 방한용품 & 포근한 집콕 (26~50)
+            { id: 26, category: '포근한 겨울', title: '포근한 무릎담요나 극세사 이불 찍기', points: 15 },
+            { id: 27, category: '포근한 겨울', title: '목까지 따뜻한 목도리나 머플러 찍기', points: 20 },
+            { id: 28, category: '포근한 겨울', title: '손을 녹여주는 털장갑이나 벙어리장갑 찍기', points: 20 },
+            { id: 29, category: '포근한 겨울', title: '귀여운 털모자나 비니 인증샷 찍기', points: 20 },
+            { id: 30, category: '포근한 겨울', title: '발을 따뜻하게 감싸는 수면양말 찍기', points: 15 },
+            { id: 31, category: '포근한 겨울', title: '한겨울 필수템 두툼한 패딩이나 코트 찍기', points: 20 },
+            { id: 32, category: '포근한 겨울', title: '따끈따끈한 손난로 핫팩 인증샷', points: 20 },
+            { id: 33, category: '포근한 겨울', title: '겨울철 건조함 막아주는 가습기 찍기', points: 20 },
+            { id: 34, category: '포근한 겨울', title: '트임 방지 필수품 립밤이나 핸드크림 찍기', points: 15 },
+            { id: 35, category: '포근한 겨울', title: '포근한 니트 스웨터나 가디건 찍기', points: 20 },
+            { id: 36, category: '포근한 겨울', title: '방 안 분위기를 살리는 무드등이나 스탠드 찍기', points: 20 },
+            { id: 37, category: '포근한 겨울', title: '푹신푹신한 쿠션이나 인형 찍기', points: 15 },
+            { id: 38, category: '포근한 겨울', title: '발목까지 따뜻한 겨울 부츠나 운동화 찍기', points: 20 },
+            { id: 39, category: '포근한 겨울', title: '거실이나 방 바닥의 따뜻한 러그/매트 찍기', points: 15 },
+            { id: 40, category: '포근한 겨울', title: '감기 예방을 위한 비타민이나 영양제 찍기', points: 15 },
+            { id: 41, category: '포근한 겨울', title: '깨끗하게 개어둔 수건이나 빨래 찍기', points: 20 },
+            { id: 42, category: '포근한 겨울', title: '깔끔하게 정리한 내 책상 위 모습 찍기', points: 25 },
+            { id: 43, category: '포근한 겨울', title: '정돈된 책장이나 서랍장 인증하기', points: 25 },
+            { id: 44, category: '포근한 겨울', title: '가지런히 정리된 신발장 사진 찍기', points: 20 },
+            { id: 45, category: '포근한 겨울', title: '먼지 없이 닦아낸 거울 인증샷 찍기', points: 20 },
+            { id: 46, category: '포근한 겨울', title: '침대 위 이불 반듯하게 정리하고 찍기', points: 20 },
+            { id: 47, category: '포근한 겨울', title: '가방에 달린 귀여운 키링이나 열쇠고리 찍기', points: 15 },
+            { id: 48, category: '포근한 겨울', title: '보습을 위한 로션이나 바디크림 찍기', points: 15 },
+            { id: 49, category: '포근한 겨울', title: '집에서 신는 포근한 실내화 슬리퍼 찍기', points: 15 },
+            { id: 50, category: '포근한 겨울', title: '옷장 속 겨울 외투들 걸린 모습 찍기', points: 20 },
+
+            // 취미 & 실내 활동 (51~75)
+            { id: 51, category: '실내 취미', title: '지금 읽고 있는 책이나 만화책 표지 찍기', points: 20 },
+            { id: 52, category: '실내 취미', title: '새해 목표를 적은 다이어리나 노트 찍기', points: 25 },
+            { id: 53, category: '실내 취미', title: '연필이나 펜으로 직접 그린 그림/스케치 찍기', points: 25 },
+            { id: 54, category: '실내 취미', title: '마음을 담은 손편지나 엽서 카드 찍기', points: 25 },
+            { id: 55, category: '실내 취미', title: '집중해서 맞추는 직소 퍼즐이나 레고 찍기', points: 30 },
+            { id: 56, category: '실내 취미', title: '가족·친구와 즐기는 보드게임 인증샷', points: 25 },
+            { id: 57, category: '실내 취미', title: '겨울 감성 노래 플레이리스트 화면 찍기', points: 15 },
+            { id: 58, category: '실내 취미', title: '재미있게 본 영화나 드라마 화면 찍기', points: 15 },
+            { id: 59, category: '실내 취미', title: '정성껏 키우는 반려식물이나 화분 찍기', points: 20 },
+            { id: 60, category: '실내 취미', title: '사랑스러운 반려동물(강아지/고양이) 찍기', points: 25 },
+            { id: 61, category: '실내 취미', title: '아끼는 피규어나 소품 컬렉션 찍기', points: 20 },
+            { id: 62, category: '실내 취미', title: '깔끔하게 정리된 필통 속 펜들 찍기', points: 15 },
+            { id: 63, category: '실내 취미', title: '연주할 수 있는 피아노나 기타 악기 찍기', points: 30 },
+            { id: 64, category: '실내 취미', title: '이번 달 달력이나 탁상 시계 찍기', points: 15 },
+            { id: 65, category: '실내 취미', title: '공부하거나 작업 중인 노트북 화면 찍기', points: 20 },
+            { id: 66, category: '실내 취미', title: '손으로 브이(V) 또는 하트 포즈 찍기', points: 15 },
+            { id: 67, category: '실내 취미', title: '동네 서점이나 도서관 책장 풍경 찍기', points: 25 },
+            { id: 68, category: '실내 취미', title: '악보나 가사집 펼쳐두고 인증샷 찍기', points: 20 },
+            { id: 69, category: '실내 취미', title: '가계부나 소비 메모장 작성하고 찍기', points: 25 },
+            { id: 70, category: '실내 취미', title: '집에서 스트레칭용 매트나 폼롤러 찍기', points: 20 },
+            { id: 71, category: '실내 취미', title: '아령이나 실내 운동 기구 인증샷 찍기', points: 25 },
+            { id: 72, category: '실내 취미', title: '오늘의 할 일 메모장 적어서 찍기', points: 20 },
+            { id: 73, category: '실내 취미', title: '좋아하는 색연필이나 마카 세트 찍기', points: 20 },
+            { id: 74, category: '실내 취미', title: '벽에 붙어있는 포스터나 엽서 인테리어 찍기', points: 15 },
+            { id: 75, category: '실내 취미', title: '향기로운 캔들이나 디퓨저 병 찍기', points: 20 },
+
+            // 야외 산책 & 겨울 풍경 (76~100)
+            { id: 76, category: '겨울 산책', title: '창밖으로 보이는 오늘의 겨울 하늘 찍기', points: 15 },
+            { id: 77, category: '겨울 산책', title: '맑고 파란 낮 하늘과 구름 풍경 찍기', points: 20 },
+            { id: 78, category: '겨울 산책', title: '붉게 물든 아름다운 겨울 노을 풍경 찍기', points: 25 },
+            { id: 79, category: '겨울 산책', title: '반짝이는 가로등 불빛과 겨울 밤거리 찍기', points: 25 },
+            { id: 80, category: '겨울 산책', title: '동네 공원 산책길 나무 풍경 찍기', points: 20 },
+            { id: 81, category: '겨울 산책', title: '앙상하지만 운치 있는 겨울 나뭇가지 찍기', points: 20 },
+            { id: 82, category: '겨울 산책', title: '추위 속에서도 푸른 소나무나 상록수 찍기', points: 20 },
+            { id: 83, category: '겨울 산책', title: '새하얀 눈이 쌓인 거리나 풍경 찍기', points: 30 },
+            { id: 84, category: '겨울 산책', title: '직접 만든 귀여운 눈사람 또는 눈오리 찍기', points: 35 },
+            { id: 85, category: '겨울 산책', title: '처마 밑이나 난간에 맺힌 고드름/얼음 찍기', points: 30 },
+            { id: 86, category: '겨울 산책', title: '차가운 겨울 바다 또는 강가/호수 풍경 찍기', points: 30 },
+            { id: 87, category: '겨울 산책', title: '겨울 산 정상이나 등산로 풍경 인증샷', points: 35 },
+            { id: 88, category: '겨울 산책', title: '따스하게 비치는 겨울 아침 햇살 찍기', points: 20 },
+            { id: 89, category: '겨울 산책', title: '엘리베이터 대신 걸어 올라간 계단 찍기', points: 20 },
+            { id: 90, category: '겨울 산책', title: '산책길에 마주친 귀여운 강아지나 새 찍기', points: 25 },
+            { id: 91, category: '겨울 산책', title: '분위기 좋은 동네 카페 창가 풍경 찍기', points: 20 },
+            { id: 92, category: '겨울 산책', title: '겨울 야외 스케이트장이나 눈썰매장 찍기', points: 35 },
+            { id: 93, category: '겨울 산책', title: '자전거 거치대나 내 자전거 인증샷 찍기', points: 25 },
+            { id: 94, category: '겨울 산책', title: '밤하늘의 달이나 반짝이는 별빛 찍기', points: 25 },
+            { id: 95, category: '겨울 산책', title: '동네 빵집 쇼케이스의 먹음직스러운 빵 찍기', points: 20 },
+            { id: 96, category: '겨울 산책', title: '한적한 겨울 골목길 풍경 사진 찍기', points: 20 },
+            { id: 97, category: '겨울 산책', title: '운동화 신고 산책 나간 내 발 인증샷', points: 15 },
+            { id: 98, category: '겨울 산책', title: '반짝이는 겨울 조명 장식이나 트리 찍기', points: 25 },
+            { id: 99, category: '겨울 산책', title: '창문 너머로 보이는 우리 동네 건물 풍경 찍기', points: 15 },
+            { id: 100, category: '겨울 산책', title: '일출의 황금빛 겨울 아침 풍경 찍기', points: 40 }
+        ];
+
+        // =========================================================================
+        // 2. 전역 상태 관리
+        // =========================================================================
+        let roundNumber = 1;
+        let totalScore = 0;
+        let currentMissions = [];
+        let selectedMissionId = null;
+        let completedMissionIds = new Set();
+        let allCompletedHistory = [];
+        let customMissionCounter = 1000;
+
+        // 카메라 관련 상태
+        let cameraStream = null;
+        let currentFacingMode = 'environment'; // 기본 후면 카메라
+        let tempPhotoDataUrl = null;
+        let isVerifying = false;
+        let toastTimer = null;
+
+        // =========================================================================
+        // 3. 초기화 및 배경 눈송이 효과
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            createSnowflakes();
+            // 백그라운드에서 내장 AI 모델 미리 로드 준비
+            setTimeout(() => {
+                getLocalVisionModel().catch(() => {});
+            }, 1000);
+        });
+
+        function createSnowflakes() {
+            const container = document.getElementById('snow-container');
+            if (!container) return;
+            const symbols = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 24; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+                flake.style.left = `${Math.random() * 100}vw`;
+                flake.style.fontSize = `${Math.random() * 12 + 10}px`;
+                flake.style.animationDuration = `${Math.random() * 6 + 6}s`;
+                flake.style.animationDelay = `${Math.random() * 5}s`;
+                container.appendChild(flake);
+            }
+        }
+
+        function showToast(message) {
+            const box = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-message');
+            if (!box || !msgEl) return;
+
+            msgEl.textContent = message;
+            box.classList.remove('opacity-0', 'translate-y-2');
+            box.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.remove('opacity-100', 'translate-y-0');
+                box.classList.add('opacity-0', 'translate-y-2');
+            }, 3200);
+        }
+
+        // =========================================================================
+        // 4. 화면 전환 로직
+        // =========================================================================
+        function goToScreen(screenNum) {
+            for (let i = 1; i <= 4; i++) {
+                const el = document.getElementById(`screen-${i}`);
+                if (el) {
+                    if (i === screenNum) {
+                        el.classList.remove('hidden');
+                    } else {
+                        el.classList.add('hidden');
+                    }
+                }
+            }
+
+            if (screenNum !== 3) {
+                stopCameraStream();
+            }
+
+            if (screenNum === 2) {
+                renderMissionList();
+                updateScoreDisplay();
+            }
+        }
+
+        function startGame() {
+            if (currentMissions.length === 0) {
+                pickFourRandomMissions();
+            }
+            goToScreen(2);
+            showToast('❄️ 미션을 선택하고 AI 사진 인증에 도전해 보세요!');
+        }
+
+        // =========================================================================
+        // 5. 랜덤 미션 추출, 렌더링 및 나만의 미션 추가
+        // =========================================================================
+        function pickFourRandomMissions() {
+            // 아직 완료하지 않은 미션들 우선 필터링
+            let available = WINTER_MISSIONS_POOL.filter(m => !completedMissionIds.has(m.id));
+            if (available.length < 4) {
+                // 100개를 모두 완료했다면 전체 풀에서 다시 선택
+                completedMissionIds.clear();
+                available = [...WINTER_MISSIONS_POOL];
+            }
+
+            // Fisher-Yates 셔플
+            const shuffled = [...available];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+
+            currentMissions = shuffled.slice(0, 4).map(m => ({
+                ...m,
+                completed: false,
+                photo: null,
+                aiComment: ''
+            }));
+
+            selectedMissionId = currentMissions[0].id;
+            updateRoundBadge();
+        }
+
+        function rerollUncompletedMissions() {
+            const uncompletedCount = currentMissions.filter(m => !m.completed).length;
+            if (uncompletedCount === 0) {
+                showToast('이미 모든 미션을 완료했습니다!');
+                return;
+            }
+
+            const currentIds = new Set(currentMissions.map(m => m.id));
+            let pool = WINTER_MISSIONS_POOL.filter(m => !completedMissionIds.has(m.id) && !currentIds.has(m.id));
+            if (pool.length < uncompletedCount) {
+                pool = WINTER_MISSIONS_POOL.filter(m => !currentIds.has(m.id));
+            }
+
+            // 셔플
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+
+            let poolIdx = 0;
+            currentMissions = currentMissions.map(m => {
+                if (m.completed) return m;
+                const replacement = pool[poolIdx++];
+                return replacement
+                    ? { ...replacement, completed: false, photo: null, aiComment: '' }
+                    : m;
+            });
+
+            const firstUncompleted = currentMissions.find(m => !m.completed);
+            if (firstUncompleted) {
+                selectedMissionId = firstUncompleted.id;
+            }
+
+            renderMissionList();
+            showToast('🔄 미완료 미션을 새로운 미션으로 교체했어요!');
+        }
+
+        function addCustomMission() {
+            const input = document.getElementById('custom-mission-input');
+            if (!input) return;
+            const title = input.value.trim();
+            if (!title) {
+                showToast('추가할 미션 내용을 입력해 주세요!');
+                return;
+            }
+
+            customMissionCounter += 1;
+            const newMission = {
+                id: customMissionCounter,
+                category: '나만의 미션',
+                title: title,
+                points: 20,
+                completed: false,
+                photo: null,
+                aiComment: ''
+            };
+
+            // 미완료된 마지막 미션을 교체하거나 목록 끝에 추가
+            const uncompletedIdx = currentMissions.findIndex(m => !m.completed);
+            if (currentMissions.length >= 4 && uncompletedIdx !== -1) {
+                currentMissions[uncompletedIdx] = newMission;
+            } else {
+                currentMissions.push(newMission);
+            }
+
+            selectedMissionId = newMission.id;
+            input.value = '';
+            renderMissionList();
+            showToast('✨ 나만의 미션이 목록에 추가되었어요!');
+        }
+
+        function selectMission(id) {
+            const mission = currentMissions.find(m => m.id === id);
+            if (!mission) return;
+            if (mission.completed) {
+                openPhotoModal(mission);
+                return;
+            }
+            selectedMissionId = id;
+            renderMissionList();
+        }
+
+        function renderMissionList() {
+            const listEl = document.getElementById('mission-list');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+
+            currentMissions.forEach(mission => {
+                const isSelected = mission.id === selectedMissionId && !mission.completed;
+                const card = document.createElement('div');
+                card.onclick = () => selectMission(mission.id);
+
+                if (mission.completed) {
+                    card.className = 'p-3.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 flex items-center justify-between gap-3 cursor-pointer transition';
+                    card.innerHTML = `
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                            <div class="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 text-xs font-bold">
+                                ✓
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <span class="text-[10px] font-bold text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-full">${mission.category}</span>
+                                <p class="text-sm font-bold text-slate-500 line-through mt-1 truncate">${mission.title}</p>
+                            </div>
+                        </div>
+                        <div class="shrink-0 flex items-center gap-2">
+                            <span class="text-xs font-bold text-emerald-600">+${mission.points}점</span>
+                            ${mission.photo ? `<img src="${mission.photo}" alt="인증샷" class="w-10 h-10 rounded-xl object-cover border border-emerald-300">` : ''}
+                        </div>
+                    `;
+                } else {
+                    card.className = isSelected
+                        ? 'p-3.5 rounded-2xl border-2 border-sky-400 bg-sky-50/90 shadow-md flex items-center justify-between gap-3 cursor-pointer transition-all scale-[1.01]'
+                        : 'p-3.5 rounded-2xl border-2 border-slate-100 bg-white hover:border-sky-200 flex items-center justify-between gap-3 cursor-pointer transition-all';
+
+                    card.innerHTML = `
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                            <div class="w-6 h-6 rounded-full border-2 ${isSelected ? 'border-sky-500 bg-sky-500' : 'border-slate-300'} flex items-center justify-center shrink-0">
+                                ${isSelected ? '<div class="w-2.5 h-2.5 rounded-full bg-white"></div>' : ''}
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <span class="text-[10px] font-bold ${isSelected ? 'text-sky-600 bg-sky-100' : 'text-slate-500 bg-slate-100'} px-2 py-0.5 rounded-full">${mission.category}</span>
+                                <p class="text-sm font-bold text-slate-700 mt-1 leading-snug">${mission.title}</p>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold ${isSelected ? 'text-sky-600' : 'text-slate-400'} shrink-0">+${mission.points}점</span>
+                    `;
+                }
+
+                listEl.appendChild(card);
+            });
+        }
+
+        function updateScoreDisplay() {
+            const scoreEl = document.getElementById('score-display');
+            const countEl = document.getElementById('completed-total-count');
+            if (scoreEl) scoreEl.textContent = totalScore;
+            if (countEl) countEl.textContent = allCompletedHistory.length;
+            updateRoundBadge();
+        }
+
+        function updateRoundBadge() {
+            const badge = document.getElementById('round-badge');
+            if (badge) badge.textContent = `ROUND ${roundNumber}`;
+        }
+
+        // =========================================================================
+        // 6. 카메라 스트림 제어, 사진 촬영 및 갤러리 파일 업로드
+        // =========================================================================
+        function openCameraForSelected() {
+            const mission = currentMissions.find(m => m.id === selectedMissionId && !m.completed)
+                         || currentMissions.find(m => !m.completed);
+
+            if (!mission) {
+                showToast('인증할 미션이 없습니다! 다음 라운드로 이동해 주세요.');
+                return;
+            }
+
+            selectedMissionId = mission.id;
+            document.getElementById('camera-mission-title').textContent = mission.title;
+            document.getElementById('camera-mission-points').textContent = `+${mission.points}점`;
+
+            resetCameraUIState();
+            goToScreen(3);
+            startCameraStream();
+        }
+
+        function closeCamera() {
+            stopCameraStream();
+            goToScreen(2);
+        }
+
+        function resetCameraUIState() {
+            tempPhotoDataUrl = null;
+            const video = document.getElementById('camera-video');
+            const preview = document.getElementById('captured-preview');
+            const controlsBefore = document.getElementById('camera-controls-before');
+            const controlsAfter = document.getElementById('camera-controls-after');
+            const rejectBanner = document.getElementById('ai-reject-banner');
+            const fallbackMsg = document.getElementById('camera-fallback-msg');
+            const guide = document.getElementById('viewfinder-guide');
+
+            if (video) video.classList.remove('hidden');
+            if (preview) {
+                preview.classList.add('hidden');
+                preview.src = '';
+            }
+            if (controlsBefore) controlsBefore.classList.remove('hidden');
+            if (controlsAfter) controlsAfter.classList.add('hidden');
+            if (rejectBanner) rejectBanner.classList.add('hidden');
+            if (fallbackMsg) fallbackMsg.classList.add('hidden');
+            if (guide) guide.classList.remove('hidden');
+        }
+
+        async function startCameraStream() {
+            const video = document.getElementById('camera-video');
+            const connectingMsg = document.getElementById('camera-connecting-msg');
+            const fallbackMsg = document.getElementById('camera-fallback-msg');
+
+            stopCameraStream();
+
+            if (fallbackMsg) fallbackMsg.classList.add('hidden');
+            if (connectingMsg) connectingMsg.classList.remove('hidden');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (connectingMsg) connectingMsg.classList.add('hidden');
+                showCameraFallback('브라우저 카메라 미지원', '현재 환경에서는 실시간 카메라 연결이 지원되지 않습니다. 아래 기본 카메라 또는 앨범 선택을 이용해 주세요.');
+                return;
+            }
+
+            try {
+                const constraints = {
+                    video: {
+                        facingMode: { ideal: currentFacingMode },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                };
+
+                cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = cameraStream;
+                await video.play();
+
+                if (connectingMsg) connectingMsg.classList.add('hidden');
+            } catch (err) {
+                if (connectingMsg) connectingMsg.classList.add('hidden');
+                showCameraFallback(
+                    '카메라 접근 권한이 필요합니다',
+                    '브라우저 주소창의 카메라 권한을 허용하거나, 아래 [기본 카메라로 찍기] / [앨범 선택] 버튼을 이용해 주세요.'
+                );
+            }
+        }
+
+        function stopCameraStream() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+            const video = document.getElementById('camera-video');
+            if (video) {
+                video.srcObject = null;
+            }
+        }
+
+        function showCameraFallback(title, desc) {
+            const fallbackMsg = document.getElementById('camera-fallback-msg');
+            const titleEl = document.getElementById('camera-error-title');
+            const descEl = document.getElementById('camera-error-desc');
+            if (titleEl) titleEl.textContent = title;
+            if (descEl) descEl.textContent = desc;
+            if (fallbackMsg) fallbackMsg.classList.remove('hidden');
+        }
+
+        function switchCameraFacing() {
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            startCameraStream();
+            showToast(currentFacingMode === 'environment' ? '후면 카메라로 전환합니다' : '전면 카메라로 전환합니다');
+        }
+
+        function triggerNativeCamera() {
+            const nativeInput = document.getElementById('native-camera-input');
+            if (nativeInput) nativeInput.click();
+        }
+
+        function takePhoto() {
+            const video = document.getElementById('camera-video');
+            const canvas = document.getElementById('camera-canvas');
+
+            if (!cameraStream || !video || video.readyState < 2) {
+                // 카메라 스트림이 연결되지 않은 상태라면 기본 카메라/앨범 선택 유도
+                triggerNativeCamera();
+                return;
+            }
+
+            const width = video.videoWidth || 640;
+            const height = video.videoHeight || 480;
+
+            // AI 분석 속도와 품질 최적화를 위해 최대 800px 리사이징
+            const maxDim = 800;
+            let targetW = width;
+            let targetH = height;
+            if (width > maxDim || height > maxDim) {
+                if (width > height) {
+                    targetW = maxDim;
+                    targetH = Math.round((height / width) * maxDim);
+                } else {
+                    targetH = maxDim;
+                    targetW = Math.round((width / height) * maxDim);
+                }
+            }
+
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, targetW, targetH);
+
+            tempPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            showCapturedPreview(tempPhotoDataUrl);
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.getElementById('camera-canvas');
+                    const maxDim = 800;
+                    let targetW = img.width;
+                    let targetH = img.height;
+
+                    if (targetW > maxDim || targetH > maxDim) {
+                        if (targetW > targetH) {
+                            targetH = Math.round((targetH / targetW) * maxDim);
+                            targetW = maxDim;
+                        } else {
+                            targetW = Math.round((targetW / targetH) * maxDim);
+                            targetH = maxDim;
+                        }
+                    }
+
+                    canvas.width = targetW;
+                    canvas.height = targetH;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+                    tempPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                    showCapturedPreview(tempPhotoDataUrl);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+
+            // 동일 파일 재선택 가능하도록 초기화
+            event.target.value = '';
+        }
+
+        function showCapturedPreview(dataUrl) {
+            const video = document.getElementById('camera-video');
+            const preview = document.getElementById('captured-preview');
+            const controlsBefore = document.getElementById('camera-controls-before');
+            const controlsAfter = document.getElementById('camera-controls-after');
+            const fallbackMsg = document.getElementById('camera-fallback-msg');
+            const rejectBanner = document.getElementById('ai-reject-banner');
+            const guide = document.getElementById('viewfinder-guide');
+
+            if (video) video.classList.add('hidden');
+            if (fallbackMsg) fallbackMsg.classList.add('hidden');
+            if (rejectBanner) rejectBanner.classList.add('hidden');
+            if (guide) guide.classList.add('hidden');
+
+            if (preview) {
+                preview.src = dataUrl;
+                preview.classList.remove('hidden');
+            }
+            if (controlsBefore) controlsBefore.classList.add('hidden');
+            if (controlsAfter) controlsAfter.classList.remove('hidden');
+        }
+
+        function retakePhoto() {
+            resetCameraUIState();
+            if (!cameraStream) {
+                startCameraStream();
+            }
+        }
+
+        // =========================================================================
+        // 7. AI 사진 인증 (Gemini Vision API + 브라우저 내장 AI 비전 이중 엔진)
+        // =========================================================================
+        let localVisionModel = null;
+
+        // 브라우저 내장 AI 시각 인식 모델(MobileNet) 준비
+        async function getLocalVisionModel() {
+            if (localVisionModel) return localVisionModel;
+            if (typeof mobilenet !== 'undefined') {
+                localVisionModel = await mobilenet.load({ version: 2, alpha: 1.0 });
+                return localVisionModel;
+            }
+            return null;
+        }
+
+        // 미션 제목/카테고리별 영어 사물 인식 키워드 매핑 (로컬 AI 비전 판별용)
+        const MISSION_KEYWORDS_MAP = [
+            { match: ['머그컵', '텀블러', '물', '차', '우유', '핫초코', '음료', '커피', '유자차'], keywords: ['cup', 'mug', 'coffee', 'espresso', 'teapot', 'water bottle', 'pitcher', 'goblet', 'beaker', 'can', 'pop bottle', 'milk'] },
+            { match: ['담요', '이불', '베개', '쿠션', '옷', '수건', '패딩', '코트', '목도리', '머플러', '장갑', '모자', '비니', '양말', '스웨터', '가디건', '실내화', '슬리퍼'], keywords: ['quilt', 'comforter', 'pillow', 'wool', 'sweatshirt', 'cardigan', 'coat', 'trench coat', 'mitten', 'sock', 'scarf', 'jersey', 'pajama', 'bath towel', 'velvet', 'slipper'] },
+            { match: ['하늘', '풍경', '거리', '노을', '밤하늘', '산책', '공원', '바다', '강가', '호수', '산', '일출', '햇살', '창문', '창밖', '골목길', '달', '별빛'], keywords: ['sky', 'cloud', 'mountain', 'valley', 'seashore', 'lakeside', 'promontory', 'park', 'street', 'alp', 'cliff', 'window', 'shoji', 'sun'] },
+            { match: ['책', '만화책', '서점', '도서관', '다이어리', '가계부', '메모장', '편지', '카드', '그림', '스케치', '악보', '엽서', '포스터'], keywords: ['book', 'comic book', 'notebook', 'binder', 'envelope', 'paper', 'menu', 'bookcase', 'library', 'packet', 'pen', 'pencil', 'crayon'] },
+            { match: ['과자', '빵', '간식', '귤', '과일', '초콜릿', '사탕', '꿀', '잼', '국물', '붕어빵', '호빵', '군고구마', '라면', '토스트', '샌드위치', '디저트', '케이크', '쿠키', '와플', '군밤', '어묵', '떡볶이', '죽', '스프', '집밥', '베이킹', '만두', '떡국', '아이스크림', '사과', '배'], keywords: ['food', 'plate', 'bowl', 'orange', 'lemon', 'banana', 'apple', 'bakery', 'bagel', 'pretzel', 'croissant', 'bread', 'loaf', 'chocolate', 'ice cream', 'cake', 'dough', 'pizza', 'burrito', 'hotdog', 'ramen', 'soup', 'dish', 'pot', 'pan', 'jar', 'ice lolly'] },
+            { match: ['책상', '방', '청소', '정리', '서랍', '옷장', '신발장', '러그', '바닥', '거울', '침대'], keywords: ['desk', 'table', 'room', 'wardrobe', 'closet', 'bookcase', 'chair', 'sofa', 'studio couch', 'bed', 'lamp', 'mirror', 'floor', 'mat', 'shoe'] },
+            { match: ['노래', '영화', '영상', '노트북', '태블릿', '시계', '달력', '드라마'], keywords: ['screen', 'monitor', 'laptop', 'notebook', 'ipod', 'cellular telephone', 'desktop computer', 'television', 'clock', 'digital clock', 'wall clock', 'analog clock', 'watch'] },
+            { match: ['인형', '피규어', '퍼즐', '보드게임', '레고', '열쇠고리', '키링'], keywords: ['teddy', 'toy', 'doll', 'jigsaw puzzle', 'crossword', 'comic', 'figurine', 'chain', 'whistle'] },
+            { match: ['식물', '화분', '나무', '소나무', '상록수'], keywords: ['pot', 'flowerpot', 'plant', 'tree', 'daisy', 'vase', 'greenhouse', 'leaf', 'pine'] },
+            { match: ['조명', '스탠드', '무드등', '전구', '가로등', '캔들', '디퓨저', '트리'], keywords: ['lamp', 'lampshade', 'spotlight', 'candle', 'torch', 'lantern', 'light', 'christmas tree'] },
+            { match: ['동물', '강아지', '고양이', '새'], keywords: ['dog', 'cat', 'puppy', 'kitten', 'bird', 'retriever', 'terrier', 'poodle', 'tabby', 'persian', 'siamese', 'sparrow', 'pigeon'] },
+            { match: ['눈사람', '눈', '얼음', '고드름', '눈오리', '스케이트', '눈썰매', '스키'], keywords: ['snow', 'snowman', 'ice', 'ski', 'bobsled', 'dogsled', 'alp', 'glacier', 'white'] },
+            { match: ['손', '브이', '하트', '발', '부츠', '운동화', '신발'], keywords: ['hand', 'finger', 'nail', 'glove', 'mitten', 'boot', 'running shoe', 'sandal', 'sock', 'foot'] },
+            { match: ['필통', '펜', '립밤', '보습제', '핸드크림', '비타민', '영양제', '핫팩', '가습기', '로션', '바디크림', '색연필'], keywords: ['pencil box', 'ballpoint', 'fountain pen', 'lotion', 'perfume', 'bottle', 'pill bottle', 'packet', 'dispenser', 'humidifier'] },
+            { match: ['자전거', '계단', '운동', '스트레칭', '헬스장', '피아노', '기타', '악기', '아령', '폼롤러'], keywords: ['bicycle', 'mountain bike', 'banister', 'stair', 'dumbbell', 'barbell', 'piano', 'guitar', 'acoustic guitar', 'violin', 'flute'] }
+        ];
+
+        function extractKeywordsForMission(mission) {
+            const text = `${mission.title} ${mission.category}`;
+            const matchedKeywords = new Set();
+            for (const entry of MISSION_KEYWORDS_MAP) {
+                if (entry.match.some(k => text.includes(k))) {
+                    entry.keywords.forEach(kw => matchedKeywords.add(kw));
+                }
+            }
+            return Array.from(matchedKeywords);
+        }
+
+        // 로컬 TensorFlow.js MobileNet으로 이미지 속 실제 사물을 분석하는 함수
+        async function verifyWithLocalVision(mission, imageDataUrl) {
+            const subtextEl = document.getElementById('ai-verifying-subtext');
+            if (subtextEl) subtextEl.textContent = '내장 AI 비전 엔진으로 사진 속 사물을 분석 중...';
+
+            const model = await getLocalVisionModel();
+            if (!model) {
+                return {
+                    passed: false,
+                    reason: 'AI 시각 모델을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.'
+                };
+            }
+
+            const imgEl = await new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = imageDataUrl;
+            });
+
+            // 상위 5개 사물 예측 결과 추출
+            const predictions = await model.classify(imgEl, 5);
+            const detectedLabels = predictions.map(p => p.className.toLowerCase());
+            const topPrediction = predictions[0];
+            const targetKeywords = extractKeywordsForMission(mission);
+
+            // 예측된 사물 라벨 중 미션 관련 키워드가 일정 신뢰도(8%) 이상으로 존재하는지 확인
+            let matchedPred = null;
+            for (const pred of predictions) {
+                const label = pred.className.toLowerCase();
+                if (pred.probability >= 0.08 && targetKeywords.some(kw => label.includes(kw))) {
+                    matchedPred = pred;
+                    break;
+                }
+            }
+
+            // 커스텀 미션(키워드 매핑에 없는 경우)은 피사체가 뚜렷하게(신뢰도 25% 이상) 인식되고 단순 종이/문서/화면이 아닐 때만 허용
+            if (targetKeywords.length === 0) {
+                const isGenericPaperOrScreen = detectedLabels.some(l => l.includes('envelope') || l.includes('crossword') || l.includes('web site') || l.includes('menu'));
+                if (topPrediction && topPrediction.probability >= 0.25 && !isGenericPaperOrScreen) {
+                    return {
+                        passed: true,
+                        reason: `사진에서 '${topPrediction.className.split(',')[0]}' 사물이 확인되어 미션 인증을 완료했습니다!`
+                    };
+                }
+            }
+
+            if (matchedPred) {
+                const detectedName = matchedPred.className.split(',')[0];
+                return {
+                    passed: true,
+                    reason: `사진 속에서 미션과 관련된 사물(${detectedName})이 명확히 인식되었습니다!`
+                };
+            } else {
+                const seenObj = topPrediction ? topPrediction.className.split(',')[0] : '알 수 없는 사물';
+                return {
+                    passed: false,
+                    reason: `사진에는 '${seenObj}'(으)로 보이는 물체가 찍혔어요. '${mission.title}' 미션에 맞는 실제 대상을 찍어주세요!`
+                };
+            }
+        }
+
+        async function verifyPhotoWithAI() {
+            if (!tempPhotoDataUrl || isVerifying) return;
+
+            const mission = currentMissions.find(m => m.id === selectedMissionId);
+            if (!mission) return;
+
+            isVerifying = true;
+            document.getElementById('ai-verifying-overlay').classList.remove('hidden');
+            document.getElementById('ai-verifying-subtext').textContent = '미션 내용과 일치하는 사진인지 분석하고 있어요';
+            document.getElementById('ai-reject-banner').classList.add('hidden');
+            document.getElementById('verify-submit-btn').disabled = true;
+            document.getElementById('retake-btn').disabled = true;
+
+            try {
+                const commaIdx = tempPhotoDataUrl.indexOf(',');
+                const base64Data = commaIdx !== -1 ? tempPhotoDataUrl.slice(commaIdx + 1) : '';
+                const mimeMatch = tempPhotoDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+                const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+
+                if (!base64Data) {
+                    throw new Error('사진 데이터가 올바르지 않습니다.');
+                }
+
+                // 1단계: 너무 어둡거나 피사체가 없는 단색 화면 사전 차단
+                const isBlankImage = await checkIfBlankOrDarkImage(tempPhotoDataUrl);
+                if (isBlankImage) {
+                    document.getElementById('ai-reject-reason').textContent = '피사체가 보이지 않거나 너무 어두워요! 미션 대상이 잘 보이도록 다시 찍어주세요.';
+                    document.getElementById('ai-reject-banner').classList.remove('hidden');
+                    showToast('❌ 피사체가 명확히 보이지 않아요. 다시 찍어주세요!');
+                    return;
+                }
+
+                let verdict = null;
+
+                // 2단계: Gemini Vision API 우선 호출 (API 키가 주입된 환경)
+                try {
+                    const promptText = `당신은 겨울 미션 인증 앱의 매우 엄격하고 꼼꼼한 AI 심판관입니다.
+사용자가 수행해야 할 미션: "${mission.title}" (카테고리: ${mission.category})
+
+제출된 사진을 면밀히 분석하여 이 사진이 해당 미션을 실제로 수행한 증빙 사진이 맞는지 엄격하게 판별하세요.
+[엄격한 판별 기준]
+1. 미션에 명시된 핵심 사물, 음식, 장소, 또는 행동이 사진 속에 명확하고 구체적으로 보여야만 합격(passed: true)입니다.
+2. 아무 관련 없는 일상 사진, 빈 책상, 벽, 천장, 바닥, 손만 나온 사진, 다른 미션에 해당하는 사진, 흔들려서 무엇인지 알 수 없는 사진, 종이에 글씨만 적힌 사진은 반드시 불합격(passed: false) 처리하세요.
+3. 추측으로 관대하게 통과시키지 말고, 사진에서 실제로 확인되는 객체만을 근거로 판단하세요.
+4. reason에는 사진에 실제로 무엇이 보이는지 언급하며, 왜 합격했는지 또는 왜 불합격했는지 한국어로 1~2문장으로 명확히 설명하세요.
+
+반드시 아래 JSON 형식으로만 응답하세요:
+{"passed": true 또는 false, "reason": "심사평"}`;
+
+                    const payload = {
+                        contents: [
+                            {
+                                role: "user",
+                                parts: [
+                                    { text: promptText },
+                                    {
+                                        inlineData: {
+                                            mimeType: mimeType,
+                                            data: base64Data
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                        generationConfig: {
+                            temperature: 0.1,
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    passed: { type: "BOOLEAN" },
+                                    reason: { type: "STRING" }
+                                },
+                                required: ["passed", "reason"]
+                            }
+                        }
+                    };
+
+                    const apiKey = "";
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                    const response = await fetchWithRetry(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    }, 1);
+
+                    if (response && response.ok) {
+                        const result = await response.json();
+                        const parts = result?.candidates?.[0]?.content?.parts || [];
+                        const rawText = parts.map(p => p.text || '').join('').trim();
+                        if (rawText) {
+                            verdict = parseVerdictSafely(rawText);
+                        }
+                    }
+                } catch (apiErr) {
+                    // 외부 API 키가 없는 로컬 HTML 실행 환경인 경우 아래 내장 AI 비전 엔진으로 자동 전환
+                }
+
+                // 3단계: 로컬 브라우저 직접 실행 등으로 Gemini API 연결이 안 된 경우 내장 TensorFlow.js MobileNet AI로 실제 사진 사물 분석 수행
+                if (!verdict) {
+                    verdict = await verifyWithLocalVision(mission, tempPhotoDataUrl);
+                }
+
+                if (verdict.passed === true) {
+                    completeVerifiedMission(mission, verdict.reason);
+                } else {
+                    document.getElementById('ai-reject-reason').textContent = verdict.reason || '미션 내용과 일치하지 않는 사진입니다. 미션에 맞는 사진을 다시 찍어주세요!';
+                    document.getElementById('ai-reject-banner').classList.remove('hidden');
+                    showToast('❌ 미션과 맞지 않는 사진이에요! 다시 찍어주세요.');
+                }
+
+            } catch (error) {
+                document.getElementById('ai-reject-reason').textContent = '사진 분석 중 오류가 발생했습니다. 다시 시도해 주세요.';
+                document.getElementById('ai-reject-banner').classList.remove('hidden');
+                showToast('⚠️ 사진 분석 오류! 다시 시도해 주세요.');
+            } finally {
+                isVerifying = false;
+                document.getElementById('ai-verifying-overlay').classList.add('hidden');
+                document.getElementById('verify-submit-btn').disabled = false;
+                document.getElementById('retake-btn').disabled = false;
+            }
+        }
+
+        // AI 응답 텍스트에서 JSON 객체를 안전하게 추출하는 파서 (기본값은 엄격하게 false)
+        function parseVerdictSafely(rawText) {
+            try {
+                const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+                const parsed = JSON.parse(cleaned);
+                return {
+                    passed: parsed.passed === true,
+                    reason: typeof parsed.reason === 'string' ? parsed.reason : '미션과 일치하는지 확인할 수 없습니다.'
+                };
+            } catch (e) {
+                const match = rawText.match(/\{[\s\S]*\}/);
+                if (match) {
+                    try {
+                        const parsed = JSON.parse(match[0]);
+                        return {
+                            passed: parsed.passed === true,
+                            reason: typeof parsed.reason === 'string' ? parsed.reason : '미션과 일치하는지 확인할 수 없습니다.'
+                        };
+                    } catch (innerErr) {}
+                }
+                return {
+                    passed: false,
+                    reason: 'AI 판별 결과를 해석하지 못했습니다. 미션 대상이 잘 보이도록 다시 촬영해 주세요.'
+                };
+            }
+        }
+
+        // 사진이 너무 어둡거나(렌즈 가림) 피사체 없는 단색 벽면인지 확인
+        function checkIfBlankOrDarkImage(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = function() {
+                    try {
+                        const c = document.createElement('canvas');
+                        c.width = 32;
+                        c.height = 32;
+                        const ctx = c.getContext('2d');
+                        ctx.drawImage(img, 0, 0, 32, 32);
+                        const data = ctx.getImageData(0, 0, 32, 32).data;
+                        const pixelCount = data.length / 4;
+                        let totalBrightness = 0;
+                        const brightnessValues = [];
+
+                        for (let i = 0; i < data.length; i += 4) {
+                            const b = (data[i] + data[i + 1] + data[i + 2]) / 3;
+                            totalBrightness += b;
+                            brightnessValues.push(b);
+                        }
+
+                        const avgBrightness = totalBrightness / pixelCount;
+                        // 밝기 표준편차 계산 (단색 벽/천장/가려진 화면 감지)
+                        let varianceSum = 0;
+                        for (let i = 0; i < brightnessValues.length; i++) {
+                            const diff = brightnessValues[i] - avgBrightness;
+                            varianceSum += diff * diff;
+                        }
+                        const stdDev = Math.sqrt(varianceSum / pixelCount);
+
+                        resolve(avgBrightness < 15 || stdDev < 6);
+                    } catch (e) {
+                        resolve(false);
+                    }
+                };
+                img.onerror = () => resolve(false);
+                img.src = dataUrl;
+            });
+        }
+
+        // 지수 백오프 재시도 헬퍼 (일시적 오류 시 자동 재시도)
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            let delay = 800;
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const res = await fetch(url, options);
+                    if (res.ok) return res;
+                    if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+                        await new Promise(r => setTimeout(r, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    return res;
+                } catch (err) {
+                    if (attempt < maxRetries) {
+                        await new Promise(r => setTimeout(r, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    throw err;
+                }
+            }
+        }
+
+        // =========================================================================
+        // 8. 인증 성공 후 점수 누적 및 연속 라운드 진행
+        // =========================================================================
+        function completeVerifiedMission(mission, aiComment) {
+            mission.completed = true;
+            mission.photo = tempPhotoDataUrl;
+            mission.aiComment = aiComment;
+
+            totalScore += mission.points;
+            completedMissionIds.add(mission.id);
+            allCompletedHistory.push({
+                title: mission.title,
+                points: mission.points,
+                photo: tempPhotoDataUrl,
+                aiComment: aiComment
+            });
+
+            // 다음 미완료 미션 자동 선택
+            const nextUncompleted = currentMissions.find(m => !m.completed);
+            if (nextUncompleted) {
+                selectedMissionId = nextUncompleted.id;
+            }
+
+            stopCameraStream();
+
+            const allFourCompleted = currentMissions.every(m => m.completed);
+            if (allFourCompleted) {
+                document.getElementById('clear-round-label').textContent = `ROUND ${roundNumber} 클리어!`;
+                document.getElementById('round-score-display').textContent = totalScore;
+                document.getElementById('round-total-missions').textContent = allCompletedHistory.length;
+                renderCompletedGallery();
+                goToScreen(4);
+            } else {
+                goToScreen(2);
+                showToast(`🎉 AI 인증 통과! (+${mission.points}점) ${aiComment}`);
+            }
+        }
+
+        function renderCompletedGallery() {
+            const grid = document.getElementById('completed-photos-grid');
+            grid.innerHTML = '';
+            currentMissions.forEach(m => {
+                if (m.photo) {
+                    const item = document.createElement('div');
+                    item.className = 'flex flex-col items-center bg-sky-50/70 p-2 rounded-2xl border border-sky-100 cursor-pointer hover:border-sky-300 transition';
+                    item.onclick = () => openPhotoModal(m);
+                    item.innerHTML = `
+                        <img src="${m.photo}" alt="${m.title}" class="w-full h-24 object-cover rounded-xl shadow-sm">
+                        <span class="text-[11px] font-bold text-slate-700 mt-1.5 line-clamp-1 w-full">${m.title}</span>
+                        <span class="text-[10px] text-sky-500 font-bold">+${m.points}점</span>
+                    `;
+                    grid.appendChild(item);
+                }
+            });
+        }
+
+        function proceedToNextRound() {
+            roundNumber += 1;
+            pickFourRandomMissions();
+            goToScreen(2);
+            showToast(`❄️ ROUND ${roundNumber} 시작! 새로운 미션 4개가 도착했어요!`);
+        }
+
+        function openPhotoModal(mission) {
+            document.getElementById('modal-photo-img').src = mission.photo;
+            document.getElementById('modal-photo-title').textContent = mission.title;
+            document.getElementById('modal-photo-comment').textContent = mission.aiComment ? `🤖 AI 심사평: ${mission.aiComment}` : '인증 완료된 미션입니다.';
+            document.getElementById('photo-modal').classList.remove('hidden');
+        }
+
+        function closePhotoModal() {
+            document.getElementById('photo-modal').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
