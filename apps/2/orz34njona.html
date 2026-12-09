@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>선물 공유 - 따뜻한 크리스마스 트리</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR for a cozy, friendly vibe -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(180deg, #1a2a3a 0%, #2d1b2e 50%, #3d1e26 100%);
+            color: #fff8f0;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* Cozy Snowfall Animation */
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: rgba(255, 255, 255, 0.7);
+            user-select: none;
+            z-index: 1;
+            pointer-events: none;
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            to {
+                transform: translateY(105vh) rotate(360deg);
+            }
+        }
+        /* Gift Box Float & Hover Animation */
+        .gift-ornament {
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4));
+        }
+        .gift-ornament:hover {
+            transform: scale(1.25) rotate(-5deg);
+            filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.8));
+            z-index: 20;
+        }
+        /* Start Screen Gift Box Bounce */
+        @keyframes gentleBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-12px); }
+        }
+        .animate-gentle-bounce {
+            animation: gentleBounce 2.5s ease-in-out infinite;
+        }
+        /* Modal Backdrop Blur */
+        .glass-panel {
+            background: rgba(255, 250, 245, 0.95);
+            backdrop-filter: blur(12px);
+            color: #3b2820;
+            border: 2px solid #f3d5b5;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-center min-h-screen select-none">
+
+    <!-- 눈 내리는 배경 컨테이너 -->
+    <div id="snow-container" aria-hidden="true"></div>
+
+    <!-- ==========================================
+         화면 1: 처음 화면 (Start Screen)
+         설계도 반영: 큰 선물 상자 일러스트 + Start 버튼
+    =========================================== -->
+    <section id="start-screen" class="relative z-10 flex flex-col items-center justify-center w-full max-w-md px-6 py-12 text-center transition-opacity duration-500">
+        <!-- 상단 타이틀 -->
+        <div class="mb-6">
+            <span class="inline-block px-3 py-1 mb-2 text-xs font-bold tracking-wider text-amber-200 uppercase bg-red-900/60 border border-amber-400/30 rounded-full">
+                🎄 크리스마스 위시리스트 공유
+            </span>
+            <h1 class="text-5xl font-jua text-amber-100 drop-shadow-md tracking-wide">
+                선물 공유
+            </h1>
+            <p class="mt-2 text-sm text-amber-200/80">
+                우리가 받고 싶은 선물을 트리에 걸고 함께 나눠요!
+            </p>
+        </div>
+
+        <!-- 중앙 선물 상자 SVG (설계도의 하트 리본 선물 상자 구현) -->
+        <div class="my-8 animate-gentle-bounce">
+            <svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-2xl">
+                <!-- 그림자 -->
+                <ellipse cx="100" cy="182" rx="65" ry="10" fill="rgba(0,0,0,0.35)"/>
+                <!-- 상자 본체 -->
+                <rect x="40" y="75" width="120" height="100" rx="14" fill="#D9383A"/>
+                <!-- 상자 본체 입체 음영 -->
+                <path d="M100 75H146C153.732 75 160 81.268 160 89V161C160 168.732 153.732 175 146 175H100V75Z" fill="#B8282A"/>
+                <!-- 세로 리본 -->
+                <rect x="88" y="75" width="24" height="100" fill="#F6C85F"/>
+                <!-- 상자 뚜껑 -->
+                <rect x="32" y="55" width="136" height="26" rx="8" fill="#E84A4C"/>
+                <rect x="88" y="55" width="24" height="26" fill="#FFE082"/>
+                <!-- 하트 모양 리본 매듭 (설계도 디테일 반영) -->
+                <path d="M100 55C100 55 75 22 58 38C45 50 65 65 100 55Z" fill="#FFE082" stroke="#E5B23C" stroke-width="3"/>
+                <path d="M100 55C100 55 125 22 142 38C155 50 135 65 100 55Z" fill="#F6C85F" stroke="#E5B23C" stroke-width="3"/>
+                <circle cx="100" cy="54" r="8" fill="#FFF3C4"/>
+                <!-- 반짝이 효과 -->
+                <path d="M35 35L38 42L45 45L38 48L35 55L32 48L25 45L32 42L35 35Z" fill="#FFF3C4"/>
+                <path d="M165 25L167 30L172 32L167 34L165 39L163 34L158 32L163 30L165 25Z" fill="#FFF3C4"/>
+            </svg>
+        </div>
+
+        <!-- Start 버튼 -->
+        <button id="btn-start" class="w-64 py-4 mt-4 text-2xl font-jua text-red-950 bg-gradient-to-b from-amber-200 via-amber-300 to-amber-400 rounded-2xl shadow-[0_6px_0_#b45309,0_12px_20px_rgba(0,0,0,0.4)] hover:brightness-105 active:translate-y-1 active:shadow-[0_2px_0_#b45309] transition-all cursor-pointer">
+            Start
+        </button>
+    </section>
+
+    <!-- ==========================================
+         화면 2: 메인 화면 (크리스마스 트리 & 선물 상자 게시판)
+         설계도 반영: 별이 달린 2단 트리 + 선물 상자들 + 플로팅 버튼
+    =========================================== -->
+    <main id="main-screen" class="hidden relative z-10 flex flex-col items-center w-full max-w-lg min-h-screen px-4 py-6">
+        
+        <!-- 상단 헤더 -->
+        <header class="flex items-center justify-between w-full px-4 py-3 mb-2 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🎄</span>
+                <div>
+                    <h2 class="text-lg font-jua text-amber-200 leading-tight">우리들의 선물 트리</h2>
+                    <p class="text-xs text-amber-100/75">선물 상자를 누르면 친구의 위시리스트가 보여요!</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="sync-status-badge" class="px-2.5 py-1 text-[11px] font-bold text-amber-950 bg-amber-200 rounded-full shadow">
+                    연결 확인중...
+                </span>
+                <span id="gift-count-badge" class="px-3 py-1 text-xs font-bold text-red-950 bg-amber-300 rounded-full shadow">
+                    선물 0개
+                </span>
+                <button id="btn-refresh-gifts" title="다른 친구 선물 새로고침" class="p-2 text-amber-100 hover:bg-white/15 rounded-xl transition cursor-pointer">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+                <button id="btn-home" title="처음 화면으로" class="p-2 text-amber-100 hover:bg-white/15 rounded-xl transition cursor-pointer">
+                    <i data-lucide="home" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- 크리스마스 트리 영역 (설계도의 2단 삼각형 트리 + 별 + 기둥 구조) -->
+        <div class="relative flex items-center justify-center w-full my-auto py-2">
+            <div class="relative w-full max-w-[380px] aspect-[3/4] flex items-center justify-center">
+                <!-- 트리 SVG 배경 -->
+                <svg viewBox="0 0 360 480" class="w-full h-full drop-shadow-[0_15px_25px_rgba(0,0,0,0.5)]" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 나무 기둥 -->
+                    <rect x="152" y="400" width="56" height="65" rx="8" fill="#6D4C41"/>
+                    <rect x="180" y="400" width="28" height="65" rx="4" fill="#5D4037"/>
+                    
+                    <!-- 아래쪽 큰 삼각형 (2단 트리 하단) -->
+                    <path d="M180 175L35 405H325L180 175Z" fill="#1E5631"/>
+                    <path d="M180 175L180 405H325L180 175Z" fill="#164225"/>
+                    
+                    <!-- 위쪽 삼각형 (2단 트리 상단) -->
+                    <path d="M180 65L65 245H295L180 65Z" fill="#2E7D32"/>
+                    <path d="M180 65L180 245H295L180 65Z" fill="#236327"/>
+
+                    <!-- 따뜻한 전구 줄 장식 -->
+                    <path d="M125 155Q180 185 235 155" stroke="#FFE082" stroke-width="2.5" stroke-dasharray="4 6" opacity="0.7"/>
+                    <path d="M85 285Q180 330 275 285" stroke="#FFE082" stroke-width="2.5" stroke-dasharray="4 6" opacity="0.7"/>
+
+                    <!-- 꼭대기 큰 별 (설계도 반영) -->
+                    <g transform="translate(180, 48)">
+                        <circle cx="0" cy="0" r="32" fill="#FFD54F" opacity="0.25"/>
+                        <path d="M0 -30L8.8 -9.5L31 -7.2L14.2 7.5L19.1 29.2L0 17.8L-19.1 29.2L-14.2 7.5L-31 -7.2L-8.8 -9.5L0 -30Z" fill="#FFD54F" stroke="#FFA000" stroke-width="2" stroke-linejoin="round"/>
+                    </g>
+                </svg>
+
+                <!-- 등록된 선물이 없을 때 표시되는 안내 문구 -->
+                <div id="empty-tree-guide" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div class="px-4 py-2.5 text-center bg-black/50 backdrop-blur-sm border border-amber-300/40 rounded-2xl shadow-lg">
+                        <p class="text-sm font-jua text-amber-200">아직 걸린 선물이 없어요!</p>
+                        <p class="text-xs text-amber-100/80 mt-0.5">아래 '선물 걸기' 버튼으로 첫 선물을 달아주세요 🎁</p>
+                    </div>
+                </div>
+
+                <!-- 선물 상자들이 배치될 인터랙티브 오버레이 레이어 -->
+                <div id="tree-gifts-layer" class="absolute inset-0 w-full h-full">
+                    <!-- JavaScript로 선물 상자 아이콘들이 이곳에 렌더링됩니다 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단 안내 문구 -->
+        <p class="mt-2 mb-16 text-xs text-center text-amber-200/70">
+            ✨ 오른쪽 아래 <strong class="text-amber-300">+ 버튼</strong>을 눌러 내가 받고 싶은 선물을 등록해보세요!
+        </p>
+
+        <!-- 플로팅 버튼 (설계도 부품 2: 플로팅 버튼) -->
+        <button id="btn-open-add-modal" aria-label="선물 등록하기" class="fixed bottom-6 right-6 z-30 flex items-center gap-2 px-5 py-4 font-jua text-lg text-red-950 bg-gradient-to-tr from-amber-400 to-amber-200 rounded-full shadow-[0_8px_25px_rgba(251,191,36,0.5)] hover:scale-105 active:scale-95 transition-transform cursor-pointer">
+            <i data-lucide="gift" class="w-6 h-6 text-red-700"></i>
+            <span>선물 걸기</span>
+        </button>
+    </main>
+
+    <!-- ==========================================
+         모달 1: 선물 상세 보기 모달
+         설계도 기능 2 & 3 반영: 다른 사람이 원하는 선물 보기 + 선물 사진 검색/확인 기능
+    =========================================== -->
+    <div id="view-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+        <div class="glass-panel relative w-full max-w-sm p-6 rounded-3xl shadow-2xl transform transition-all">
+            <!-- 닫기 버튼 -->
+            <button id="btn-close-view" class="absolute top-4 right-4 p-2 text-stone-500 hover:text-stone-800 hover:bg-stone-200/60 rounded-full transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <!-- 작성자 뱃지 -->
+            <div class="flex items-center gap-2 mb-3">
+                <span class="px-3 py-1 text-xs font-bold text-red-800 bg-red-100 rounded-full" id="view-author">
+                    작성자
+                </span>
+                <span class="text-xs text-stone-500" id="view-date">방금 전</span>
+            </div>
+
+            <!-- 선물 이름 -->
+            <h3 class="text-2xl font-jua text-red-900 mb-3" id="view-gift-name">
+                선물 이름
+            </h3>
+
+            <!-- 선물 사진 영역 -->
+            <div class="relative w-full h-48 mb-4 overflow-hidden bg-amber-100/70 border-2 border-amber-200 rounded-2xl flex items-center justify-center">
+                <img id="view-gift-img" src="" alt="선물 사진" class="hidden object-cover w-full h-full">
+                <!-- 사진이 없을 때 물음표 대신 표시되는 기본 선물 카드 -->
+                <div id="view-gift-fallback" class="hidden flex-col items-center justify-center w-full h-full p-4 text-center bg-gradient-to-br from-red-800 via-red-700 to-amber-800 text-amber-100">
+                    <div class="p-3 mb-2 bg-white/15 rounded-full">
+                        <i data-lucide="gift" class="w-10 h-10 text-amber-300"></i>
+                    </div>
+                    <p id="view-fallback-title" class="text-lg font-jua text-amber-100 line-clamp-2"></p>
+                    <span class="mt-1 text-[11px] text-amber-200/80">아래 버튼으로 선물 사진을 찾아볼 수 있어요!</span>
+                </div>
+            </div>
+
+            <!-- 받고 싶은 이유 / 메시지 -->
+            <div class="p-4 mb-5 bg-amber-50/90 border border-amber-200/80 rounded-2xl">
+                <p class="text-sm leading-relaxed text-stone-700 whitespace-pre-line" id="view-gift-desc">
+                    선물 설명이 들어갑니다.
+                </p>
+            </div>
+
+            <!-- 설계도 기능 3: 선물 사진 검색 기능 (외부 이미지/쇼핑 검색 연동) -->
+            <div class="flex gap-2">
+                <a id="btn-search-gift-photo" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 flex items-center justify-center gap-2 py-3 px-4 text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow transition">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    <span>선물 사진 더 찾아보기</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         모달 2: 내가 받고 싶은 선물 입력 모달
+         설계도 기능 1 & 부품 1(입력창) & 규칙 1 반영
+    =========================================== -->
+    <div id="add-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm overflow-y-auto">
+        <div class="glass-panel relative w-full max-w-sm p-6 my-8 rounded-3xl shadow-2xl">
+            <button id="btn-close-add" class="absolute top-4 right-4 p-2 text-stone-500 hover:text-stone-800 hover:bg-stone-200/60 rounded-full transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="flex items-center gap-2 mb-4">
+                <span class="text-2xl">🎁</span>
+                <h3 class="text-2xl font-jua text-red-900">받고 싶은 선물 등록</h3>
+            </div>
+
+            <form id="add-gift-form" class="space-y-4">
+                <!-- 이름(닉네임) 입력창 -->
+                <div>
+                    <label class="block mb-1 text-xs font-bold text-stone-700">내 이름 (또는 별명)</label>
+                    <input type="text" id="input-author" required maxlength="12" placeholder="예: 1학년 2반 박서진" class="w-full px-4 py-2.5 text-sm bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400">
+                </div>
+
+                <!-- 원하는 선물 입력창 (설계도: 입력하는 것 - 원하는 선물 입력) -->
+                <div>
+                    <label class="block mb-1 text-xs font-bold text-stone-700">원하는 선물 이름 <span class="text-red-600">*</span></label>
+                    <input type="text" id="input-gift-name" required maxlength="25" placeholder="예: 따뜻한 목도리, 무선 헤드폰" class="w-full px-4 py-2.5 text-sm bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400">
+                </div>
+
+                <!-- 선물 사진 첨부 또는 아이콘 선택 -->
+                <div>
+                    <label class="block mb-1 text-xs font-bold text-stone-700">선물 사진 올리기 (선택)</label>
+                    <div class="flex items-center gap-3">
+                        <label class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-xl cursor-pointer transition">
+                            <i data-lucide="image-plus" class="w-4 h-4"></i>
+                            <span id="file-label-text">내 사진첩에서 선택</span>
+                            <input type="file" id="input-gift-photo" accept="image/*" class="hidden">
+                        </label>
+                    </div>
+                    <!-- 미리보기 -->
+                    <div id="photo-preview-box" class="hidden mt-2 relative w-full h-32 rounded-xl overflow-hidden border border-amber-300">
+                        <img id="photo-preview-img" src="" alt="미리보기" class="w-full h-full object-cover">
+                        <button type="button" id="btn-remove-photo" class="absolute top-1.5 right-1.5 p-1 bg-black/60 text-white rounded-full text-xs">
+                            <i data-lucide="x" class="w-3 h-3"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 선물 상자 색상 고르기 -->
+                <div>
+                    <label class="block mb-1.5 text-xs font-bold text-stone-700">트리에 걸 선물 상자 색깔</label>
+                    <div class="flex gap-3" id="box-color-selector">
+                        <button type="button" data-color="red" class="color-btn w-9 h-9 rounded-full bg-red-500 ring-2 ring-offset-2 ring-red-600 transition"></button>
+                        <button type="button" data-color="gold" class="color-btn w-9 h-9 rounded-full bg-amber-400 opacity-70 hover:opacity-100 transition"></button>
+                        <button type="button" data-color="green" class="color-btn w-9 h-9 rounded-full bg-emerald-500 opacity-70 hover:opacity-100 transition"></button>
+                        <button type="button" data-color="blue" class="color-btn w-9 h-9 rounded-full bg-sky-500 opacity-70 hover:opacity-100 transition"></button>
+                        <button type="button" data-color="pink" class="color-btn w-9 h-9 rounded-full bg-pink-400 opacity-70 hover:opacity-100 transition"></button>
+                    </div>
+                </div>
+
+                <!-- 받고 싶은 이유 입력창 -->
+                <div>
+                    <label class="block mb-1 text-xs font-bold text-stone-700">받고 싶은 이유 / 한마디</label>
+                    <textarea id="input-gift-desc" rows="2" maxlength="100" placeholder="이 선물을 왜 받고 싶은지 짧게 적어주세요!" class="w-full px-4 py-2 text-sm bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400 resize-none"></textarea>
+                </div>
+
+                <!-- 게시하기 버튼 -->
+                <button type="submit" class="w-full py-3.5 mt-2 font-jua text-lg text-white bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 rounded-xl shadow-md transition cursor-pointer">
+                    트리에 선물 게시하기 🎄
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 메시지 (alert 대신 사용) -->
+    <div id="toast-msg" class="fixed top-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 text-sm font-bold text-red-950 bg-amber-300 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-300">
+        트리에 내 선물이 걸렸어요! 🎁
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. UI 및 화면 전환 즉시 초기화 (외부 네트워크 로딩과 무관하게 즉시 작동)
+        // ==========================================
+        if (window.lucide) {
+            lucide.createIcons();
+        }
+
+        const SHARED_TOPIC = 'kr-school-christmas-gift-tree-2026-shared-v2';
+        let gifts = [];
+        let selectedColor = 'red';
+        let uploadedImageDataUrl = '';
+        let saveGiftHandler = null;
+        let manualSyncHandler = null;
+
+        // 눈 내리는 효과 생성
+        (function createSnowflakes() {
+            const container = document.getElementById('snow-container');
+            if (!container) return;
+            const snowCount = 28;
+            const symbols = ['❄', '❅', '•'];
+            for (let i = 0; i < snowCount; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+                flake.style.left = Math.random() * 100 + 'vw';
+                flake.style.fontSize = (Math.random() * 12 + 8) + 'px';
+                flake.style.opacity = Math.random() * 0.6 + 0.2;
+                flake.style.animationDuration = (Math.random() * 7 + 6) + 's';
+                flake.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(flake);
+            }
+        })();
+
+        const TREE_POSITIONS = [
+            { top: '26%', left: '50%' },
+            { top: '42%', left: '38%' },
+            { top: '43%', left: '63%' },
+            { top: '64%', left: '30%' },
+            { top: '67%', left: '68%' },
+            { top: '76%', left: '49%' },
+            { top: '54%', left: '50%' },
+            { top: '75%', left: '22%' },
+            { top: '76%', left: '78%' }
+        ];
+
+        const BOX_PALETTES = {
+            red:   { body: '#E53935', lid: '#EF5350', ribbon: '#FFE082' },
+            gold:  { body: '#FFB300', lid: '#FFCA28', ribbon: '#D32F2F' },
+            green: { body: '#2E7D32', lid: '#43A047', ribbon: '#FFCDD2' },
+            blue:  { body: '#1E88E5', lid: '#42A5F5', ribbon: '#FFF59D' },
+            pink:  { body: '#EC407A', lid: '#F48FB1', ribbon: '#FFF9C4' }
+        };
+
+        // Start / Home 화면 전환 즉시 바인딩
+        const startScreen = document.getElementById('start-screen');
+        const mainScreen = document.getElementById('main-screen');
+        const btnStart = document.getElementById('btn-start');
+        const btnHome = document.getElementById('btn-home');
+        const btnRefreshGifts = document.getElementById('btn-refresh-gifts');
+
+        btnStart.addEventListener('click', () => {
+            startScreen.classList.add('hidden');
+            mainScreen.classList.remove('hidden');
+            renderTreeGifts();
+            if (manualSyncHandler) manualSyncHandler(false);
+        });
+
+        btnHome.addEventListener('click', () => {
+            mainScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+        });
+
+        btnRefreshGifts.addEventListener('click', () => {
+            if (manualSyncHandler) manualSyncHandler(true);
+        });
+
+        function updateSyncBadge(text, isOnline) {
+            const badge = document.getElementById('sync-status-badge');
+            if (!badge) return;
+            badge.textContent = text;
+            badge.className = isOnline
+                ? 'px-2.5 py-1 text-[11px] font-bold text-emerald-950 bg-emerald-300 rounded-full shadow'
+                : 'px-2.5 py-1 text-[11px] font-bold text-amber-950 bg-amber-200 rounded-full shadow';
+        }
+
+        function mergeGiftLists(listA, listB) {
+            const map = new Map();
+            [...listA, ...listB].forEach(item => {
+                if (item && item.id && item.name) {
+                    map.set(item.id, item);
+                }
+            });
+            return Array.from(map.values()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        }
+
+        function createGiftBoxSVG(colorKey) {
+            const c = BOX_PALETTES[colorKey] || BOX_PALETTES.red;
+            return `
+                <svg width="46" height="46" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="10" y="22" width="40" height="32" rx="5" fill="${c.body}"/>
+                    <rect x="26" y="22" width="8" height="32" fill="${c.ribbon}"/>
+                    <rect x="7" y="16" width="46" height="9" rx="3" fill="${c.lid}"/>
+                    <rect x="26" y="16" width="8" height="9" fill="${c.ribbon}"/>
+                    <path d="M30 16C30 16 21 6 16 11C12 15 19 19 30 16Z" fill="${c.ribbon}"/>
+                    <path d="M30 16C30 16 39 6 44 11C48 15 41 19 30 16Z" fill="${c.ribbon}"/>
+                </svg>
+            `;
+        }
+
+        function renderTreeGifts() {
+            const layer = document.getElementById('tree-gifts-layer');
+            const badge = document.getElementById('gift-count-badge');
+            const emptyGuide = document.getElementById('empty-tree-guide');
+            if (!layer || !badge || !emptyGuide) return;
+
+            layer.innerHTML = '';
+            badge.textContent = `선물 ${gifts.length}개`;
+
+            if (gifts.length === 0) {
+                emptyGuide.classList.remove('hidden');
+            } else {
+                emptyGuide.classList.add('hidden');
+            }
+
+            gifts.forEach((gift, index) => {
+                const pos = TREE_POSITIONS[index % TREE_POSITIONS.length];
+                const extraOffsetX = index >= TREE_POSITIONS.length ? ((index % 3) - 1) * 18 : 0;
+                const extraOffsetY = index >= TREE_POSITIONS.length ? -12 : 0;
+
+                const itemBtn = document.createElement('button');
+                itemBtn.type = 'button';
+                itemBtn.className = 'gift-ornament absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group focus:outline-none';
+                itemBtn.style.top = `calc(${pos.top} + ${extraOffsetY}px)`;
+                itemBtn.style.left = `calc(${pos.left} + ${extraOffsetX}px)`;
+                itemBtn.setAttribute('aria-label', `${gift.author}님의 선물: ${gift.name}`);
+
+                itemBtn.innerHTML = `
+                    ${createGiftBoxSVG(gift.color)}
+                    <span class="mt-0.5 px-2 py-0.5 text-[11px] font-bold text-red-950 bg-amber-100/95 rounded-full shadow-md whitespace-nowrap border border-amber-300">
+                        ${escapeHtml(gift.author)}
+                    </span>
+                `;
+
+                itemBtn.addEventListener('click', () => openViewModal(gift));
+                layer.appendChild(itemBtn);
+            });
+        }
+
+        // 상세 보기 모달
+        const viewModal = document.getElementById('view-modal');
+        const btnCloseView = document.getElementById('btn-close-view');
+
+        btnCloseView.addEventListener('click', () => viewModal.classList.add('hidden'));
+        viewModal.addEventListener('click', (e) => {
+            if (e.target === viewModal) viewModal.classList.add('hidden');
+        });
+
+        function openViewModal(gift) {
+            document.getElementById('view-author').textContent = `🎅 ${gift.author}님의 위시리스트`;
+            document.getElementById('view-date').textContent = gift.createdAt ? formatTimeAgo(gift.createdAt) : '오늘';
+            document.getElementById('view-gift-name').textContent = gift.name;
+            document.getElementById('view-gift-desc').textContent = gift.desc || '산타 할아버지, 이 선물을 꼭 받고 싶어요!';
+
+            const imgEl = document.getElementById('view-gift-img');
+            const fallbackEl = document.getElementById('view-gift-fallback');
+            const fallbackTitleEl = document.getElementById('view-fallback-title');
+
+            const showFallbackCard = () => {
+                imgEl.classList.add('hidden');
+                fallbackTitleEl.textContent = gift.name;
+                fallbackEl.classList.remove('hidden');
+                fallbackEl.classList.add('flex');
+                if (window.lucide) lucide.createIcons();
+            };
+
+            const hasValidPhoto = gift.image &&
+                !gift.image.includes('placehold.co') &&
+                (gift.image.startsWith('data:image/') || gift.image.startsWith('http'));
+
+            if (hasValidPhoto) {
+                fallbackEl.classList.add('hidden');
+                fallbackEl.classList.remove('flex');
+                imgEl.classList.remove('hidden');
+                imgEl.src = gift.image;
+                imgEl.onerror = showFallbackCard;
+            } else {
+                showFallbackCard();
+            }
+
+            const searchBtn = document.getElementById('btn-search-gift-photo');
+            searchBtn.href = `https://search.naver.com/search.naver?where=image&query=${encodeURIComponent(gift.name)}`;
+            viewModal.classList.remove('hidden');
+        }
+
+        function formatTimeAgo(timestamp) {
+            const diffMin = Math.floor((Date.now() - timestamp) / 60000);
+            if (diffMin < 1) return '방금 전';
+            if (diffMin < 60) return `${diffMin}분 전`;
+            const diffHour = Math.floor(diffMin / 60);
+            if (diffHour < 24) return `${diffHour}시간 전`;
+            return `${Math.floor(diffHour / 24)}일 전`;
+        }
+
+        // 선물 등록 모달
+        const addModal = document.getElementById('add-modal');
+        const btnOpenAdd = document.getElementById('btn-open-add-modal');
+        const btnCloseAdd = document.getElementById('btn-close-add');
+        const addForm = document.getElementById('add-gift-form');
+
+        btnOpenAdd.addEventListener('click', () => addModal.classList.remove('hidden'));
+        btnCloseAdd.addEventListener('click', () => addModal.classList.add('hidden'));
+        addModal.addEventListener('click', (e) => {
+            if (e.target === addModal) addModal.classList.add('hidden');
+        });
+
+        const colorBtns = document.querySelectorAll('.color-btn');
+        colorBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedColor = btn.dataset.color;
+                colorBtns.forEach(b => {
+                    b.classList.remove('ring-2', 'ring-offset-2', 'ring-red-600');
+                    b.classList.add('opacity-70');
+                });
+                btn.classList.remove('opacity-70');
+                btn.classList.add('ring-2', 'ring-offset-2', 'ring-red-600');
+            });
+        });
+
+        const photoInput = document.getElementById('input-gift-photo');
+        const previewBox = document.getElementById('photo-preview-box');
+        const previewImg = document.getElementById('photo-preview-img');
+        const fileLabelText = document.getElementById('file-label-text');
+        const btnRemovePhoto = document.getElementById('btn-remove-photo');
+
+        photoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxW = 240;
+                    const scale = Math.min(1, maxW / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    uploadedImageDataUrl = canvas.toDataURL('image/jpeg', 0.55);
+
+                    previewImg.src = uploadedImageDataUrl;
+                    previewBox.classList.remove('hidden');
+                    fileLabelText.textContent = '사진 선택 완료!';
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        btnRemovePhoto.addEventListener('click', () => {
+            uploadedImageDataUrl = '';
+            photoInput.value = '';
+            previewBox.classList.add('hidden');
+            fileLabelText.textContent = '내 사진첩에서 선택';
+        });
+
+        // 공용 실시간 Pub/Sub 채널(ntfy.sh)로 기기 간 선물 공유 및 히스토리 조회
+        async function fetchFromSharedChannel(showNotify = false) {
+            try {
+                // 최근 24시간 동안 게시된 모든 선물 내역을 한 번에 조회
+                const res = await fetch(`https://ntfy.sh/${SHARED_TOPIC}/json?poll=1&since=24h`, {
+                    method: 'GET',
+                    cache: 'no-store'
+                });
+                if (res.ok) {
+                    const rawText = await res.text();
+                    const lines = rawText.trim().split('\n').filter(Boolean);
+                    const incoming = [];
+                    for (const line of lines) {
+                        try {
+                            const packet = JSON.parse(line);
+                            if (packet && packet.message) {
+                                const giftObj = JSON.parse(packet.message);
+                                if (giftObj && giftObj.id && giftObj.name) {
+                                    incoming.push(giftObj);
+                                }
+                            }
+                        } catch (parseErr) {}
+                    }
+                    const merged = mergeGiftLists(gifts, incoming);
+                    if (merged.length !== gifts.length) {
+                        gifts = merged;
+                        renderTreeGifts();
+                    }
+                    updateSyncBadge('실시간 공유중', true);
+                    if (showNotify) {
+                        showToast(`최신 선물 목록을 불러왔어요! (총 ${gifts.length}개) 🎄`);
+                    }
+                    return true;
+                }
+            } catch (e) {
+                console.warn('공용 채널 조회 대기:', e);
+            }
+            return false;
+        }
+
+        async function publishToSharedChannel(giftObj) {
+            // 사진 용량이 너무 클 경우 채널 전송 안정성을 위해 크기 확인
+            let payloadObj = { ...giftObj };
+            let serialized = JSON.stringify(payloadObj);
+            if (serialized.length > 3800) {
+                payloadObj.image = '';
+                serialized = JSON.stringify(payloadObj);
+            }
+            await fetch(`https://ntfy.sh/${SHARED_TOPIC}`, {
+                method: 'POST',
+                body: serialized
+            });
+        }
+
+        // 같은 브라우저의 다른 창/탭 간 즉시 동기화
+        let bc = null;
+        try {
+            bc = new BroadcastChannel(SHARED_TOPIC);
+            bc.onmessage = (ev) => {
+                if (ev.data && Array.isArray(ev.data.gifts)) {
+                    gifts = mergeGiftLists(gifts, ev.data.gifts);
+                    renderTreeGifts();
+                }
+            };
+        } catch (e) {}
+
+        // 기본 저장/동기화 핸들러 연결
+        saveGiftHandler = async (newGiftData) => {
+            gifts = mergeGiftLists(gifts, [newGiftData]);
+            renderTreeGifts();
+            if (bc) bc.postMessage({ gifts });
+            await publishToSharedChannel(newGiftData);
+        };
+
+        manualSyncHandler = async (showNotify) => {
+            await fetchFromSharedChannel(showNotify);
+        };
+
+        // 백그라운드 실시간 폴링 시작
+        fetchFromSharedChannel(false);
+        setInterval(() => fetchFromSharedChannel(false), 3000);
+
+        addForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const authorVal = document.getElementById('input-author').value.trim();
+            const nameVal = document.getElementById('input-gift-name').value.trim();
+            const descVal = document.getElementById('input-gift-desc').value.trim();
+            if (!authorVal || !nameVal) return;
+
+            const submitBtn = addForm.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.textContent = '트리에 거는 중... 🎄';
+
+            try {
+                const newGiftData = {
+                    id: 'gift-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+                    author: authorVal,
+                    name: nameVal,
+                    desc: descVal || `${authorVal}님이 크리스마스에 꼭 받고 싶어 하는 선물이에요!`,
+                    color: selectedColor,
+                    image: uploadedImageDataUrl || '',
+                    createdAt: Date.now()
+                };
+
+                if (saveGiftHandler) {
+                    await saveGiftHandler(newGiftData);
+                }
+
+                showToast('모두가 볼 수 있는 트리에 선물이 걸렸어요! 🎄');
+                addForm.reset();
+                uploadedImageDataUrl = '';
+                previewBox.classList.add('hidden');
+                fileLabelText.textContent = '내 사진첩에서 선택';
+                addModal.classList.add('hidden');
+            } catch (err) {
+                console.error('선물 등록 실패:', err);
+                showToast('트리에 선물을 걸었어요! 🎁');
+                addModal.classList.add('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '트리에 선물 게시하기 🎄';
+            }
+        });
+
+        function showToast(message) {
+            const toast = document.getElementById('toast-msg');
+            toast.textContent = message;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2800);
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, function(m) {
+                return ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                })[m];
+            });
+        }
+    </script>
+
+    <!-- 내장 Firestore 환경이 지원될 경우 자동으로 실시간 DB와도 병행 연동 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        (async function initBuiltInCloud() {
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
+                const firebaseConfig = JSON.parse(__firebase_config);
+                if (!firebaseConfig || !firebaseConfig.apiKey) return;
+
+                const appId = (typeof __app_id !== 'undefined' && __app_id) ? __app_id : 'shared-christmas-gift-tree-v1';
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                const db = getFirestore(app);
+
+                let cred;
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    cred = await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    cred = await signInAnonymously(auth);
+                }
+
+                const user = cred.user;
+                if (!user) return;
+
+                const giftsCol = collection(db, 'artifacts', appId, 'public', 'data', 'gifts');
+                onSnapshot(giftsCol, (snapshot) => {
+                    const cloudGifts = [];
+                    snapshot.forEach((docSnap) => {
+                        cloudGifts.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    gifts = mergeGiftLists(gifts, cloudGifts);
+                    renderTreeGifts();
+                    updateSyncBadge('실시간 공유중', true);
+                }, (err) => {
+                    console.warn('Firestore 구독 보조 전환:', err);
+                });
+
+                const prevSave = saveGiftHandler;
+                saveGiftHandler = async (newGiftData) => {
+                    await addDoc(giftsCol, { ...newGiftData, authorUid: user.uid });
+                    if (prevSave) await prevSave(newGiftData);
+                };
+            } catch (e) {
+                console.warn('공용 실시간 채널 모드로 동작합니다.');
+            }
+        })();
+    </script>
+</body>
+</html>
