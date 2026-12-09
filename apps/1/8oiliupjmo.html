@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>눈사람 만들기 - 전교생 온라인 대축제</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 귀여운 겨울 감성 + 타격감 스타일 */
+        body {
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+            background: linear-gradient(180deg, #E0F2FE 0%, #BAE6FD 50%, #F0F9FF 100%);
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .font-body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+
+        /* 입체 젤리 버튼 스타일 */
+        .cute-btn {
+            background-color: #FFFFFF;
+            color: #0284C7;
+            border: 3px solid #38BDF8;
+            box-shadow: 0 5px 0 #0284C7;
+            transition: all 0.1s ease;
+        }
+        .cute-btn:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #0284C7;
+        }
+
+        .cute-btn-blue {
+            background-color: #0EA5E9;
+            color: #FFFFFF;
+            border: 3px solid #0284C7;
+            box-shadow: 0 5px 0 #0369A1;
+            transition: all 0.1s ease;
+        }
+        .cute-btn-blue:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #0369A1;
+        }
+
+        /* 3가지 붕어빵 스킬 버튼 스타일 */
+        .fish-btn-red {
+            background: linear-gradient(180deg, #FB7185 0%, #E11D48 100%);
+            color: #FFFFFF;
+            border: 2.5px solid #9F1239;
+            box-shadow: 0 4px 0 #881337;
+            transition: all 0.1s ease;
+        }
+        .fish-btn-cream {
+            background: linear-gradient(180deg, #FBBF24 0%, #D97706 100%);
+            color: #FFFFFF;
+            border: 2.5px solid #92400E;
+            box-shadow: 0 4px 0 #78350F;
+            transition: all 0.1s ease;
+        }
+        .fish-btn-gold {
+            background: linear-gradient(180deg, #A855F7 0%, #7E22CE 100%);
+            color: #FFFFFF;
+            border: 2.5px solid #581C87;
+            box-shadow: 0 4px 0 #3B0764;
+            transition: all 0.1s ease;
+        }
+        .fish-btn-red:active:not(:disabled),
+        .fish-btn-cream:active:not(:disabled),
+        .fish-btn-gold:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.4);
+        }
+        button:disabled {
+            opacity: 0.45;
+            filter: grayscale(0.4);
+            cursor: not-allowed;
+        }
+
+        /* 눈 내리는 배경 애니메이션 */
+        @keyframes snowfall {
+            0% { transform: translateY(-10px) translateX(0); opacity: 0.8; }
+            50% { transform: translateY(50vh) translateX(15px); opacity: 1; }
+            100% { transform: translateY(105vh) translateX(-10px); opacity: 0.3; }
+        }
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: white;
+            pointer-events: none;
+            z-index: 1;
+            animation: snowfall linear infinite;
+        }
+
+        /* 모바일 화면 비율 프레임 */
+        #app-container {
+            max-width: 440px;
+            width: 100%;
+            height: 100dvh;
+            margin: 0 auto;
+            position: relative;
+            background: linear-gradient(180deg, #7DD3FC 0%, #BAE6FD 40%, #E0F2FE 85%, #FFFFFF 100%);
+            box-shadow: 0 0 30px rgba(2, 132, 199, 0.25);
+            overflow: hidden;
+            transition: background 0.5s ease;
+        }
+
+        /* 피버 모드 무지개 배경 효과 */
+        #app-container.fever-bg {
+            background: linear-gradient(180deg, #FDE047 0%, #FDBA74 35%, #F9A8D4 70%, #E0F2FE 100%);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 둥실둥실 애니메이션 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+
+        /* 화면 흔들림 (타격감/실패) */
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-6px, 4px); }
+            40% { transform: translate(6px, -4px); }
+            60% { transform: translate(-4px, -2px); }
+            80% { transform: translate(4px, 2px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+
+        /* 플로팅 텍스트 팝업 */
+        @keyframes popUpFade {
+            0% { transform: translate(-50%, 0) scale(0.7); opacity: 1; }
+            50% { transform: translate(-50%, -28px) scale(1.15); opacity: 1; }
+            100% { transform: translate(-50%, -48px) scale(1); opacity: 0; }
+        }
+        .floating-toast {
+            position: absolute;
+            pointer-events: none;
+            z-index: 25;
+            white-space: nowrap;
+            animation: popUpFade 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            text-shadow: 0 2px 0 #FFFFFF, 0 -2px 0 #FFFFFF, 2px 0 0 #FFFFFF, -2px 0 0 #FFFFFF;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+
+    <!-- 배경 장식 눈송이 컨테이너 -->
+    <div id="snow-bg"></div>
+
+    <!-- 메인 앱 컨테이너 -->
+    <div id="app-container" class="flex flex-col justify-between">
+        
+        <!-- ==========================================
+             화면 1: 처음 화면 (온라인 상태, 타이틀, 시작, 랭킹, 상점)
+             ========================================== -->
+        <div id="screen-home" class="absolute inset-0 z-20 flex flex-col items-center justify-between p-5 transition-opacity duration-300">
+            <!-- 상단 바: 온라인 접속 상태 & 보유 붕어빵 지갑 & 소리 버튼 -->
+            <div class="w-full flex justify-between items-center mt-1">
+                <div id="online-status-badge" class="bg-white/95 text-emerald-700 px-3 py-1 rounded-full text-xs border border-emerald-300 shadow-sm flex items-center gap-1.5 font-body font-bold">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping" id="status-dot"></span>
+                    <span id="status-text">학교 서버 연결중...</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <!-- 누적 붕어빵 지갑 -->
+                    <div class="bg-amber-100/95 border border-amber-400 text-amber-800 px-3 py-1 rounded-full text-sm flex items-center gap-1 shadow-sm">
+                        <span>🐟</span>
+                        <span id="home-wallet-fish">0</span>
+                    </div>
+                    <button id="btn-sound" class="bg-white/90 text-sky-700 p-1.5 px-2.5 rounded-full border border-sky-200 shadow-sm text-sm" title="소리 켜기/끄기">
+                        🔊
+                    </button>
+                </div>
+            </div>
+
+            <!-- 실시간 전교 1등 & 우리 학교 누적 층수 전광판 -->
+            <div class="w-full bg-white/85 backdrop-blur-sm border-2 border-sky-200 rounded-2xl px-3.5 py-2 mt-2 shadow-sm flex justify-between items-center text-xs font-body">
+                <div class="flex items-center gap-1.5 truncate">
+                    <span class="text-base">👑</span>
+                    <span class="text-slate-500 font-bold">현재 전교 1등:</span>
+                    <span id="live-top-player" class="text-sky-700 font-black truncate">기록 대기중!</span>
+                </div>
+                <div class="bg-sky-100 text-sky-800 px-2 py-0.5 rounded-lg font-bold whitespace-nowrap">
+                    전교 누적 <span id="live-school-total">0</span>층 ⛄
+                </div>
+            </div>
+
+            <!-- 중앙 타이틀 & 버튼 영역 -->
+            <div class="flex flex-col items-center w-full my-auto z-10">
+                <div class="text-center mb-5 animate-float">
+                    <div class="inline-block bg-white/95 px-4 py-1 rounded-full text-rose-600 text-sm mb-2 shadow-sm border border-rose-200 font-bold">
+                        🏫 전교생 실시간 학급 대항전!
+                    </div>
+                    <h1 class="text-5xl sm:text-6xl text-white tracking-wider drop-shadow-[0_4px_0_#0284C7]" style="-webkit-text-stroke: 2px #0284C7;">
+                        눈사람 만들기
+                    </h1>
+                    <p class="text-sky-800 text-sm mt-1 bg-white/70 inline-block px-3 py-0.5 rounded-full">
+                        ✨ 온라인 붕어빵 대축제 에디션 ✨
+                    </p>
+                </div>
+
+                <!-- 시작, 상점, 랭킹 버튼 -->
+                <div class="flex flex-col gap-3 w-4/5 max-w-[280px]">
+                    <button onclick="startGame()" class="cute-btn-blue py-3.5 px-6 rounded-2xl text-2xl tracking-wide flex items-center justify-center gap-2">
+                        <span>▶️</span> 게임 시작
+                    </button>
+                    <button onclick="openShop()" class="cute-btn py-3 px-6 rounded-2xl text-xl tracking-wide flex items-center justify-center gap-2 !border-amber-400 !text-amber-700 !shadow-[0_5px_0_#D97706]">
+                        <span>🛍️</span> 붕어빵 상점 <span id="shop-badge" class="text-xs bg-amber-500 text-white px-2 py-0.5 rounded-full">스킨</span>
+                    </button>
+                    <button onclick="openRanking()" class="cute-btn py-3 px-6 rounded-2xl text-xl tracking-wide flex items-center justify-center gap-2 !border-emerald-400 !text-emerald-700 !shadow-[0_5px_0_#059669]">
+                        <span>🏆</span> 전교 & 반별 랭킹
+                    </button>
+                </div>
+            </div>
+
+            <!-- 하단 눈밭과 귀여운 눈사람 일러스트 -->
+            <div class="relative w-full h-36 flex items-end justify-center pointer-events-none">
+                <svg viewBox="0 0 360 160" class="w-full h-full overflow-visible">
+                    <path d="M-20,160 L-20,125 Q90,105 180,125 T380,120 L380,160 Z" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="3"/>
+                    
+                    <!-- 왼쪽 나무 -->
+                    <g transform="translate(45, 75)">
+                        <line x1="15" y1="10" x2="15" y2="50" stroke="#0369A1" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="15" y1="20" x2="5" y2="12" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="15" y1="25" x2="25" y2="16" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="15" y1="34" x2="4" y2="27" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="15" y1="38" x2="26" y2="30" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- 오른쪽 나무 -->
+                    <g transform="translate(290, 88)">
+                        <line x1="12" y1="5" x2="12" y2="38" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="12" y1="14" x2="4" y2="8" stroke="#0369A1" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="12" y1="18" x2="20" y2="11" stroke="#0369A1" stroke-width="2" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- 귀여운 눈사람 -->
+                    <g transform="translate(180, 95)">
+                        <circle cx="0" cy="25" r="32" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.5"/>
+                        <circle cx="0" cy="18" r="2.5" fill="#0284C7"/>
+                        <circle cx="0" cy="30" r="2.5" fill="#0284C7"/>
+                        <path d="M-30,15 L-52,2 M-44,7 L-50,-2" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+                        <path d="M30,15 L52,2 M44,7 L50,-2" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+                        <circle cx="0" cy="-16" r="23" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.5"/>
+                        <path d="M-18,2 Q0,10 18,2" fill="none" stroke="#38BDF8" stroke-width="7" stroke-linecap="round"/>
+                        <path d="M10,4 L15,22" fill="none" stroke="#38BDF8" stroke-width="6" stroke-linecap="round"/>
+                        <circle cx="-8" cy="-20" r="2.5" fill="#0F172A"/>
+                        <circle cx="8" cy="-20" r="2.5" fill="#0F172A"/>
+                        <polygon points="0,-16 14,-13 0,-11" fill="#F97316"/>
+                        <path d="M-7,-9 Q0,-3 7,-9" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
+                    </g>
+                </svg>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             화면 2: 게임 화면 (눈덩이 쌓기 + 붕어빵 스킬)
+             ========================================== -->
+        <div id="screen-game" class="hidden absolute inset-0 z-10 flex flex-col">
+            <!-- 상단 상태바 -->
+            <div class="relative z-20 flex justify-between items-start p-3.5 pointer-events-none">
+                <!-- 왼쪽: 현재 층수 & 콤보 & 방패 상태 -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="bg-white/90 border-2 border-sky-400 rounded-2xl px-3.5 py-1.5 shadow-md flex items-center gap-2">
+                        <span class="text-2xl">⛄</span>
+                        <div>
+                            <div class="text-[11px] text-sky-600 font-body font-bold">쌓은 높이</div>
+                            <div id="ui-score" class="text-2xl text-sky-900 leading-none">1층</div>
+                        </div>
+                    </div>
+
+                    <!-- 콤보 & 피버 게이지 -->
+                    <div id="ui-combo-box" class="hidden bg-white/90 border-2 border-pink-400 rounded-xl px-2.5 py-1 shadow flex items-center gap-1.5">
+                        <span id="ui-combo-text" class="text-sm text-pink-600 font-bold">🔥 2 COMBO!</span>
+                    </div>
+
+                    <!-- 방패 보호막 배지 -->
+                    <div id="ui-shield-badge" class="hidden bg-purple-600 text-white text-xs px-3 py-1 rounded-full shadow-md flex items-center gap-1 animate-pulse">
+                        <span>🛡️</span> <span>실수 방어막 ON!</span>
+                    </div>
+                </div>
+
+                <!-- 오른쪽: 홈 버튼 & 붕어빵 보유량 -->
+                <div class="flex flex-col items-end gap-1.5 pointer-events-auto">
+                    <div class="flex items-center gap-1.5">
+                        <!-- 보유 붕어빵 -->
+                        <div class="bg-white/95 border-2 border-amber-400 rounded-2xl px-3.5 py-1.5 shadow-md flex items-center gap-1.5">
+                            <svg width="26" height="18" viewBox="0 0 36 24">
+                                <path d="M6,12 C6,5 18,3 26,8 L33,4 L31,12 L33,20 L26,16 C18,21 6,19 6,12 Z" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>
+                                <circle cx="12" cy="10" r="1.5" fill="#78350F"/>
+                                <path d="M17,8 Q19,12 17,16 M21,8 Q23,12 21,16" fill="none" stroke="#B45309" stroke-width="1.5"/>
+                            </svg>
+                            <span id="ui-fish" class="text-2xl text-amber-600 leading-none">0</span>
+                        </div>
+
+                        <button onclick="goHome()" class="bg-white/90 text-sky-700 border-2 border-sky-300 p-2 rounded-2xl text-sm shadow active:scale-95" title="홈으로">
+                            🏠
+                        </button>
+                    </div>
+
+                    <!-- 현재 활성 버프 타이머 표시 -->
+                    <div id="ui-buff-banner" class="hidden bg-amber-500 text-white text-xs px-3 py-1 rounded-full shadow font-body font-bold">
+                        ⚡ 버프 발동 중!
+                    </div>
+                </div>
+            </div>
+
+            <!-- 게임 캔버스 & 플로팅 텍스트 컨테이너 -->
+            <div id="canvas-wrapper" class="flex-1 relative w-full h-full cursor-pointer">
+                <canvas id="game-canvas"></canvas>
+                <div id="toast-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+                
+                <!-- 조작 가이드 힌트 -->
+                <div id="ui-guide" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none text-center bg-white/90 px-5 py-3 rounded-2xl border-2 border-sky-300 shadow-lg transition-opacity duration-300">
+                    <p class="text-sky-800 text-base">화면 터치로 눈덩이를 쌓고</p>
+                    <p class="text-amber-600 text-lg">🐟 붕어빵 스킬을 써보세요! 👇</p>
+                </div>
+            </div>
+
+            <!-- 하단 붕어빵 3종 스킬 바 -->
+            <div class="relative z-20 p-3 pt-2 bg-gradient-to-t from-sky-200/95 via-sky-100/85 to-transparent">
+                <div class="text-center text-[11px] text-sky-800 mb-1.5 font-body font-bold">
+                    ✨ 모은 붕어빵을 먹어서 특수 능력을 발동하세요! ✨
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="btn-skill-red" onclick="useFishSkill('RED', event)" disabled class="fish-btn-red py-2 px-1.5 rounded-2xl flex flex-col items-center justify-center leading-tight">
+                        <div class="text-xs bg-black/20 px-2 py-0.5 rounded-full mb-0.5">🐟 × 1개</div>
+                        <div class="text-sm sm:text-base">🔥 팥붕어빵</div>
+                        <div id="tag-skill-red" class="text-[10px] font-body opacity-95">속도UP+2배획득</div>
+                    </button>
+
+                    <button id="btn-skill-cream" onclick="useFishSkill('CREAM', event)" disabled class="fish-btn-cream py-2 px-1.5 rounded-2xl flex flex-col items-center justify-center leading-tight">
+                        <div class="text-xs bg-black/20 px-2 py-0.5 rounded-full mb-0.5">🐟 × 2개</div>
+                        <div class="text-sm sm:text-base">🍮 슈크림붕어</div>
+                        <div id="tag-skill-cream" class="text-[10px] font-body opacity-95">느리게+왕눈덩이</div>
+                    </button>
+
+                    <button id="btn-skill-gold" onclick="useFishSkill('GOLD', event)" disabled class="fish-btn-gold py-2 px-1.5 rounded-2xl flex flex-col items-center justify-center leading-tight">
+                        <div class="text-xs bg-black/20 px-2 py-0.5 rounded-full mb-0.5">🐟 × 3개</div>
+                        <div class="text-sm sm:text-base">👑 황금붕어빵</div>
+                        <div id="tag-skill-gold" class="text-[10px] font-body opacity-95">실수방패+점프!</div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             화면 3: 실패 화면 (전교생 온라인 랭킹 & 학반 등록)
+             ========================================== -->
+        <div id="screen-gameover" class="hidden absolute inset-0 z-30 bg-sky-900/45 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[355px] rounded-3xl border-4 border-sky-400 p-5 shadow-2xl flex flex-col items-center text-center relative overflow-hidden">
+                
+                <!-- 우측 상단 남은 붕어빵 표시 -->
+                <div class="absolute top-3 right-4 flex items-center gap-1 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                    <span class="text-sm">🐟</span>
+                    <span id="over-fish" class="text-amber-700 text-sm">0</span>
+                </div>
+
+                <h2 class="text-4xl text-sky-500 mt-1 mb-1 tracking-widest drop-shadow-[0_3px_0_#BAE6FD]" style="-webkit-text-stroke: 1.5px #0284C7;">
+                    도전 종료!
+                </h2>
+                <p id="over-comment" class="text-slate-600 font-body text-xs mb-3 font-bold">눈덩이가 중심에서 빗나갔어요!</p>
+
+                <!-- 결과 요약 카드 -->
+                <div class="w-full bg-sky-50 rounded-2xl p-3 border-2 border-sky-100 mb-3 flex justify-around">
+                    <div>
+                        <div class="text-xs text-sky-600 font-body">완성된 눈사람</div>
+                        <div id="over-score" class="text-2xl text-sky-900">1층</div>
+                    </div>
+                    <div class="w-[2px] bg-sky-200"></div>
+                    <div>
+                        <div class="text-xs text-amber-600 font-body">지갑에 저금된 붕어빵</div>
+                        <div id="over-total-fish" class="text-2xl text-amber-600">+0개</div>
+                    </div>
+                </div>
+
+                <!-- 전교생 온라인 랭킹 등록 입력칸 (학년 / 반 / 이름 선택) -->
+                <div id="rank-save-box" class="w-full mb-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+                    <div class="text-left text-[11px] text-sky-700 font-body font-bold mb-1.5">
+                        🏫 전교생 실시간 랭킹 & 우리 반 점수 올리기
+                    </div>
+                    <div class="flex gap-1.5 mb-1.5 font-body">
+                        <select id="player-grade" class="bg-white border-2 border-sky-200 rounded-xl px-2 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:border-sky-500">
+                            <option value="1학년">1학년</option>
+                            <option value="2학년">2학년</option>
+                            <option value="3학년">3학년</option>
+                            <option value="4학년">4학년</option>
+                            <option value="5학년">5학년</option>
+                            <option value="6학년">6학년</option>
+                            <option value="선생님">선생님</option>
+                        </select>
+                        <select id="player-class" class="bg-white border-2 border-sky-200 rounded-xl px-2 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:border-sky-500">
+                            <option value="1반">1반</option>
+                            <option value="2반">2반</option>
+                            <option value="3반">3반</option>
+                            <option value="4반">4반</option>
+                            <option value="5반">5반</option>
+                            <option value="6반">6반</option>
+                            <option value="7반">7반</option>
+                            <option value="8반">8반</option>
+                            <option value="9반">9반</option>
+                            <option value="10반">10반</option>
+                            <option value="11반">11반</option>
+                            <option value="12반">12반</option>
+                            <option value="교무실">교무실</option>
+                        </select>
+                        <input type="text" id="player-name" maxlength="8" placeholder="이름 입력" class="flex-1 min-w-0 bg-white border-2 border-sky-200 rounded-xl px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:border-sky-500">
+                    </div>
+                    <button id="btn-save-score" onclick="saveScoreOnline()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white py-2 rounded-xl text-sm shadow font-bold transition">
+                        🚀 전교 랭킹에 기록 올리기
+                    </button>
+                    <p id="save-msg" class="text-xs text-emerald-600 mt-1.5 hidden font-body font-bold">✅ 전교 실시간 랭킹에 등록되었어요!</p>
+                </div>
+
+                <!-- 다시시작 & 홈으로 버튼 -->
+                <div class="flex gap-2 w-full">
+                    <button onclick="startGame()" class="cute-btn-blue flex-1 py-2.5 rounded-2xl text-lg">
+                        🔄 다시시작
+                    </button>
+                    <button onclick="goHome()" class="cute-btn px-4 py-2.5 rounded-2xl text-lg">
+                        🏠 홈
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             붕어빵 상점 (눈사람 꾸미기 스킨 뽑기/장착 모달 - 클라우드 동기화)
+             ========================================== -->
+        <div id="modal-shop" class="hidden absolute inset-0 z-40 bg-sky-900/45 backdrop-blur-sm flex items-center justify-center p-5">
+            <div class="bg-white w-full max-w-[350px] rounded-3xl border-4 border-amber-400 p-5 shadow-2xl flex flex-col max-h-[85vh]">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-2xl text-amber-700 flex items-center gap-1.5">
+                        <span>🛍️</span> 붕어빵 꾸미기 상점
+                    </h3>
+                    <button onclick="closeShop()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">✖</button>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-2.5 mb-3 flex justify-between items-center">
+                    <span class="text-xs text-amber-800 font-body font-bold">모은 붕어빵으로 내 눈사람 꾸미기!</span>
+                    <span class="bg-amber-500 text-white px-2.5 py-0.5 rounded-full text-sm">🐟 <span id="shop-wallet">0</span></span>
+                </div>
+
+                <!-- 스킨 목록 -->
+                <div id="shop-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1 font-body"></div>
+
+                <button onclick="closeShop()" class="cute-btn-blue w-full py-2.5 rounded-2xl text-xl mt-3">
+                    확인
+                </button>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             전교생 & 학급 대항전 실시간 온라인 랭킹 모달
+             ========================================== -->
+        <div id="modal-ranking" class="hidden absolute inset-0 z-40 bg-sky-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[365px] rounded-3xl border-4 border-emerald-400 p-5 shadow-2xl flex flex-col max-h-[85vh]">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="text-2xl text-emerald-700 flex items-center gap-2">
+                        <span>🏆</span> 전교생 실시간 랭킹
+                    </h3>
+                    <button onclick="closeRanking()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">✖</button>
+                </div>
+
+                <!-- 탭 전환: 개인전 TOP 30 vs 우리 반 대항전 -->
+                <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl mb-3 font-body text-xs font-bold">
+                    <button id="tab-rank-solo" onclick="switchRankTab('SOLO')" class="bg-white text-emerald-700 py-2 rounded-xl shadow-sm transition">
+                        👑 전교 개인 TOP 30
+                    </button>
+                    <button id="tab-rank-class" onclick="switchRankTab('CLASS')" class="text-slate-500 py-2 rounded-xl transition">
+                        🏫 학급 대항전 (누적층)
+                    </button>
+                </div>
+
+                <!-- 랭킹 리스트 영역 -->
+                <div id="ranking-list" class="flex-1 overflow-y-auto space-y-2 pr-1 font-body min-h-[220px]"></div>
+
+                <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-[11px] text-slate-400 font-body">실시간 자동 업데이트 중 ⚡</span>
+                    <button onclick="closeRanking()" class="cute-btn-blue px-6 py-2 rounded-2xl text-lg">
+                        닫기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 커스텀 알림 토스트 모달 (alert 대체) -->
+        <div id="custom-alert" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white px-5 py-2.5 rounded-full text-sm font-body shadow-xl transition-opacity">
+            알림 메시지
+        </div>
+
+    </div>
+
+    <!-- ==========================================
+         온라인 실시간 멀티플레이어 & 전교 랭킹 로직 (Firebase SDK)
+         ========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, addDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 환경 변수에서 설정 불러오기
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'school-snowman-festival';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let onlineScores = []; // 실시간 전교생 점수 목록
+
+        // 커스텀 알림창 함수 (alert() 미사용)
+        window.showBannerMsg = function(msg) {
+            const el = document.getElementById('custom-alert');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(window._alertTimer);
+            window._alertTimer = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 2500);
+        };
+
+        // 온라인 상태 UI 갱신
+        function setOnlineStatus(connected, text) {
+            const dot = document.getElementById('status-dot');
+            const label = document.getElementById('status-text');
+            if (!dot || !label) return;
+            label.textContent = text;
+            if (connected) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+            }
+        }
+
+        // Firebase 초기화 및 인증 실행
+        async function initOnlineSystem() {
+            if (!firebaseConfig) {
+                setOnlineStatus(false, '오프라인 모드');
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // 인증 먼저 완료 (RULE 3 준수)
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (!user) return;
+                    currentUser = user;
+                    setOnlineStatus(true, '전교 온라인 접속중');
+
+                    // 1. 내 프로필(지갑 붕어빵, 장착 스킨, 마지막 입력한 학년/반/이름) 불러오기
+                    await loadCloudProfile(user.uid);
+
+                    // 2. 실시간 전교생 랭킹 구독 시작
+                    subscribeSchoolRankings();
+                });
+            } catch (err) {
+                console.error("온라인 연결 오류:", err);
+                setOnlineStatus(false, '연결 재시도 필요');
+            }
+        }
+
+        // 내 개인 프로필 데이터 클라우드에서 불러오기 (RULE 1 경로 준수)
+        async function loadCloudProfile(uid) {
+            if (!db || !uid) return;
+            try {
+                const profileRef = doc(db, 'artifacts', appId, 'users', uid, 'profile', 'data');
+                const snap = await getDoc(profileRef);
+                if (snap.exists()) {
+                    const data = snap.data();
+                    window.userProfile.walletFish = data.walletFish ?? 0;
+                    window.userProfile.unlockedSkins = data.unlockedSkins ?? ['NONE'];
+                    window.userProfile.equippedSkin = data.equippedSkin ?? 'NONE';
+
+                    // 마지막으로 입력했던 학년/반/이름 자동 세팅 (편의성!)
+                    if (data.grade) document.getElementById('player-grade').value = data.grade;
+                    if (data.classNum) document.getElementById('player-class').value = data.classNum;
+                    if (data.playerName) window._savedPlayerName = data.playerName;
+                }
+                window.updateHomeWalletUI();
+            } catch (e) {
+                console.error("프로필 로드 실패:", e);
+            }
+        }
+
+        // 내 개인 프로필 클라우드에 저장하기
+        window.syncProfileToCloud = async function() {
+            if (!db || !currentUser) return;
+            try {
+                const profileRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'data');
+                await setDoc(profileRef, {
+                    walletFish: window.userProfile.walletFish,
+                    unlockedSkins: window.userProfile.unlockedSkins,
+                    equippedSkin: window.userProfile.equippedSkin,
+                    grade: document.getElementById('player-grade')?.value || '1학년',
+                    classNum: document.getElementById('player-class')?.value || '1반',
+                    playerName: window._savedPlayerName || '',
+                    updatedAt: Date.now()
+                }, { merge: true });
+            } catch (e) {
+                console.error("프로필 저장 실패:", e);
+            }
+        };
+
+        // 전교생 실시간 랭킹 구독 (RULE 1 & RULE 2 준수: 복합 쿼리 없이 전체 조회 후 JS 정렬)
+        function subscribeSchoolRankings() {
+            if (!db || !currentUser) return;
+            const scoresCol = collection(db, 'artifacts', appId, 'public', 'data', 'school_scores');
+
+            onSnapshot(scoresCol, (snapshot) => {
+                const list = [];
+                let totalSchoolFloors = 0;
+
+                snapshot.forEach((docSnap) => {
+                    const d = docSnap.data();
+                    if (d && typeof d.score === 'number') {
+                        list.push({
+                            id: docSnap.id,
+                            uid: d.uid || '',
+                            grade: d.grade || '',
+                            classNum: d.classNum || '',
+                            name: d.name || '익명',
+                            score: d.score,
+                            fish: d.fish || 0,
+                            skin: d.skin || 'NONE',
+                            createdAt: d.createdAt || 0
+                        });
+                        totalSchoolFloors += d.score;
+                    }
+                });
+
+                // 점수 높은 순 -> 붕어빵 많은 순 정렬
+                list.sort((a, b) => b.score - a.score || b.fish - a.fish);
+                onlineScores = list;
+                window._onlineScores = list;
+
+                // 홈 화면 실시간 전광판 업데이트
+                const topEl = document.getElementById('live-top-player');
+                const totalEl = document.getElementById('live-school-total');
+                if (totalEl) totalEl.textContent = totalSchoolFloors.toLocaleString();
+
+                if (topEl) {
+                    if (list.length > 0) {
+                        const top = list[0];
+                        topEl.textContent = `${top.grade} ${top.classNum} ${top.name} (${top.score}층)`;
+                    } else {
+                        topEl.textContent = '첫 1등에 도전하세요!';
+                    }
+                }
+
+                // 랭킹 모달이 열려 있다면 실시간 갱신
+                if (!document.getElementById('modal-ranking').classList.contains('hidden')) {
+                    window.renderRankingList();
+                }
+            }, (error) => {
+                console.error("실시간 랭킹 수신 오류:", error);
+            });
+        }
+
+        // 전교생 랭킹에 기록 업로드
+        window.saveScoreOnline = async function() {
+            const grade = document.getElementById('player-grade').value;
+            const classNum = document.getElementById('player-class').value;
+            const nameInput = document.getElementById('player-name');
+            const rawName = nameInput.value.trim();
+
+            if (!rawName) {
+                window.showBannerMsg('✏️ 이름을 입력해주세요!');
+                nameInput.focus();
+                return;
+            }
+
+            if (!db || !currentUser) {
+                window.showBannerMsg('⚠️ 아직 학교 서버에 연결 중입니다. 잠시 후 다시 눌러주세요!');
+                return;
+            }
+
+            const btn = document.getElementById('btn-save-score');
+            btn.disabled = true;
+            btn.textContent = '업로드 중...';
+
+            try {
+                window._savedPlayerName = rawName;
+                await window.syncProfileToCloud();
+
+                const scoresCol = collection(db, 'artifacts', appId, 'public', 'data', 'school_scores');
+                await addDoc(scoresCol, {
+                    uid: currentUser.uid,
+                    grade: grade,
+                    classNum: classNum,
+                    name: rawName,
+                    score: window.gameState.stack.length,
+                    fish: window.gameState.totalFishEarned,
+                    skin: window.userProfile.equippedSkin,
+                    createdAt: Date.now()
+                });
+
+                document.getElementById('save-msg').classList.remove('hidden');
+                nameInput.disabled = true;
+                btn.textContent = '등록 완료!';
+                window.showBannerMsg('🎉 전교 실시간 랭킹에 등록되었습니다!');
+
+                setTimeout(() => {
+                    window.openRanking();
+                }, 400);
+            } catch (e) {
+                console.error("점수 저장 오류:", e);
+                btn.disabled = false;
+                btn.textContent = '🚀 전교 랭킹에 기록 올리기';
+                window.showBannerMsg('❌ 등록에 실패했습니다. 다시 시도해주세요.');
+            }
+        };
+
+        window._getCurrentUid = () => currentUser ? currentUser.uid : null;
+
+        // 페이지 로드 시 온라인 연결 시작
+        initOnlineSystem();
+    </script>
+
+    <!-- ==========================================
+         게임 플레이 & UI 렌더링 스크립트
+         ========================================== -->
+    <script>
+        // --- 1. 효과음 시스템 (Web Audio API) ---
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function playTone(freq, type, duration, vol = 0.15) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) audioCtx = new AudioContextClass();
+                }
+                if (!audioCtx) return;
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        const SFX = {
+            drop: () => playTone(420, 'sine', 0.14, 0.12),
+            land: () => playTone(560, 'triangle', 0.16, 0.16),
+            perfect: (combo = 1) => {
+                const base = 620 + Math.min(combo, 6) * 60;
+                playTone(base, 'sine', 0.12, 0.16);
+                setTimeout(() => playTone(base * 1.33, 'sine', 0.2, 0.16), 75);
+            },
+            catchFish: () => {
+                playTone(880, 'sine', 0.09, 0.15);
+                setTimeout(() => playTone(1174, 'sine', 0.16, 0.15), 65);
+            },
+            skillRed: () => {
+                playTone(520, 'square', 0.08, 0.1);
+                setTimeout(() => playTone(780, 'square', 0.1, 0.1), 65);
+                setTimeout(() => playTone(1040, 'square', 0.16, 0.1), 130);
+            },
+            skillCream: () => {
+                playTone(660, 'sine', 0.14, 0.14);
+                setTimeout(() => playTone(490, 'sine', 0.22, 0.14), 100);
+            },
+            skillGold: () => {
+                playTone(587, 'triangle', 0.1, 0.16);
+                setTimeout(() => playTone(784, 'triangle', 0.1, 0.16), 80);
+                setTimeout(() => playTone(987, 'triangle', 0.1, 0.16), 160);
+                setTimeout(() => playTone(1174, 'triangle', 0.25, 0.18), 240);
+            },
+            shieldBlock: () => {
+                playTone(440, 'sawtooth', 0.12, 0.15);
+                setTimeout(() => playTone(880, 'sine', 0.25, 0.18), 90);
+            },
+            fail: () => {
+                playTone(300, 'sawtooth', 0.2, 0.15);
+                setTimeout(() => playTone(210, 'sawtooth', 0.35, 0.15), 160);
+            }
+        };
+
+        document.getElementById('btn-sound').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.target.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        // --- 2. 배경 눈 내리기 효과 ---
+        function initSnowBackground() {
+            const container = document.getElementById('snow-bg');
+            if (!container) return;
+            container.innerHTML = '';
+            const flakes = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 24; i++) {
+                const span = document.createElement('span');
+                span.className = 'snowflake';
+                span.textContent = flakes[i % flakes.length];
+                span.style.left = Math.random() * 100 + 'vw';
+                span.style.fontSize = (Math.random() * 12 + 10) + 'px';
+                span.style.animationDuration = (Math.random() * 6 + 5) + 's';
+                span.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(span);
+            }
+        }
+        initSnowBackground();
+
+        // --- 3. 지갑(누적 붕어빵), 상점(스킨), 전교 랭킹 UI 관리 ---
+        window.userProfile = {
+            walletFish: 0,
+            unlockedSkins: ['NONE'],
+            equippedSkin: 'NONE'
+        };
+        window._onlineScores = [];
+        let currentRankTab = 'SOLO'; // 'SOLO' 또는 'CLASS'
+
+        const SKINS = [
+            { id: 'NONE', name: '기본 귀여운 눈사람', icon: '⛄', price: 0, desc: '깔끔한 오리지널 눈사람' },
+            { id: 'BUCKET', name: '양동이 모자', icon: '🪣', price: 5, desc: '겨울 감성 듬뿍 파란 양동이!' },
+            { id: 'SANTA', name: '루돌프 산타모자', icon: '🎅', price: 12, desc: '방울이 달린 빨간 산타 모자!' },
+            { id: 'SUNGLASSES', name: '인싸 선글라스', icon: '😎', price: 20, desc: '우리 학교 최고 인싸 눈사람!' },
+            { id: 'CROWN', name: '황금 붕어빵 왕관', icon: '👑', price: 35, desc: '전설의 붕어빵 마스터 왕관!' }
+        ];
+
+        function saveProfile() {
+            updateHomeWalletUI();
+            if (window.syncProfileToCloud) {
+                window.syncProfileToCloud();
+            }
+        }
+
+        window.updateHomeWalletUI = function() {
+            const el = document.getElementById('home-wallet-fish');
+            if (el) el.textContent = window.userProfile.walletFish;
+            const shopEl = document.getElementById('shop-wallet');
+            if (shopEl) shopEl.textContent = window.userProfile.walletFish;
+        };
+        window.updateHomeWalletUI();
+
+        function switchRankTab(tab) {
+            currentRankTab = tab;
+            const btnSolo = document.getElementById('tab-rank-solo');
+            const btnClass = document.getElementById('tab-rank-class');
+
+            if (tab === 'SOLO') {
+                btnSolo.className = 'bg-white text-emerald-700 py-2 rounded-xl shadow-sm transition';
+                btnClass.className = 'text-slate-500 py-2 rounded-xl transition';
+            } else {
+                btnClass.className = 'bg-white text-emerald-700 py-2 rounded-xl shadow-sm transition';
+                btnSolo.className = 'text-slate-500 py-2 rounded-xl transition';
+            }
+            renderRankingList();
+        }
+
+        window.renderRankingList = function() {
+            const listEl = document.getElementById('ranking-list');
+            const scores = window._onlineScores || [];
+            const myUid = window._getCurrentUid ? window._getCurrentUid() : null;
+
+            if (scores.length === 0) {
+                listEl.innerHTML = `<div class="text-center text-slate-400 py-10 leading-relaxed">아직 전교생 기록이 없어요!<br><span class="text-xs text-emerald-600 font-bold">지금 플레이하고 학교 첫 1등이 되어보세요! ⛄</span></div>`;
+                return;
+            }
+
+            if (currentRankTab === 'SOLO') {
+                // 전교 개인 TOP 30 렌더링
+                const top30 = scores.slice(0, 30);
+                listEl.innerHTML = top30.map((item, idx) => {
+                    let medal = `<span class="text-slate-500 font-bold w-6 text-center text-xs">${idx + 1}</span>`;
+                    if (idx === 0) medal = `<span class="text-xl w-6 text-center">🥇</span>`;
+                    if (idx === 1) medal = `<span class="text-xl w-6 text-center">🥈</span>`;
+                    if (idx === 2) medal = `<span class="text-xl w-6 text-center">🥉</span>`;
+
+                    const skinObj = SKINS.find(s => s.id === item.skin);
+                    const skinIcon = skinObj ? skinObj.icon : '⛄';
+                    const isMe = myUid && item.uid === myUid;
+
+                    return `
+                        <div class="flex items-center justify-between ${isMe ? 'bg-emerald-50 border-emerald-400' : 'bg-sky-50/70 border-sky-200'} border rounded-xl px-3 py-2 shadow-sm">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${medal}
+                                <span class="text-base">${skinIcon}</span>
+                                <div class="truncate">
+                                    <div class="font-bold text-slate-800 text-sm truncate">
+                                        ${escapeHtml(item.name)} ${isMe ? '<span class="text-[10px] bg-emerald-500 text-white px-1.5 py-0.2 rounded">나</span>' : ''}
+                                    </div>
+                                    <div class="text-[10px] text-slate-500 font-bold">${escapeHtml(item.grade)} ${escapeHtml(item.classNum)}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-sm whitespace-nowrap">
+                                <span class="bg-white text-sky-700 font-black px-2.5 py-0.5 rounded-lg border border-sky-200">${item.score}층</span>
+                                <span class="text-amber-600 font-bold text-xs">🐟${item.fish}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                // 학급 대항전 (학년+반별 누적 층수 및 참여 인원 합산)
+                const classMap = {};
+                scores.forEach(item => {
+                    const key = `${item.grade} ${item.classNum}`.trim() || '기타';
+                    if (!classMap[key]) {
+                        classMap[key] = { className: key, totalFloors: 0, count: 0, bestScore: 0 };
+                    }
+                    classMap[key].totalFloors += item.score;
+                    classMap[key].count += 1;
+                    if (item.score > classMap[key].bestScore) {
+                        classMap[key].bestScore = item.score;
+                    }
+                });
+
+                const classRankings = Object.values(classMap).sort((a, b) => b.totalFloors - a.totalFloors);
+
+                listEl.innerHTML = classRankings.map((cls, idx) => {
+                    let medal = `<span class="text-slate-500 font-bold w-6 text-center text-xs">${idx + 1}</span>`;
+                    if (idx === 0) medal = `<span class="text-xl w-6 text-center">🥇</span>`;
+                    if (idx === 1) medal = `<span class="text-xl w-6 text-center">🥈</span>`;
+                    if (idx === 2) medal = `<span class="text-xl w-6 text-center">🥉</span>`;
+
+                    return `
+                        <div class="flex items-center justify-between bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2.5 shadow-sm">
+                            <div class="flex items-center gap-2">
+                                ${medal}
+                                <div>
+                                    <div class="font-black text-slate-800 text-sm">${escapeHtml(cls.className)}</div>
+                                    <div class="text-[10px] text-slate-500">참여 ${cls.count}회 · 최고 ${cls.bestScore}층</div>
+                                </div>
+                            </div>
+                            <div class="bg-white text-amber-700 font-black px-3 py-1 rounded-xl border border-amber-300 text-sm">
+                                총 ${cls.totalFloors.toLocaleString()}층 ⛄
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        };
+
+        window.openRanking = function() {
+            window.renderRankingList();
+            document.getElementById('modal-ranking').classList.remove('hidden');
+        };
+        function closeRanking() {
+            document.getElementById('modal-ranking').classList.add('hidden');
+        }
+
+        // --- 상점 모달 함수 ---
+        function openShop() {
+            window.updateHomeWalletUI();
+            renderShopList();
+            document.getElementById('modal-shop').classList.remove('hidden');
+        }
+        function closeShop() {
+            document.getElementById('modal-shop').classList.add('hidden');
+        }
+
+        function renderShopList() {
+            const list = document.getElementById('shop-list');
+            list.innerHTML = SKINS.map(skin => {
+                const unlocked = window.userProfile.unlockedSkins.includes(skin.id);
+                const equipped = window.userProfile.equippedSkin === skin.id;
+
+                let btnHtml = '';
+                if (equipped) {
+                    btnHtml = `<span class="bg-sky-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl">장착중 ✨</span>`;
+                } else if (unlocked) {
+                    btnHtml = `<button onclick="equipSkin('${skin.id}')" class="bg-sky-100 hover:bg-sky-200 text-sky-700 text-xs font-bold px-3 py-1.5 rounded-xl border border-sky-300">장착하기</button>`;
+                } else {
+                    const canBuy = window.userProfile.walletFish >= skin.price;
+                    btnHtml = `<button onclick="buySkin('${skin.id}')" ${canBuy ? '' : 'disabled'} class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow">🐟 ${skin.price} 구매</button>`;
+                }
+
+                return `
+                    <div class="flex items-center justify-between bg-slate-50 border-2 ${equipped ? 'border-sky-400 bg-sky-50/60' : 'border-slate-200'} rounded-2xl p-2.5">
+                        <div class="flex items-center gap-2.5">
+                            <div class="text-3xl bg-white w-11 h-11 rounded-xl flex items-center justify-center border border-slate-200 shadow-sm">${skin.icon}</div>
+                            <div>
+                                <div class="font-bold text-slate-800 text-sm">${skin.name}</div>
+                                <div class="text-[11px] text-slate-500">${skin.desc}</div>
+                            </div>
+                        </div>
+                        <div>${btnHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function buySkin(skinId) {
+            const skin = SKINS.find(s => s.id === skinId);
+            if (!skin || window.userProfile.walletFish < skin.price) return;
+            window.userProfile.walletFish -= skin.price;
+            window.userProfile.unlockedSkins.push(skinId);
+            window.userProfile.equippedSkin = skinId;
+            SFX.skillGold();
+            saveProfile();
+            renderShopList();
+        }
+
+        function equipSkin(skinId) {
+            window.userProfile.equippedSkin = skinId;
+            SFX.land();
+            saveProfile();
+            renderShopList();
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        // --- 4. 게임 상태 및 캔버스 설정 ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('canvas-wrapper');
+        const appContainer = document.getElementById('app-container');
+
+        window.gameState = {
+            isRunning: false,
+            isGameOver: false,
+            groundY: 500,
+            stack: [],
+            activeBall: null,
+            flyingFishes: [],
+            fishSpawnTimer: 3.0,
+            fishCount: 0,
+            totalFishEarned: 0,
+            combo: 0,
+            feverTimer: 0,
+            redBuffTimer: 0,
+            creamBuffTimer: 0,
+            hasShield: false,
+            cameraY: 0,
+            targetCameraY: 0,
+            zoom: 1,
+            targetZoom: 1,
+            particles: [],
+            lastTime: 0,
+            guideShown: true
+        };
+
+        function resizeCanvas() {
+            const rect = wrapper.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function showFloatingToast(x, y, text, color = '#0284C7') {
+            const layer = document.getElementById('toast-layer');
+            if (!layer) return;
+            const el = document.createElement('div');
+            el.className = 'floating-toast text-lg sm:text-xl font-bold';
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            el.style.color = color;
+            el.textContent = text;
+            layer.appendChild(el);
+            setTimeout(() => el.remove(), 950);
+        }
+
+        function triggerScreenShake() {
+            appContainer.classList.remove('animate-shake');
+            void appContainer.offsetWidth;
+            appContainer.classList.add('animate-shake');
+        }
+
+        // --- 5. 화면 전환 함수 ---
+        function startGame() {
+            document.getElementById('screen-home').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            appContainer.classList.remove('fever-bg');
+
+            resizeCanvas();
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+            const viewHeight = rect.height || 600;
+
+            const groundY = viewHeight - 50;
+            const baseRadius = 48;
+
+            window.gameState = {
+                isRunning: true,
+                isGameOver: false,
+                groundY: groundY,
+                stack: [
+                    { x: viewWidth / 2, y: groundY - baseRadius + 8, r: baseRadius, wobble: 0 }
+                ],
+                activeBall: null,
+                flyingFishes: [],
+                fishSpawnTimer: 2.0,
+                fishCount: 0,
+                totalFishEarned: 0,
+                combo: 0,
+                feverTimer: 0,
+                redBuffTimer: 0,
+                creamBuffTimer: 0,
+                hasShield: false,
+                cameraY: 0,
+                targetCameraY: 0,
+                zoom: 1,
+                targetZoom: 1,
+                particles: [],
+                lastTime: performance.now(),
+                guideShown: true
+            };
+
+            const guide = document.getElementById('ui-guide');
+            guide.style.opacity = '1';
+            guide.classList.remove('hidden');
+
+            updateHUD();
+            spawnNextSnowball();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function goHome() {
+            window.gameState.isRunning = false;
+            appContainer.classList.remove('fever-bg');
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('screen-home').classList.remove('hidden');
+            window.updateHomeWalletUI();
+        }
+
+        function triggerGameOver() {
+            const gameState = window.gameState;
+            if (gameState.isGameOver) return;
+            gameState.isGameOver = true;
+            gameState.isRunning = false;
+            appContainer.classList.remove('fever-bg');
+            SFX.fail();
+            triggerScreenShake();
+
+            // 모은 붕어빵을 클라우드 지갑에 자동 저금!
+            window.userProfile.walletFish += gameState.totalFishEarned;
+            saveProfile();
+
+            document.getElementById('over-score').textContent = gameState.stack.length + '층';
+            document.getElementById('over-fish').textContent = gameState.fishCount;
+            document.getElementById('over-total-fish').textContent = '+' + gameState.totalFishEarned + '개';
+
+            const commentEl = document.getElementById('over-comment');
+            const floors = gameState.stack.length;
+            if (floors >= 25) commentEl.textContent = '🎉 대박! 전교 1등 노려볼 수 있는 기록이에요!';
+            else if (floors >= 15) commentEl.textContent = '👏 우와! 우리 반 에이스 등극!';
+            else if (floors >= 7) commentEl.textContent = '⛄ 멋져요! 붕어빵 스킬을 더 써볼까요?';
+            else commentEl.textContent = '눈덩이가 중심에서 빗나갔어요! 다시 도전!';
+
+            const input = document.getElementById('player-name');
+            input.value = window._savedPlayerName || '';
+            input.disabled = false;
+
+            const saveBtn = document.getElementById('btn-save-score');
+            saveBtn.disabled = false;
+            saveBtn.textContent = '🚀 전교 랭킹에 기록 올리기';
+            document.getElementById('save-msg').classList.add('hidden');
+
+            document.getElementById('screen-gameover').classList.remove('hidden');
+        }
+
+        // --- 6. HUD 및 붕어빵 3종 스킬 업데이트 ---
+        function updateHUD() {
+            const gameState = window.gameState;
+            document.getElementById('ui-score').textContent = gameState.stack.length + '층';
+            document.getElementById('ui-fish').textContent = gameState.fishCount;
+
+            const comboBox = document.getElementById('ui-combo-box');
+            const comboText = document.getElementById('ui-combo-text');
+            if (gameState.feverTimer > 0) {
+                comboBox.classList.remove('hidden');
+                comboText.textContent = `🌈 FEVER! (${Math.ceil(gameState.feverTimer)}초)`;
+                appContainer.classList.add('fever-bg');
+            } else if (gameState.combo >= 2) {
+                comboBox.classList.remove('hidden');
+                comboText.textContent = `🔥 ${gameState.combo} COMBO!`;
+                appContainer.classList.remove('fever-bg');
+            } else {
+                comboBox.classList.add('hidden');
+                appContainer.classList.remove('fever-bg');
+            }
+
+            const shieldBadge = document.getElementById('ui-shield-badge');
+            if (gameState.hasShield) shieldBadge.classList.remove('hidden');
+            else shieldBadge.classList.add('hidden');
+
+            const buffBanner = document.getElementById('ui-buff-banner');
+            if (gameState.redBuffTimer > 0) {
+                buffBanner.classList.remove('hidden');
+                buffBanner.textContent = `🔥 팥붕어 스피드UP! (${Math.ceil(gameState.redBuffTimer)}초)`;
+            } else if (gameState.creamBuffTimer > 0) {
+                buffBanner.classList.remove('hidden');
+                buffBanner.textContent = `🍮 슈크림 슬로우! (${Math.ceil(gameState.creamBuffTimer)}초)`;
+            } else {
+                buffBanner.classList.add('hidden');
+            }
+
+            const btnRed = document.getElementById('btn-skill-red');
+            const btnCream = document.getElementById('btn-skill-cream');
+            const btnGold = document.getElementById('btn-skill-gold');
+
+            btnRed.disabled = !(gameState.fishCount >= 1 && gameState.redBuffTimer <= 0);
+            btnCream.disabled = !(gameState.fishCount >= 2 && gameState.creamBuffTimer <= 0);
+            btnGold.disabled = !(gameState.fishCount >= 3);
+        }
+
+        function useFishSkill(type, e) {
+            if (e) e.stopPropagation();
+            const gameState = window.gameState;
+            if (!gameState.isRunning || gameState.isGameOver) return;
+
+            const rect = wrapper.getBoundingClientRect();
+            const cx = rect.width / 2;
+            const cy = rect.height * 0.45;
+
+            if (type === 'RED' && gameState.fishCount >= 1 && gameState.redBuffTimer <= 0) {
+                gameState.fishCount -= 1;
+                gameState.redBuffTimer = 6.0;
+                gameState.creamBuffTimer = 0;
+                SFX.skillRed();
+                createBurstParticles(cx, cy, '#F43F5E', 24);
+                showFloatingToast(cx, cy, '🔥 팥붕어 파워! 붕어빵 2배 획득!', '#E11D48');
+
+            } else if (type === 'CREAM' && gameState.fishCount >= 2 && gameState.creamBuffTimer <= 0) {
+                gameState.fishCount -= 2;
+                gameState.creamBuffTimer = 6.0;
+                gameState.redBuffTimer = 0;
+                if (gameState.activeBall) {
+                    gameState.activeBall.r = Math.min(54, gameState.activeBall.r + 14);
+                }
+                SFX.skillCream();
+                createBurstParticles(cx, cy, '#F59E0B', 26);
+                showFloatingToast(cx, cy, '🍮 슈크림 파워! 슬로우 & 왕눈덩이!', '#D97706');
+
+            } else if (type === 'GOLD' && gameState.fishCount >= 3) {
+                gameState.fishCount -= 3;
+                gameState.hasShield = true;
+
+                const topBall = gameState.stack[gameState.stack.length - 1];
+                const bonusR = Math.max(30, topBall.r - 0.5);
+                const targetDist = topBall.r + bonusR - 6;
+                gameState.stack.push({
+                    x: topBall.x,
+                    y: topBall.y - targetDist,
+                    r: bonusR,
+                    wobble: 1.2,
+                    isGolden: true
+                });
+
+                SFX.skillGold();
+                createBurstParticles(cx, cy, '#A855F7', 35);
+                showFloatingToast(cx, cy, '👑 황금붕어! 방어막 + 1층 점프!', '#7E22CE');
+                spawnNextSnowball();
+            }
+
+            updateHUD();
+        }
+
+        // --- 7. 보너스 붕어빵 아이템 스폰 ---
+        function spawnFlyingFish() {
+            const gameState = window.gameState;
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+            const topBall = gameState.stack[gameState.stack.length - 1];
+            const isGolden = Math.random() < 0.25;
+
+            gameState.flyingFishes.push({
+                x: Math.random() * (viewWidth - 80) + 40,
+                y: topBall.y - 105 - Math.random() * 55,
+                vx: (Math.random() < 0.5 ? 1 : -1) * (55 + Math.random() * 40),
+                bobPhase: Math.random() * Math.PI * 2,
+                isGolden: isGolden,
+                value: isGolden ? 3 : 1
+            });
+        }
+
+        // --- 8. 눈덩이 생성 및 입력 처리 ---
+        function spawnNextSnowball() {
+            const gameState = window.gameState;
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+            const viewHeight = rect.height || 600;
+            const topBall = gameState.stack[gameState.stack.length - 1];
+            const level = gameState.stack.length;
+
+            let nextRadius = Math.max(28, 46 - level * 0.85);
+            if (gameState.creamBuffTimer > 0) {
+                nextRadius = Math.min(54, nextRadius + 12);
+            }
+
+            const spawnGap = 195;
+            const spawnY = topBall.y - spawnGap;
+            const baseSpeed = 165 + Math.min(200, level * 11);
+
+            gameState.activeBall = {
+                x: viewWidth / 2,
+                y: spawnY,
+                r: nextRadius,
+                dir: Math.random() < 0.5 ? 1 : -1,
+                baseSpeed: baseSpeed,
+                state: 'MOVING',
+                vy: 0
+            };
+
+            const zoom = level >= 4 ? Math.max(0.75, 1 - (level - 3) * 0.015) : 1;
+            gameState.targetZoom = zoom;
+
+            const desiredScreenTopY = viewHeight * 0.62;
+            const neededCameraY = (desiredScreenTopY - viewHeight) / zoom - topBall.y + viewHeight;
+            gameState.targetCameraY = Math.max(0, neededCameraY);
+        }
+
+        function dropActiveSnowball() {
+            const gameState = window.gameState;
+            if (!gameState.isRunning || gameState.isGameOver || !gameState.activeBall) return;
+            if (gameState.activeBall.state === 'MOVING') {
+                gameState.activeBall.state = 'DROPPING';
+                gameState.activeBall.vy = 150;
+                SFX.drop();
+
+                if (gameState.guideShown) {
+                    gameState.guideShown = false;
+                    document.getElementById('ui-guide').style.opacity = '0';
+                }
+            }
+        }
+
+        wrapper.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            dropActiveSnowball();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowDown') {
+                if (window.gameState.isRunning && !window.gameState.isGameOver) {
+                    e.preventDefault();
+                    dropActiveSnowball();
+                }
+            } else if (e.key === '1') {
+                useFishSkill('RED');
+            } else if (e.key === '2') {
+                useFishSkill('CREAM');
+            } else if (e.key === '3') {
+                useFishSkill('GOLD');
+            }
+        });
+
+        // --- 9. 파티클 효과 ---
+        function createBurstParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 150 + 45;
+                window.gameState.particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 45,
+                    r: Math.random() * 4.5 + 2,
+                    color: color,
+                    life: 1.0
+                });
+            }
+        }
+
+        function worldToScreen(wx, wy) {
+            const gameState = window.gameState;
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+            const viewHeight = rect.height || 600;
+            const sx = (wx - viewWidth / 2) * gameState.zoom + viewWidth / 2;
+            const sy = (wy - viewHeight + gameState.cameraY) * gameState.zoom + viewHeight;
+            return { x: sx, y: sy };
+        }
+
+        // --- 10. 게임 물리 업데이트 및 렌더링 ---
+        function update(dt) {
+            const gameState = window.gameState;
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+
+            gameState.cameraY += (gameState.targetCameraY - gameState.cameraY) * Math.min(1, dt * 6);
+            gameState.zoom += (gameState.targetZoom - gameState.zoom) * Math.min(1, dt * 6);
+
+            let hudDirty = false;
+            if (gameState.redBuffTimer > 0) {
+                gameState.redBuffTimer = Math.max(0, gameState.redBuffTimer - dt);
+                hudDirty = true;
+            }
+            if (gameState.creamBuffTimer > 0) {
+                gameState.creamBuffTimer = Math.max(0, gameState.creamBuffTimer - dt);
+                hudDirty = true;
+            }
+            if (gameState.feverTimer > 0) {
+                gameState.feverTimer = Math.max(0, gameState.feverTimer - dt);
+                hudDirty = true;
+            }
+            if (hudDirty) updateHUD();
+
+            gameState.fishSpawnTimer -= dt;
+            if (gameState.fishSpawnTimer <= 0 && gameState.flyingFishes.length < 2) {
+                spawnFlyingFish();
+                gameState.fishSpawnTimer = 4.2 + Math.random() * 2.5;
+            }
+
+            for (let i = gameState.flyingFishes.length - 1; i >= 0; i--) {
+                const f = gameState.flyingFishes[i];
+                f.x += f.vx * dt;
+                f.bobPhase += dt * 4;
+                if (f.x < 30) { f.x = 30; f.vx = Math.abs(f.vx); }
+                if (f.x > viewWidth - 30) { f.x = viewWidth - 30; f.vx = -Math.abs(f.vx); }
+
+                if (gameState.activeBall) {
+                    const b = gameState.activeBall;
+                    const dist = Math.hypot(b.x - f.x, b.y - f.y);
+                    if (dist < b.r + 22) {
+                        const bonusMult = (gameState.redBuffTimer > 0 || gameState.feverTimer > 0) ? 2 : 1;
+                        const gained = f.value * bonusMult;
+                        gameState.fishCount += gained;
+                        gameState.totalFishEarned += gained;
+                        SFX.catchFish();
+                        createBurstParticles(f.x, f.y, f.isGolden ? '#A855F7' : '#F59E0B', 20);
+                        const scr = worldToScreen(f.x, f.y);
+                        showFloatingToast(scr.x, scr.y, `🐟 보너스 +${gained}개!`, '#D97706');
+                        gameState.flyingFishes.splice(i, 1);
+                        updateHUD();
+                    }
+                }
+            }
+
+            for (const b of gameState.stack) {
+                if (b.wobble > 0) b.wobble = Math.max(0, b.wobble - dt * 3);
+            }
+
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                const p = gameState.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 300 * dt;
+                p.life -= dt * 1.8;
+                if (p.life <= 0) gameState.particles.splice(i, 1);
+            }
+
+            const ball = gameState.activeBall;
+            if (!ball) return;
+
+            if (ball.state === 'MOVING') {
+                let speedMult = 1.0;
+                if (gameState.redBuffTimer > 0) speedMult = 1.45;
+                else if (gameState.creamBuffTimer > 0) speedMult = 0.58;
+
+                ball.x += ball.dir * ball.baseSpeed * speedMult * dt;
+
+                const margin = ball.r + 14;
+                if (ball.x > viewWidth - margin) {
+                    ball.x = viewWidth - margin;
+                    ball.dir = -1;
+                } else if (ball.x < margin) {
+                    ball.x = margin;
+                    ball.dir = 1;
+                }
+            } else if (ball.state === 'DROPPING') {
+                ball.vy += 1280 * dt;
+                ball.y += ball.vy * dt;
+
+                const topBall = gameState.stack[gameState.stack.length - 1];
+                const dx = Math.abs(ball.x - topBall.x);
+                const targetDist = topBall.r + ball.r - 6;
+                const dy = topBall.y - ball.y;
+
+                if (dy <= targetDist && dy >= -topBall.r * 0.45) {
+                    const maxAllowedOffset = (topBall.r + ball.r) * 0.62;
+
+                    if (dx <= maxAllowedOffset) {
+                        const landedY = topBall.y - targetDist;
+                        const isPerfect = dx < 12;
+                        const snapX = isPerfect ? topBall.x : ball.x;
+
+                        gameState.stack.push({
+                            x: snapX,
+                            y: landedY,
+                            r: ball.r,
+                            wobble: 1.0,
+                            isGolden: gameState.feverTimer > 0
+                        });
+
+                        if (isPerfect) {
+                            gameState.combo += 1;
+                            if (gameState.combo >= 3 && gameState.feverTimer <= 0) {
+                                gameState.feverTimer = 6.0;
+                                showFloatingToast(worldToScreen(snapX, landedY).x, worldToScreen(snapX, landedY).y - 25, '🌈 3콤보 피버! 붕어빵 2배!', '#EC4899');
+                            }
+                        } else {
+                            gameState.combo = 0;
+                        }
+
+                        const isDouble = (gameState.redBuffTimer > 0 || gameState.feverTimer > 0);
+                        const reward = isDouble ? 2 : 1;
+                        gameState.fishCount += reward;
+                        gameState.totalFishEarned += reward;
+
+                        const scr = worldToScreen(snapX, landedY);
+                        if (isPerfect) {
+                            SFX.perfect(gameState.combo);
+                            createBurstParticles(snapX, landedY + ball.r, '#38BDF8', 20);
+                            showFloatingToast(scr.x, scr.y, `✨ PERFECT! +🐟${reward}`, '#0284C7');
+                        } else {
+                            SFX.land();
+                            createBurstParticles(snapX, landedY + ball.r, '#FFFFFF', 12);
+                            showFloatingToast(scr.x, scr.y, `+🐟${reward}`, '#D97706');
+                        }
+
+                        updateHUD();
+                        spawnNextSnowball();
+                        return;
+                    }
+                }
+
+                if (ball.y - ball.r > Math.max(gameState.groundY + 40, topBall.y + topBall.r + 120)) {
+                    if (gameState.hasShield) {
+                        gameState.hasShield = false;
+                        SFX.shieldBlock();
+                        triggerScreenShake();
+
+                        const targetDist = topBall.r + ball.r - 6;
+                        const savedY = topBall.y - targetDist;
+                        gameState.stack.push({
+                            x: topBall.x,
+                            y: savedY,
+                            r: ball.r,
+                            wobble: 1.3,
+                            isGolden: true
+                        });
+                        createBurstParticles(topBall.x, savedY, '#A855F7', 30);
+                        const scr = worldToScreen(topBall.x, savedY);
+                        showFloatingToast(scr.x, scr.y, '🛡️ 황금 방패로 위기 탈출!', '#7E22CE');
+                        updateHUD();
+                        spawnNextSnowball();
+                        return;
+                    }
+
+                    triggerGameOver();
+                }
+            }
+        }
+
+        function drawSnowmanAccessory(r) {
+            const skin = window.userProfile.equippedSkin;
+            if (skin === 'BUCKET') {
+                ctx.fillStyle = '#0284C7';
+                ctx.strokeStyle = '#0F172A';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.55, -r * 0.85);
+                ctx.lineTo(r * 0.55, -r * 0.85);
+                ctx.lineTo(r * 0.4, -r * 1.55);
+                ctx.lineTo(-r * 0.4, -r * 1.55);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            } else if (skin === 'SANTA') {
+                ctx.fillStyle = '#EF4444';
+                ctx.strokeStyle = '#991B1B';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.6, -r * 0.85);
+                ctx.quadraticCurveTo(0, -r * 1.8, r * 0.75, -r * 1.2);
+                ctx.lineTo(r * 0.55, -r * 0.85);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(-r * 0.65, -r * 0.95, r * 1.3, r * 0.22);
+                ctx.beginPath();
+                ctx.arc(r * 0.78, -r * 1.2, r * 0.16, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (skin === 'SUNGLASSES') {
+                ctx.fillStyle = '#0F172A';
+                ctx.fillRect(-r * 0.55, -r * 0.28, r * 0.45, r * 0.24);
+                ctx.fillRect(r * 0.1, -r * 0.28, r * 0.45, r * 0.24);
+                ctx.fillRect(-r * 0.15, -r * 0.23, r * 0.3, r * 0.08);
+            } else if (skin === 'CROWN') {
+                ctx.fillStyle = '#FACC15';
+                ctx.strokeStyle = '#B45309';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.5, -r * 0.85);
+                ctx.lineTo(-r * 0.55, -r * 1.45);
+                ctx.lineTo(-r * 0.2, -r * 1.15);
+                ctx.lineTo(0, -r * 1.55);
+                ctx.lineTo(r * 0.2, -r * 1.15);
+                ctx.lineTo(r * 0.55, -r * 1.45);
+                ctx.lineTo(r * 0.5, -r * 0.85);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+
+        function drawSnowball(x, y, r, isTopHead, wobble, isGolden = false) {
+            ctx.save();
+            ctx.translate(x, y);
+            if (wobble > 0) {
+                const scaleX = 1 + Math.sin(wobble * Math.PI * 3) * 0.08 * wobble;
+                const scaleY = 1 - Math.sin(wobble * Math.PI * 3) * 0.08 * wobble;
+                ctx.scale(scaleX, scaleY);
+            }
+
+            if (isTopHead && window.gameState.hasShield) {
+                ctx.beginPath();
+                ctx.arc(0, 0, r + 10, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.strokeStyle = '#9333EA';
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fillStyle = isGolden ? '#FEF9C3' : '#FFFFFF';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = isGolden ? '#D97706' : '#0284C7';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(-r * 0.25, -r * 0.25, r * 0.25, 0, Math.PI * 2);
+            ctx.fillStyle = isGolden ? 'rgba(253, 224, 71, 0.55)' : 'rgba(224, 242, 254, 0.7)';
+            ctx.fill();
+
+            if (isTopHead) {
+                ctx.strokeStyle = '#78350F';
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-r + 2, 4);
+                ctx.lineTo(-r - 18, -8);
+                ctx.moveTo(-r - 11, -4);
+                ctx.lineTo(-r - 16, -13);
+                ctx.moveTo(r - 2, 4);
+                ctx.lineTo(r + 18, -8);
+                ctx.lineTo(r + 11, -4);
+                ctx.lineTo(r + 16, -13);
+                ctx.stroke();
+
+                ctx.fillStyle = '#0F172A';
+                ctx.beginPath();
+                ctx.arc(-r * 0.3, -r * 0.15, 2.8, 0, Math.PI * 2);
+                ctx.arc(r * 0.3, -r * 0.15, 2.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#F97316';
+                ctx.beginPath();
+                ctx.moveTo(0, -r * 0.05);
+                ctx.lineTo(r * 0.55, r * 0.05);
+                ctx.lineTo(0, r * 0.15);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = '#0F172A';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, r * 0.15, r * 0.28, 0.2 * Math.PI, 0.8 * Math.PI);
+                ctx.stroke();
+
+                drawSnowmanAccessory(r);
+            } else {
+                ctx.fillStyle = isGolden ? '#D97706' : '#0284C7';
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.2, 2.5, 0, Math.PI * 2);
+                ctx.arc(0, r * 0.25, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawFlyingFish(f) {
+            ctx.save();
+            const bobY = Math.sin(f.bobPhase) * 6;
+            ctx.translate(f.x, f.y + bobY);
+            if (f.vx > 0) ctx.scale(-1, 1);
+
+            ctx.beginPath();
+            ctx.arc(0, 0, 20, 0, Math.PI * 2);
+            ctx.fillStyle = f.isGolden ? 'rgba(168, 85, 247, 0.2)' : 'rgba(245, 158, 11, 0.2)';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(-14, 0);
+            ctx.bezierCurveTo(-14, -9, 2, -11, 10, -5);
+            ctx.lineTo(18, -9);
+            ctx.lineTo(15, 0);
+            ctx.lineTo(18, 9);
+            ctx.lineTo(10, 5);
+            ctx.bezierCurveTo(2, 11, -14, 9, -14, 0);
+            ctx.closePath();
+            ctx.fillStyle = f.isGolden ? '#FACC15' : '#F59E0B';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = f.isGolden ? '#7E22CE' : '#B45309';
+            ctx.stroke();
+
+            ctx.fillStyle = '#451A03';
+            ctx.beginPath();
+            ctx.arc(-8, -2, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function render() {
+            const gameState = window.gameState;
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+            const viewHeight = rect.height || 600;
+
+            ctx.clearRect(0, 0, viewWidth, viewHeight);
+
+            ctx.save();
+            ctx.translate(viewWidth / 2, viewHeight);
+            ctx.scale(gameState.zoom, gameState.zoom);
+            ctx.translate(-viewWidth / 2, -viewHeight + gameState.cameraY);
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.strokeStyle = '#7DD3FC';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-200, gameState.groundY);
+            ctx.quadraticCurveTo(viewWidth / 2, gameState.groundY - 18, viewWidth + 200, gameState.groundY);
+            ctx.lineTo(viewWidth + 200, gameState.groundY + 400);
+            ctx.lineTo(-200, gameState.groundY + 400);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            for (let i = 0; i < gameState.stack.length; i++) {
+                const b = gameState.stack[i];
+                const isTop = (i === gameState.stack.length - 1);
+                drawSnowball(b.x, b.y, b.r, isTop, b.wobble, b.isGolden);
+            }
+
+            for (const f of gameState.flyingFishes) {
+                drawFlyingFish(f);
+            }
+
+            const ball = gameState.activeBall;
+            if (ball) {
+                if (ball.state === 'MOVING') {
+                    ctx.save();
+                    let guideColor = 'rgba(2, 132, 199, 0.45)';
+                    if (gameState.redBuffTimer > 0) guideColor = 'rgba(225, 29, 72, 0.65)';
+                    else if (gameState.creamBuffTimer > 0) guideColor = 'rgba(217, 119, 6, 0.65)';
+
+                    ctx.strokeStyle = guideColor;
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([6, 6]);
+                    ctx.beginPath();
+                    ctx.moveTo(ball.x, ball.y + ball.r + 8);
+                    ctx.lineTo(ball.x, ball.y + ball.r + 55);
+                    ctx.stroke();
+
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.moveTo(ball.x - 8, ball.y + ball.r + 46);
+                    ctx.lineTo(ball.x, ball.y + ball.r + 57);
+                    ctx.lineTo(ball.x + 8, ball.y + ball.r + 46);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                drawSnowball(ball.x, ball.y, ball.r, false, 0, gameState.feverTimer > 0);
+            }
+
+            for (const p of gameState.particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            const gameState = window.gameState;
+            if (!gameState.isRunning) return;
+            const dt = Math.min(0.05, (timestamp - gameState.lastTime) / 1000);
+            gameState.lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            if (gameState.isRunning) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+    </script>
+</body>
+</html>
