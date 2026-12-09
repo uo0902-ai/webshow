@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>당신의 스키 실력은?</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-sky-400 via-sky-200 to-white h-screen w-screen flex items-center justify-center relative">
+
+    <!-- 배경 장식 눈송이 캔버스 (항상 실행) -->
+    <canvas id="bgSnowCanvas" class="absolute inset-0 pointer-events-none z-0"></canvas>
+
+    <!-- 메인 앱 컨테이너 (모바일 화면 비율 최적화 및 반응형) -->
+    <div id="appContainer" class="relative w-full h-full max-w-md bg-gradient-to-b from-sky-100 to-slate-50 shadow-2xl overflow-hidden flex flex-col justify-between sm:h-[92vh] sm:rounded-3xl sm:border-4 sm:border-white z-10">
+
+        <!-- 상단 상태 바 (게임 진행 중 표시) -->
+        <div id="hud" class="hidden absolute top-0 left-0 right-0 z-20 p-4 flex flex-col gap-2 pointer-events-none">
+            <div class="flex justify-between items-center bg-white/85 backdrop-blur-md px-4 py-2 rounded-2xl shadow-md border border-sky-100">
+                <div class="flex items-center gap-2">
+                    <span id="modeBadge" class="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500 text-white">EASY</span>
+                    <span class="text-slate-700 font-bold text-sm">거리</span>
+                </div>
+                <div class="font-jua text-xl text-sky-600"><span id="progressText">0</span>%</div>
+            </div>
+            <!-- 결승선 진행률 게이지 -->
+            <div class="w-full h-3 bg-white/80 rounded-full overflow-hidden shadow-inner border border-sky-200 p-0.5">
+                <div id="progressBar" class="h-full bg-gradient-to-r from-sky-400 to-blue-600 rounded-full transition-all duration-100" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- 1. 시작 화면 (모드 선택 및 설명) -->
+        <div id="startScreen" class="relative z-20 flex-1 flex flex-col items-center justify-between p-6 text-center">
+            <div class="mt-4 bg-white/80 backdrop-blur-sm px-4 py-1.5 rounded-full text-sky-700 font-bold text-xs shadow-sm border border-sky-200">
+                ⛷️ 스키 타면서 장애물 피하기!
+            </div>
+
+            <div class="my-auto flex flex-col items-center">
+                <!-- 캐릭터 일러스트 배지 -->
+                <div class="w-28 h-28 bg-gradient-to-tr from-sky-400 to-blue-500 rounded-3xl shadow-xl flex items-center justify-center mb-5 animate-float border-4 border-white relative">
+                    <svg viewBox="0 0 100 100" class="w-20 h-20">
+                        <!-- 스키 플레이트 -->
+                        <path d="M15 78 L80 88" stroke="#f97316" stroke-width="6" stroke-linecap="round"/>
+                        <path d="M22 70 L85 80" stroke="#ea580c" stroke-width="5" stroke-linecap="round"/>
+                        <!-- 몸통 -->
+                        <path d="M45 45 L38 72 L52 74 L56 48 Z" fill="#2563eb"/>
+                        <!-- 목도리 -->
+                        <path d="M44 44 Q30 48 22 42" stroke="#ef4444" stroke-width="5" stroke-linecap="round" fill="none"/>
+                        <!-- 머리 & 고글 -->
+                        <circle cx="52" cy="32" r="13" fill="#fed7aa"/>
+                        <path d="M40 28 Q52 15 64 28 Z" fill="#ef4444"/>
+                        <rect x="46" y="28" width="16" height="7" rx="3" fill="#0f172a"/>
+                        <rect x="48" y="30" width="12" height="3" rx="1.5" fill="#38bdf8"/>
+                        <!-- 폴대 -->
+                        <path d="M46 52 L25 65" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+                    <span class="absolute -bottom-2 -right-2 bg-amber-400 text-slate-900 font-jua text-xs px-2.5 py-1 rounded-full shadow border-2 border-white">GO!</span>
+                </div>
+
+                <h1 class="font-jua text-4xl sm:text-5xl text-slate-800 tracking-tight leading-tight drop-shadow-sm">
+                    당신의<br><span class="text-sky-600">스키 실력은?</span>
+                </h1>
+                <p class="mt-3 text-slate-600 text-sm font-medium bg-white/70 px-4 py-2 rounded-2xl">
+                    손가락으로 좌우 드래그하여 이동하고<br>점프 버튼으로 장애물을 뛰어넘으세요!
+                </p>
+            </div>
+
+            <!-- 난이도 선택 버튼 (기능 2: easy / hard 모드) -->
+            <div class="w-full space-y-2.5 mb-2">
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">도전할 레벨을 선택하세요! (LV.1 ~ LV.5)</p>
+                <div class="grid grid-cols-5 gap-1.5">
+                    <button onclick="startGame(1)" class="bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 active:scale-95 text-white py-3 px-1 rounded-2xl shadow-md border-b-4 border-emerald-800 flex flex-col items-center transition-all">
+                        <span class="font-jua text-lg leading-none">LV.1</span>
+                        <span class="text-[10px] text-emerald-100 mt-1 font-bold">초급</span>
+                    </button>
+                    <button onclick="startGame(2)" class="bg-gradient-to-b from-teal-400 to-teal-600 hover:from-teal-500 hover:to-teal-700 active:scale-95 text-white py-3 px-1 rounded-2xl shadow-md border-b-4 border-teal-800 flex flex-col items-center transition-all">
+                        <span class="font-jua text-lg leading-none">LV.2</span>
+                        <span class="text-[10px] text-teal-100 mt-1 font-bold">중급</span>
+                    </button>
+                    <button onclick="startGame(3)" class="bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-500 hover:to-blue-700 active:scale-95 text-white py-3 px-1 rounded-2xl shadow-md border-b-4 border-blue-800 flex flex-col items-center transition-all">
+                        <span class="font-jua text-lg leading-none">LV.3</span>
+                        <span class="text-[10px] text-sky-100 mt-1 font-bold">고급</span>
+                    </button>
+                    <button onclick="startGame(4)" class="bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 active:scale-95 text-white py-3 px-1 rounded-2xl shadow-md border-b-4 border-orange-800 flex flex-col items-center transition-all">
+                        <span class="font-jua text-lg leading-none">LV.4</span>
+                        <span class="text-[10px] text-amber-100 mt-1 font-bold">전문가</span>
+                    </button>
+                    <button onclick="startGame(5)" class="relative bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 active:scale-95 text-white py-3 px-1 rounded-2xl shadow-md border-b-4 border-red-900 flex flex-col items-center transition-all">
+                        <span class="absolute -top-2 bg-amber-300 text-red-900 text-[9px] font-black px-1.5 py-0.2 rounded-full shadow">MAX</span>
+                        <span class="font-jua text-lg leading-none">LV.5</span>
+                        <span class="text-[10px] text-rose-100 mt-1 font-bold">전설</span>
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-500 font-medium">⛷️ 다양한 설원 장애물을 피하거나 점프해서 완주하세요!</p>
+            </div>
+        </div>
+
+        <!-- 2. 실제 스키 게임 캔버스 영역 (화면 3 스케치 구현) -->
+        <canvas id="gameCanvas" class="hidden w-full h-full block cursor-pointer z-10"></canvas>
+
+        <!-- 게임 중 하단 점프 버튼 (기능 3: 장애물 넘는 기능) -->
+        <div id="controlsOverlay" class="hidden absolute bottom-5 left-0 right-0 z-20 px-6 flex justify-between items-end pointer-events-none">
+            <div class="bg-white/80 backdrop-blur-sm px-3 py-2 rounded-xl text-xs font-bold text-slate-600 shadow border border-slate-200">
+                👈👉 드래그 이동
+            </div>
+            <button id="jumpBtn" onpointerdown="triggerJump(event)" class="pointer-events-auto bg-gradient-to-b from-amber-400 to-orange-500 active:scale-90 text-white font-jua text-xl px-6 py-4 rounded-full shadow-xl shadow-orange-300/60 border-b-4 border-orange-700 flex items-center gap-2 transition-transform">
+                <span>⬆️ 점프!</span>
+            </button>
+        </div>
+
+        <!-- 3. 충돌 알림 오버레이 (규칙 1: 장애물에 닿으면 처음부터 시작) -->
+        <div id="crashScreen" class="hidden absolute inset-0 z-30 bg-slate-900/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div class="bg-white rounded-3xl p-7 w-full max-w-xs shadow-2xl border-4 border-rose-400 animate-pop">
+                <div class="text-5xl mb-3">💥⛷️</div>
+                <h2 class="font-jua text-3xl text-rose-600 mb-2">앗! 장애물 충돌!</h2>
+                <p class="text-slate-600 text-sm font-medium mb-5">
+                    아쉽게도 장애물에 닿았어요.<br>
+                    도달 거리: <span id="crashProgress" class="font-bold text-slate-900">0%</span>
+                </p>
+                <div class="space-y-2.5">
+                    <button onclick="restartSameMode()" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 active:scale-95 text-white font-jua text-xl py-3.5 rounded-2xl shadow-lg border-b-4 border-blue-800 transition-all">
+                        처음부터 다시 시작!
+                    </button>
+                    <button onclick="goHome()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm py-3 rounded-2xl transition-all">
+                        모드 선택으로 돌아가기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. 완주 성공 화면 (화면 4 스케치 & 규칙 2: 성공!! 당신의 스키 실력은 수준급!!) -->
+        <div id="successScreen" class="hidden absolute inset-0 z-30 bg-gradient-to-b from-sky-500/95 via-blue-600/95 to-indigo-700/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center text-white">
+            <div class="animate-pop flex flex-col items-center w-full">
+                <!-- 트로피 & 스키 아이콘 -->
+                <div class="w-24 h-24 bg-amber-400 rounded-full flex items-center justify-center text-5xl shadow-2xl border-4 border-white mb-5 animate-bounce">
+                    🏆
+                </div>
+
+                <!-- 스케치의 크고 굵은 '성공!!' 텍스트 재현 -->
+                <div class="bg-white text-sky-600 font-jua text-6xl sm:text-7xl px-8 py-4 rounded-3xl shadow-2xl border-4 border-amber-300 tracking-wider transform -rotate-2 mb-6">
+                    성공!!
+                </div>
+
+                <!-- 스케치 하단 문구 재현 -->
+                <div class="bg-white/15 backdrop-blur-sm border border-white/30 rounded-2xl px-6 py-4 mb-8">
+                    <p id="clearSubMessage" class="font-jua text-2xl sm:text-3xl text-amber-300 drop-shadow">
+                        당신의 스키 실력은 수준급!!
+                    </p>
+                    <p id="clearModeLabel" class="text-sky-100 text-xs font-bold mt-2 uppercase tracking-widest">
+                        LV.1 완주 완료
+                    </p>
+                </div>
+
+                <div class="w-full max-w-xs space-y-3">
+                    <button id="nextLevelBtn" onclick="startNextLevel()" class="hidden w-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 active:scale-95 text-slate-900 font-jua text-xl py-4 rounded-2xl shadow-xl border-b-4 border-orange-700 transition-all">
+                        다음 레벨 도전하기! ➡️
+                    </button>
+                    <button onclick="restartSameMode()" class="w-full bg-white text-sky-700 hover:bg-sky-50 active:scale-95 font-jua text-xl py-3.5 rounded-2xl shadow-lg border-b-4 border-sky-200 transition-all">
+                        현재 레벨 한 번 더 타기
+                    </button>
+                    <button onclick="goHome()" class="w-full bg-sky-800/60 hover:bg-sky-800 text-sky-100 font-bold text-sm py-3 rounded-2xl transition-all">
+                        레벨 선택 화면으로
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * "당신의 스키 실력은?" 웹앱 게임 로직
+         * - 화면 3 스케치 반영: 스키 타는 캐릭터, 크리스마스 트리 장애물, 점프대 장애물, Hard 모드 굴러가는 불타는 장애물
+         * - 화면 4 스케치 반영: 완주 시 "성공!!" 및 "당신의 스키 실력은 수준급!!" 결과 화면
+         */
+
+        // 배경 눈송이 효과
+        const bgCanvas = document.getElementById('bgSnowCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        let bgFlakes = [];
+
+        function resizeBgCanvas() {
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeBgCanvas);
+        resizeBgCanvas();
+
+        for (let i = 0; i < 60; i++) {
+            bgFlakes.push({
+                x: Math.random() * bgCanvas.width,
+                y: Math.random() * bgCanvas.height,
+                r: Math.random() * 3 + 1,
+                speed: Math.random() * 1.5 + 0.5
+            });
+        }
+
+        function animateBgSnow() {
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+            bgCtx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+            bgCtx.beginPath();
+            for (let f of bgFlakes) {
+                bgCtx.moveTo(f.x, f.y);
+                bgCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                f.y += f.speed;
+                f.x += Math.sin(f.y * 0.02) * 0.5;
+                if (f.y > bgCanvas.height) {
+                    f.y = -5;
+                    f.x = Math.random() * bgCanvas.width;
+                }
+            }
+            bgCtx.fill();
+            requestAnimationFrame(animateBgSnow);
+        }
+        animateBgSnow();
+
+        // 메인 게임 변수 및 캔버스 설정
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('appContainer');
+
+        let gameState = 'START';
+        let currentLevel = 1;
+        let animationFrameId = null;
+
+        // 5단계 레벨별 상세 설정 데이터 (불덩이 제거, 일반 설원 장애물 코스)
+        const LEVEL_CONFIGS = {
+            1: {
+                name: 'LV.1 초급 설원',
+                badgeClass: 'bg-emerald-500 text-white',
+                goalDistance: 5000,
+                baseSpeed: 8.2,
+                spawnInterval: 125,
+                doubleSpawnChance: 0.1
+            },
+            2: {
+                name: 'LV.2 중급 슬로프',
+                badgeClass: 'bg-teal-500 text-white',
+                goalDistance: 6200,
+                baseSpeed: 9.5,
+                spawnInterval: 108,
+                doubleSpawnChance: 0.2
+            },
+            3: {
+                name: 'LV.3 고급 급경사',
+                badgeClass: 'bg-blue-600 text-white',
+                goalDistance: 7400,
+                baseSpeed: 10.8,
+                spawnInterval: 94,
+                doubleSpawnChance: 0.3
+            },
+            4: {
+                name: 'LV.4 전문가 코스',
+                badgeClass: 'bg-orange-500 text-white',
+                goalDistance: 8600,
+                baseSpeed: 12.2,
+                spawnInterval: 82,
+                doubleSpawnChance: 0.42
+            },
+            5: {
+                name: 'LV.5 전설의 설산',
+                badgeClass: 'bg-rose-600 text-white',
+                goalDistance: 10500,
+                baseSpeed: 13.6,
+                spawnInterval: 70,
+                doubleSpawnChance: 0.55
+            }
+        };
+
+        // 플레이어(스키어) 상태
+        const player = {
+            x: 0,
+            y: 0,
+            targetX: 0,
+            width: 34,
+            height: 44,
+            z: 0,         // 점프 높이
+            vz: 0,        // 점프 수직 속도
+            isJumping: false,
+            tilt: 0       // 좌우 기울기 각도
+        };
+
+        // 코스 및 장애물 상태
+        let distance = 0;
+        let goalDistance = 3000; // 결승선까지의 거리
+        let baseSpeed = 5.5;
+        let obstacles = [];
+        let skiTracks = [];
+        let snowParticles = [];
+        let spawnTimer = 0;
+
+        // 캔버스 크기 동기화
+        function resizeGameCanvas() {
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            if (gameState === 'START') {
+                player.x = canvas.width / 2;
+                player.targetX = canvas.width / 2;
+            }
+            player.y = canvas.height * 0.28; // 화면 상단부에서 아래로 활강하는 구도
+        }
+        window.addEventListener('resize', resizeGameCanvas);
+
+        // 게임 시작 함수
+        function startGame(level) {
+            currentLevel = level || 1;
+            const config = LEVEL_CONFIGS[currentLevel];
+            gameState = 'PLAYING';
+            resizeGameCanvas();
+
+            // UI 전환
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('crashScreen').classList.add('hidden');
+            document.getElementById('successScreen').classList.add('hidden');
+            canvas.classList.remove('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('controlsOverlay').classList.remove('hidden');
+
+            // 레벨 배지 및 코스 설정 적용
+            const badge = document.getElementById('modeBadge');
+            badge.textContent = config.name;
+            badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black tracking-wider ' + config.badgeClass;
+            goalDistance = config.goalDistance;
+            baseSpeed = config.baseSpeed;
+
+            // 게임 변수 초기화
+            distance = 0;
+            obstacles = [];
+            skiTracks = [];
+            snowParticles = [];
+            spawnTimer = 0;
+
+            player.x = canvas.width / 2;
+            player.targetX = canvas.width / 2;
+            player.y = canvas.height * 0.28;
+            player.z = 0;
+            player.vz = 0;
+            player.isJumping = false;
+            player.tilt = 0;
+
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            gameLoop();
+        }
+
+        function startNextLevel() {
+            if (currentLevel < 5) {
+                startGame(currentLevel + 1);
+            }
+        }
+
+        function restartSameMode() {
+            startGame(currentLevel);
+        }
+
+        function goHome() {
+            gameState = 'START';
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            document.getElementById('crashScreen').classList.add('hidden');
+            document.getElementById('successScreen').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('controlsOverlay').classList.add('hidden');
+            canvas.classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+        }
+
+        // 점프 실행 (기능 3: 장애물 넘는 기능)
+        function triggerJump(e) {
+            if (e) e.stopPropagation();
+            if (gameState !== 'PLAYING') return;
+            if (!player.isJumping) {
+                player.isJumping = true;
+                player.vz = 11.5;
+                // 점프 눈보라 파티클
+                for (let i = 0; i < 12; i++) {
+                    snowParticles.push({
+                        x: player.x + (Math.random() - 0.5) * 20,
+                        y: player.y + 15,
+                        vx: (Math.random() - 0.5) * 4,
+                        vy: (Math.random() - 0.5) * 3,
+                        life: 1.0,
+                        size: Math.random() * 4 + 2
+                    });
+                }
+            }
+        }
+
+        // 조작 이벤트 (터치 드래그, 마우스 드래그, 키보드)
+        let isDragging = false;
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameState !== 'PLAYING') return;
+            isDragging = true;
+            updateTargetX(e.clientX);
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!isDragging || gameState !== 'PLAYING') return;
+            updateTargetX(e.clientX);
+        });
+
+        window.addEventListener('pointerup', () => {
+            isDragging = false;
+        });
+
+        function updateTargetX(clientX) {
+            const rect = canvas.getBoundingClientRect();
+            const relX = clientX - rect.left;
+            player.targetX = Math.max(28, Math.min(canvas.width - 28, relX));
+        }
+
+        const keys = { ArrowLeft: false, ArrowRight: false };
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+                keys[e.code] = true;
+            } else if (e.code === 'Space' || e.code === 'ArrowUp') {
+                if (gameState === 'PLAYING') {
+                    e.preventDefault();
+                    triggerJump();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+                keys[e.code] = false;
+            }
+        });
+
+        // 장애물 생성 함수 (다양한 겨울 설원 장애물 모양 추가)
+        function spawnObstacle() {
+            const margin = 36;
+            const x = margin + Math.random() * (canvas.width - margin * 2);
+            const y = canvas.height + 50;
+
+            // 5가지 다양한 장애물 중 랜덤 선택
+            const types = ['tree', 'ramp', 'snowman', 'rock', 'flag'];
+            const chosenType = types[Math.floor(Math.random() * types.length)];
+
+            if (chosenType === 'ramp') {
+                obstacles.push({
+                    type: 'ramp',
+                    x: x,
+                    y: y,
+                    width: 48,
+                    height: 32,
+                    jumpable: true
+                });
+            } else if (chosenType === 'snowman') {
+                obstacles.push({
+                    type: 'snowman',
+                    x: x,
+                    y: y,
+                    width: 38,
+                    height: 48,
+                    jumpable: true
+                });
+            } else if (chosenType === 'rock') {
+                obstacles.push({
+                    type: 'rock',
+                    x: x,
+                    y: y,
+                    width: 44,
+                    height: 30,
+                    jumpable: true
+                });
+            } else if (chosenType === 'flag') {
+                obstacles.push({
+                    type: 'flag',
+                    x: x,
+                    y: y,
+                    width: 28,
+                    height: 46,
+                    color: Math.random() < 0.5 ? '#ef4444' : '#2563eb',
+                    jumpable: true
+                });
+            } else {
+                obstacles.push({
+                    type: 'tree',
+                    x: x,
+                    y: y,
+                    width: 40,
+                    height: 48,
+                    jumpable: true
+                });
+            }
+        }
+
+        // 충돌 판정
+        function checkCollision(obs) {
+            // 점프 높이가 충분하면 장애물을 뛰어넘음!
+            if (player.z > 24) return false;
+
+            const px = player.x;
+            const py = player.y + 8; // 스키 발밑 기준
+
+            const halfW = obs.width * 0.36;
+            const halfH = obs.height * 0.32;
+            return Math.abs(px - obs.x) < halfW + 8 && Math.abs(py - obs.y) < halfH + 8;
+        }
+
+        // 메인 업데이트 루프
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            // 키보드 이동 반영
+            if (keys.ArrowLeft) player.targetX = Math.max(28, player.targetX - 7);
+            if (keys.ArrowRight) player.targetX = Math.min(canvas.width - 28, player.targetX + 7);
+
+            // 부드러운 좌우 이동 및 기울기 계산
+            const dx = player.targetX - player.x;
+            player.x += dx * 0.16;
+            player.tilt = Math.max(-0.45, Math.min(0.45, dx * 0.025));
+
+            // 점프 물리 연산
+            if (player.isJumping) {
+                player.z += player.vz;
+                player.vz -= 0.65; // 중력
+                if (player.z <= 0) {
+                    player.z = 0;
+                    player.vz = 0;
+                    player.isJumping = false;
+                }
+            }
+
+            // 진행 속도 (후반부 가속도 상향)
+            const currentSpeed = baseSpeed + (distance / goalDistance) * 4.5;
+            distance += currentSpeed;
+
+            // UI 진행률 업데이트
+            const percent = Math.min(100, Math.floor((distance / goalDistance) * 100));
+            document.getElementById('progressText').textContent = percent;
+            document.getElementById('progressBar').style.width = percent + '%';
+
+            // 규칙 2: 장애물에 닿지 않고 끝까지 오면 성공!!
+            if (distance >= goalDistance) {
+                handleSuccess();
+                return;
+            }
+
+            // 스키 자국(트랙) 기록 (지면에 닿아 있을 때만)
+            if (!player.isJumping) {
+                skiTracks.push({
+                    x: player.x,
+                    y: player.y + 14,
+                    tilt: player.tilt
+                });
+            }
+            for (let i = skiTracks.length - 1; i >= 0; i--) {
+                skiTracks[i].y -= currentSpeed;
+                if (skiTracks[i].y < -20) {
+                    skiTracks.splice(i, 1);
+                }
+            }
+
+            // 일반 장애물 스폰 (결승선 직전 280px 구간은 스폰 중지)
+            const config = LEVEL_CONFIGS[currentLevel];
+            if (distance < goalDistance - 280) {
+                spawnTimer += currentSpeed;
+                if (spawnTimer > config.spawnInterval) {
+                    spawnObstacle();
+                    // 높은 레벨일수록 확률적으로 장애물 1개 추가 동시 출현
+                    if (Math.random() < config.doubleSpawnChance) {
+                        spawnObstacle();
+                    }
+                    spawnTimer = 0;
+                }
+            }
+
+            // 장애물 이동 및 충돌 검사
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.y -= currentSpeed;
+
+                // 충돌 체크 (규칙 1: 장애물에 닿으면 처음부터 시작)
+                if (checkCollision(obs)) {
+                    handleCrash(percent);
+                    return;
+                }
+
+                if (obs.y < -80 || obs.y > canvas.height + 100) {
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            // 눈 파티클 업데이트
+            for (let i = snowParticles.length - 1; i >= 0; i--) {
+                const p = snowParticles[i];
+                p.x += p.vx;
+                p.y += p.vy - currentSpeed * 0.5;
+                p.life -= 0.04;
+                if (p.life <= 0) snowParticles.splice(i, 1);
+            }
+        }
+
+        // 충돌 처리
+        function handleCrash(percent) {
+            gameState = 'CRASH';
+            document.getElementById('crashProgress').textContent = percent + '%';
+            document.getElementById('crashScreen').classList.remove('hidden');
+            document.getElementById('controlsOverlay').classList.add('hidden');
+        }
+
+        // 완주 성공 처리 (화면 4 스케치)
+        function handleSuccess() {
+            gameState = 'SUCCESS';
+            document.getElementById('controlsOverlay').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+
+            const label = document.getElementById('clearModeLabel');
+            const subMsg = document.getElementById('clearSubMessage');
+            const nextLevelBtn = document.getElementById('nextLevelBtn');
+            const config = LEVEL_CONFIGS[currentLevel];
+
+            if (currentLevel < 5) {
+                label.textContent = `✨ ${config.name} 완주 완료! (${currentLevel} / 5 단계)`;
+                subMsg.textContent = '당신의 스키 실력은 수준급!!';
+                nextLevelBtn.textContent = `🔥 LV.${currentLevel + 1} 다음 레벨 도전하기!`;
+                nextLevelBtn.classList.remove('hidden');
+            } else {
+                label.textContent = '👑 전체 5레벨(LV.1 ~ LV.5) 완전 정복!';
+                subMsg.textContent = '당신은 진정한 전설의 스키 마스터!!';
+                nextLevelBtn.classList.add('hidden');
+            }
+
+            document.getElementById('successScreen').classList.remove('hidden');
+        }
+
+        // 그리기 루프
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. 설원 배경 그라데이션 & 눈 질감
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, '#f0f9ff');
+            grad.addColorStop(1, '#ffffff');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 설원 속도감 라인 (지나가는 눈결)
+            ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+            ctx.lineWidth = 2;
+            const offset = distance % 80;
+            for (let y = -offset; y < canvas.height; y += 80) {
+                for (let x = 30; x < canvas.width; x += 90) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 6, y + 18);
+                    ctx.stroke();
+                }
+            }
+
+            // 2. 결승선 그리기 (목표 거리에 가까워지면 화면 하단에서 올라옴)
+            const distLeft = goalDistance - distance;
+            if (distLeft < canvas.height) {
+                const finishY = player.y + distLeft;
+                drawFinishLine(finishY);
+            }
+
+            // 3. 스키 두 줄 자국 그리기
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = 3;
+            for (let i = 1; i < skiTracks.length; i++) {
+                const t1 = skiTracks[i - 1];
+                const t2 = skiTracks[i];
+                if (Math.abs(t1.y - t2.y) < 30) {
+                    // 왼쪽 스키 자국
+                    ctx.beginPath();
+                    ctx.moveTo(t1.x - 6, t1.y);
+                    ctx.lineTo(t2.x - 6, t2.y);
+                    ctx.stroke();
+                    // 오른쪽 스키 자국
+                    ctx.beginPath();
+                    ctx.moveTo(t1.x + 6, t1.y);
+                    ctx.lineTo(t2.x + 6, t2.y);
+                    ctx.stroke();
+                }
+            }
+
+            // 4. 장애물 그리기 (다양한 장애물 모양 렌더링)
+            for (const obs of obstacles) {
+                if (obs.type === 'tree') {
+                    drawTreeObstacle(obs);
+                } else if (obs.type === 'ramp') {
+                    drawRampObstacle(obs);
+                } else if (obs.type === 'snowman') {
+                    drawSnowmanObstacle(obs);
+                } else if (obs.type === 'rock') {
+                    drawRockObstacle(obs);
+                } else if (obs.type === 'flag') {
+                    drawFlagObstacle(obs);
+                }
+            }
+
+            // 5. 눈 파티클 그리기
+            for (const p of snowParticles) {
+                ctx.fillStyle = `rgba(186, 230, 253, ${p.life})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 6. 스키 타는 게임 캐릭터 그리기 (화면 3 스케치 기반)
+            drawSkier();
+        }
+
+        // 결승선 깃발 & 체크무늬 라인
+        function drawFinishLine(y) {
+            const tileSize = 16;
+            const cols = Math.ceil(canvas.width / tileSize);
+            for (let row = 0; row < 2; row++) {
+                for (let col = 0; col < cols; col++) {
+                    ctx.fillStyle = (row + col) % 2 === 0 ? '#0f172a' : '#f8fafc';
+                    ctx.fillRect(col * tileSize, y + row * tileSize, tileSize, tileSize);
+                }
+            }
+            ctx.fillStyle = '#ef4444';
+            ctx.font = 'bold 16px Jua, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🏁 FINISH 결승선 🏁', canvas.width / 2, y - 8);
+        }
+
+        // 장애물 1: 별 달린 크리스마스 트리 (화면 3 스케치 좌측 하단)
+        function drawTreeObstacle(obs) {
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            // 그림자
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.12)';
+            ctx.beginPath();
+            ctx.ellipse(0, 20, 18, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 나무 기둥
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(-4, 10, 8, 10);
+
+            // 3단 트리 잎
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath();
+            ctx.moveTo(0, -22);
+            ctx.lineTo(-18, 12);
+            ctx.lineTo(18, 12);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.moveTo(0, -26);
+            ctx.lineTo(-14, 0);
+            ctx.lineTo(14, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // 꼭대기 노란 별 (스케치 디테일 반영)
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(0, -27, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // 장애물 2: 점프대/박스 장애물 (화면 3 스케치 우측 하단)
+        function drawRampObstacle(obs) {
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            // 그림자
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.15)';
+            ctx.fillRect(-24, -10, 48, 28);
+
+            // 파란색/주황색 경고 보드 장애물
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.roundRect(-22, -14, 44, 26, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(-18, -10, 36, 18);
+
+            // 화살표 표시 (점프 유도)
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('JUMP!', 0, 3);
+
+            ctx.restore();
+        }
+
+        // 장애물 3: 귀여운 눈사람 장애물
+        function drawSnowmanObstacle(obs) {
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            // 그림자
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+            ctx.beginPath();
+            ctx.ellipse(0, 20, 17, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 나뭇가지 팔
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-12, 0);
+            ctx.lineTo(-22, -8);
+            ctx.moveTo(12, 0);
+            ctx.lineTo(22, -8);
+            ctx.stroke();
+
+            // 아랫몸통
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 8, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 머리
+            ctx.beginPath();
+            ctx.arc(0, -10, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 빨간 목도리
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-9, -2, 18, 4);
+
+            // 눈 & 당근 코
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(-4, -12, 1.8, 0, Math.PI * 2);
+            ctx.arc(4, -12, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(0, -10);
+            ctx.lineTo(9, -8);
+            ctx.lineTo(0, -6);
+            ctx.closePath();
+            ctx.fill();
+
+            // 양동이 모자
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(-7, -27, 14, 8);
+            ctx.fillRect(-10, -20, 20, 2.5);
+
+            ctx.restore();
+        }
+
+        // 장애물 4: 눈 쌓인 바위 장애물
+        function drawRockObstacle(obs) {
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            // 그림자
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+            ctx.beginPath();
+            ctx.ellipse(0, 13, 22, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 바위 몸체
+            ctx.fillStyle = '#64748b';
+            ctx.beginPath();
+            ctx.moveTo(-20, 12);
+            ctx.lineTo(-15, -6);
+            ctx.lineTo(-3, -13);
+            ctx.lineTo(13, -8);
+            ctx.lineTo(21, 12);
+            ctx.closePath();
+            ctx.fill();
+
+            // 바위 입체 음영
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.moveTo(2, -11);
+            ctx.lineTo(13, -8);
+            ctx.lineTo(21, 12);
+            ctx.lineTo(5, 12);
+            ctx.closePath();
+            ctx.fill();
+
+            // 바위 위 소복이 쌓인 눈
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(-15, -6);
+            ctx.lineTo(-3, -13);
+            ctx.lineTo(13, -8);
+            ctx.lineTo(8, -2);
+            ctx.lineTo(0, -5);
+            ctx.lineTo(-9, -1);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // 장애물 5: 스키 슬라롬 깃발 장애물
+        function drawFlagObstacle(obs) {
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            // 그림자
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.15)';
+            ctx.beginPath();
+            ctx.ellipse(0, 20, 10, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 깃발 폴대
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-4, 20);
+            ctx.lineTo(-4, -22);
+            ctx.stroke();
+
+            // 삼각형 펄럭이는 깃발
+            ctx.fillStyle = obs.color || '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(-4, -22);
+            ctx.lineTo(18, -14);
+            ctx.lineTo(-4, -6);
+            ctx.closePath();
+            ctx.fill();
+
+            // 깃발 흰색 줄무늬 포인트
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(2, -18);
+            ctx.lineTo(2, -10);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // 스키 타는 게임 캐릭터 그리기
+        function drawSkier() {
+            ctx.save();
+            // 점프 시 그림자는 바닥에 유지
+            const shadowScale = Math.max(0.5, 1 - player.z / 80);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+            ctx.beginPath();
+            ctx.ellipse(player.x, player.y + 18, 16 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 점프 높이만큼 위로 이동
+            ctx.translate(player.x, player.y - player.z);
+            ctx.rotate(player.tilt);
+
+            // 양쪽 스키 플레이트
+            ctx.strokeStyle = '#f97316';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-8, -8);
+            ctx.lineTo(-8, 22);
+            ctx.moveTo(8, -8);
+            ctx.lineTo(8, 22);
+            ctx.stroke();
+
+            // 스키 폴대
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-12, 2);
+            ctx.lineTo(-20, -14);
+            ctx.moveTo(12, 2);
+            ctx.lineTo(20, -14);
+            ctx.stroke();
+
+            // 몸통 (파란색 스키복)
+            ctx.fillStyle = '#2563eb';
+            ctx.beginPath();
+            ctx.roundRect(-10, -10, 20, 22, 6);
+            ctx.fill();
+
+            // 펄럭이는 빨간 목도리
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(-6, -8);
+            ctx.quadraticCurveTo(-16, -16 - Math.sin(distance * 0.08) * 4, -22, -12);
+            ctx.stroke();
+
+            // 머리 & 비니 모자 & 고글
+            ctx.fillStyle = '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(0, -16, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(0, -18, 10, Math.PI, 0);
+            ctx.fill();
+
+            // 스키 고글
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(-8, -17, 16, 6, 3);
+            ctx.fill();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(-6, -15.5, 12, 3);
+
+            ctx.restore();
+        }
+
+        // 메인 애니메이션 루프
+        function gameLoop() {
+            if (gameState !== 'PLAYING') return;
+            update();
+            draw();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>

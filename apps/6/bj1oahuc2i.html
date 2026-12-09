@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>수학 붕어빵 만들기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js 효과음 라이브러리 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 귀여운 한글 웹폰트 (주아체) -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Jua', sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 귀여운 바운스 및 흔들림 애니메이션 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(3deg); }
+        }
+        .animate-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+
+        @keyframes sizzle {
+            0%, 100% { transform: scale(1) rotate(-1deg); }
+            50% { transform: scale(1.03) rotate(1deg); }
+        }
+        .animate-sizzle {
+            animation: sizzle 0.3s ease-in-out infinite;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 3D 느낌의 귀여운 버튼 */
+        .btn-cute {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15);
+        }
+        .btn-cute:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        /* 커스텀 스크롤바 숨김 */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen w-full flex flex-col bg-amber-50 text-amber-950 overflow-x-hidden">
+
+    <!-- 메인 게임 컨테이너 (화면 전체 꽉 채움) -->
+    <div class="w-full min-h-screen flex-1 bg-white/95 backdrop-blur-sm flex flex-col justify-between relative">
+        
+        <!-- 상단 헤더 (로고 & 앱 이름 + 점수판) -->
+        <header class="bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 px-6 py-4 text-white flex items-center justify-between shadow-md">
+            <div class="flex items-center gap-3">
+                <!-- 귀여운 붕어빵 SVG 로고 -->
+                <div class="bg-white p-1.5 rounded-2xl shadow-inner animate-float">
+                    <svg width="42" height="32" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M90 45 L115 20 Q110 45 115 70 Z" fill="#F59E0B" stroke="#78350F" stroke-width="4" stroke-linejoin="round"/>
+                        <ellipse cx="52" cy="45" rx="45" ry="30" fill="#FBBF24" stroke="#78350F" stroke-width="4"/>
+                        <path d="M35 16 Q50 5 65 16" fill="#F59E0B" stroke="#78350F" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M40 74 Q52 83 62 74" fill="#F59E0B" stroke="#78350F" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M33 25 Q40 45 33 65" stroke="#78350F" stroke-width="3.5" stroke-linecap="round"/>
+                        <path d="M48 33 Q55 40 48 47 M58 38 Q65 45 58 52 M48 53 Q55 60 48 67" stroke="#D97706" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="21" cy="39" r="4.5" fill="#78350F"/>
+                        <circle cx="19.5" cy="37.5" r="1.5" fill="white"/>
+                        <path d="M8 47 Q13 52 17 48" stroke="#78350F" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl tracking-wide drop-shadow">수학 붕어빵 만들기</h1>
+                    <p class="text-xs sm:text-sm text-amber-100">내가 직접 구워서 손님께 대접하는 붕어빵 가게!</p>
+                </div>
+            </div>
+
+            <!-- 판매 수익 & 완성 개수 -->
+            <div class="flex flex-col items-end gap-1">
+                <div class="bg-amber-900/30 px-3 py-1 rounded-full text-sm flex items-center gap-1.5">
+                    <span>💰</span>
+                    <span id="scoreDisplay" class="font-bold text-yellow-200">0원</span>
+                </div>
+                <div class="bg-amber-900/30 px-3 py-0.5 rounded-full text-xs flex items-center gap-1">
+                    <span>🐟</span>
+                    <span id="countDisplay">0마리 완성</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- 단계 표시 바 -->
+        <div class="bg-amber-100 px-6 py-2.5 flex justify-center gap-3 sm:gap-8 text-sm sm:text-base border-b-2 border-amber-200">
+            <div id="stepBadge1" class="px-4 py-1.5 rounded-full bg-orange-500 text-white shadow-sm transition-all">1. 손님 주문받기</div>
+            <div id="stepBadge2" class="px-4 py-1.5 rounded-full text-amber-700 transition-all">2. 내가 직접 굽기</div>
+            <div id="stepBadge3" class="px-4 py-1.5 rounded-full text-amber-700 transition-all">3. 손님께 대접하기</div>
+        </div>
+
+        <!-- 메인 화면 영역 -->
+        <main class="flex-1 w-full max-w-3xl mx-auto p-5 sm:p-8 flex flex-col justify-center relative">
+
+            <!-- [단계 1] 조건 선택 화면 -->
+            <section id="screenSelect" class="space-y-5 animate-pop">
+                <!-- 손님의 주문 말풍선 -->
+                <div class="bg-orange-50 border-2 border-orange-200 rounded-2xl p-3 flex items-center gap-3">
+                    <div class="text-4xl bg-white p-2 rounded-2xl shadow-sm border border-orange-100" id="customerAvatarSelect">🧒</div>
+                    <div>
+                        <div class="text-xs text-orange-600 font-bold" id="orderCustomerTitle">손님의 주문이 들어왔어요!</div>
+                        <p id="orderHint" class="text-base sm:text-lg text-amber-900">"사장님! 보통 사이즈 슈크림맛 붕어빵 하나 주세요!"</p>
+                    </div>
+                </div>
+
+                <!-- 1. 맛 선택 -->
+                <div>
+                    <h2 class="text-lg text-amber-900 mb-2 flex items-center gap-1.5">
+                        <span class="bg-amber-400 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-sm">1</span>
+                        어떤 맛 반죽을 부을까?
+                    </h2>
+                    <div class="grid grid-cols-2 gap-2.5" id="flavorGrid">
+                        <button type="button" data-flavor="redbean" class="flavor-btn btn-cute p-3 rounded-2xl border-2 border-amber-400 bg-amber-100 flex items-center gap-2.5 text-left">
+                            <span class="text-2xl">🫘</span>
+                            <div>
+                                <div class="text-base text-amber-950">근본 팥맛</div>
+                                <div class="text-xs text-amber-700">달달한 통팥 가득</div>
+                            </div>
+                        </button>
+                        <button type="button" data-flavor="custard" class="flavor-btn btn-cute p-3 rounded-2xl border-2 border-gray-200 bg-white hover:bg-amber-50 flex items-center gap-2.5 text-left">
+                            <span class="text-2xl">🍮</span>
+                            <div>
+                                <div class="text-base text-amber-950">슈크림맛</div>
+                                <div class="text-xs text-amber-700">부드럽고 달콤해요</div>
+                            </div>
+                        </button>
+                        <button type="button" data-flavor="pizza" class="flavor-btn btn-cute p-3 rounded-2xl border-2 border-gray-200 bg-white hover:bg-amber-50 flex items-center gap-2.5 text-left">
+                            <span class="text-2xl">🍕</span>
+                            <div>
+                                <div class="text-base text-amber-950">피자맛</div>
+                                <div class="text-xs text-amber-700">치즈가 쭉 늘어나요</div>
+                            </div>
+                        </button>
+                        <button type="button" data-flavor="choco" class="flavor-btn btn-cute p-3 rounded-2xl border-2 border-gray-200 bg-white hover:bg-amber-50 flex items-center gap-2.5 text-left">
+                            <span class="text-2xl">🍫</span>
+                            <div>
+                                <div class="text-base text-amber-950">초코맛</div>
+                                <div class="text-xs text-amber-700">진한 초콜릿 폭탄</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. 사이즈 선택 -->
+                <div>
+                    <h2 class="text-lg text-amber-900 mb-2 flex items-center gap-1.5">
+                        <span class="bg-amber-400 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-sm">2</span>
+                        어떤 크기로 구울까? <span class="text-xs text-orange-600 ml-1">(클수록 난이도 UP!)</span>
+                    </h2>
+                    <div class="grid grid-cols-3 gap-2.5" id="sizeGrid">
+                        <button type="button" data-size="mini" class="size-btn btn-cute p-3 rounded-2xl border-2 border-gray-200 bg-white hover:bg-amber-50 flex flex-col items-center">
+                            <span class="text-lg">🐟</span>
+                            <span class="text-base mt-1">미니</span>
+                            <span class="text-xs text-green-600">쉬움 (2문제) · 500원</span>
+                        </button>
+                        <button type="button" data-size="medium" class="size-btn btn-cute p-3 rounded-2xl border-2 border-amber-400 bg-amber-100 flex flex-col items-center">
+                            <span class="text-2xl">🐟</span>
+                            <span class="text-base mt-1">보통</span>
+                            <span class="text-xs text-orange-600">보통 (4문제) · 1,000원</span>
+                        </button>
+                        <button type="button" data-size="king" class="size-btn btn-cute p-3 rounded-2xl border-2 border-gray-200 bg-white hover:bg-amber-50 flex flex-col items-center">
+                            <span class="text-3xl">🐋</span>
+                            <span class="text-base mt-1">왕붕어</span>
+                            <span class="text-xs text-red-600">어려움 (6문제) · 2,000원</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 반죽 붓기 버튼 -->
+                <button id="startBakeBtn" type="button" class="w-full btn-cute bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xl py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2">
+                    <span>🔥</span>
+                    <span>내가 직접 반죽 붓기!</span>
+                </button>
+            </section>
+
+            <!-- [단계 2] 연산 문제 풀기 & 굽기 화면 -->
+            <section id="screenBake" class="hidden space-y-5 animate-pop">
+                <!-- 타이머 & 진행도 바 -->
+                <div class="bg-amber-50 p-3.5 rounded-2xl border-2 border-amber-200">
+                    <div class="flex justify-between items-center text-sm mb-1.5">
+                        <span class="text-amber-900 font-bold">⏰ 이번 문제 제한 시간</span>
+                        <span id="timerText" class="text-red-600 font-bold text-base">10.0초</span>
+                    </div>
+                    <div class="w-full bg-amber-200 h-3.5 rounded-full overflow-hidden">
+                        <div id="timerBar" class="bg-gradient-to-r from-red-500 to-orange-400 h-full w-full transition-all duration-100"></div>
+                    </div>
+                    <div class="flex justify-between items-center text-xs text-amber-700 mt-2">
+                        <span>정답을 맞히면 붕어빵이 노릇노릇 익어요!</span>
+                        <span>굽기 단계: <strong id="qProgress" class="text-orange-600">1 / 4</strong></span>
+                    </div>
+                </div>
+
+                <!-- 불판 위 붕어빵 애니메이션 -->
+                <div class="bg-stone-800 rounded-3xl p-4 flex flex-col items-center justify-center border-4 border-stone-600 shadow-inner relative overflow-hidden">
+                    <div class="text-xs text-amber-300 mb-1 animate-pulse">🔥 지글지글~ 맛있게 굽는 중... 🔥</div>
+                    <div id="bakingFishWrapper" class="animate-sizzle my-1 transition-transform duration-300">
+                        <svg width="130" height="95" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path id="fishTail" d="M90 45 L115 20 Q110 45 115 70 Z" fill="#FEF3C7" stroke="#78350F" stroke-width="4" stroke-linejoin="round"/>
+                            <ellipse id="fishBody" cx="52" cy="45" rx="45" ry="30" fill="#FEF3C7" stroke="#78350F" stroke-width="4"/>
+                            <ellipse id="fishFilling" cx="55" cy="45" rx="18" ry="10" fill="#7F1D1D" opacity="0.8"/>
+                            <path d="M33 25 Q40 45 33 65" stroke="#78350F" stroke-width="3.5" stroke-linecap="round"/>
+                            <circle cx="21" cy="39" r="4.5" fill="#78350F"/>
+                            <circle cx="19.5" cy="37.5" r="1.5" fill="white"/>
+                            <path d="M8 47 Q13 52 17 48" stroke="#78350F" stroke-width="3" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- 수학 연산 문제 영역 -->
+                <div class="bg-orange-50 border-2 border-orange-300 rounded-2xl p-4 text-center">
+                    <div class="text-xs text-orange-600 mb-1">문제를 풀어야 불 조절에 성공해요!</div>
+                    <div id="mathQuestion" class="text-3xl sm:text-4xl text-amber-950 font-bold tracking-wider my-2">
+                        12 + 15 = ?
+                    </div>
+                    <!-- 4지선다 보기 버튼 -->
+                    <div id="mathChoices" class="grid grid-cols-2 gap-2.5 mt-3"></div>
+                </div>
+            </section>
+
+            <!-- [단계 3] 완성 및 손님 시식 화면 -->
+            <section id="screenEat" class="hidden space-y-5 text-center animate-pop">
+                <!-- 완성 배지 -->
+                <div id="resultBanner" class="inline-block bg-yellow-300 text-amber-950 px-4 py-1.5 rounded-full text-base shadow-sm border border-yellow-400">
+                    ✨ 내가 만든 따끈따끈 붕어빵 완성! ✨
+                </div>
+
+                <!-- 손님 앞 접시 & 붕어빵 표시 영역 -->
+                <div class="bg-gradient-to-b from-orange-50 to-amber-100 rounded-3xl p-5 border-2 border-amber-300 relative flex flex-col items-center">
+                    <div id="completedLabel" class="text-lg text-orange-800 mb-2">
+                        [보통] 슈크림 붕어빵
+                    </div>
+
+                    <!-- 완성된 붕어빵 그래픽 -->
+                    <div id="completedFishContainer" class="my-2 transition-all duration-300 relative"></div>
+
+                    <!-- 손님 시식 반응 박스 -->
+                    <div class="mt-3 bg-white rounded-2xl p-3.5 w-full border border-amber-200 shadow-sm flex items-center gap-3 text-left">
+                        <div id="eatingCustomerEmoji" class="text-5xl transition-transform duration-200">🧒</div>
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-orange-600 font-bold" id="customerName">단골 꼬마 손님</span>
+                                <span id="starRating" class="text-sm">⭐⭐⭐⭐⭐</span>
+                            </div>
+                            <p id="customerSpeech" class="text-base text-amber-950 mt-0.5">
+                                "우와! 주문한 맛과 크기 그대로 구워주셨네요! 얼른 먹어볼게요!"
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 손님에게 먹여주기 / 다음 손님 받기 버튼 -->
+                <div class="flex gap-3">
+                    <button id="feedCustomerBtn" type="button" class="flex-1 btn-cute bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white text-xl py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2">
+                        <span>🍽️</span>
+                        <span>손님께 드리기 (한 입 냠!)</span>
+                    </button>
+                    <button id="nextOrderBtn" type="button" class="hidden flex-1 btn-cute bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xl py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2">
+                        <span>🔔</span>
+                        <span>다음 손님 주문받기!</span>
+                    </button>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- 하단 알림 토스트 메시지 -->
+        <div id="toastMessage" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute bottom-4 left-1/2 -translate-x-1/2 bg-amber-900 text-white px-4 py-2 rounded-full text-sm shadow-lg whitespace-nowrap z-50">
+            알림 메시지
+        </div>
+    </div>
+
+    <!-- 게임 로직 스크립트 -->
+    <script>
+        // ==========================================
+        // 1. 게임 데이터 및 상태 관리
+        // ==========================================
+        const FLAVORS = {
+            redbean: { name: '근본 팥맛', emoji: '🫘', fillingColor: '#7F1D1D', desc: '달달하고 고소한 통팥 앙금이 가득해요!' },
+            custard: { name: '슈크림맛', emoji: '🍮', fillingColor: '#FACC15', desc: '입안에서 사르르 녹는 부드러운 바닐라 슈크림!' },
+            pizza: { name: '피자맛', emoji: '🍕', fillingColor: '#EA580C', desc: '고소한 치즈와 토마토 소스가 쭉 늘어나요!' },
+            choco: { name: '초코맛', emoji: '🍫', fillingColor: '#451A03', desc: '진하고 달콤한 다크 초콜릿이 듬뿍!' }
+        };
+
+        const SIZES = {
+            mini: { name: '미니', scale: 0.78, questions: 2, time: 10, price: 500, difficulty: 'easy' },
+            medium: { name: '보통', scale: 1.0, questions: 4, time: 10, price: 1000, difficulty: 'medium' },
+            king: { name: '왕붕어', scale: 1.28, questions: 6, time: 15, price: 2000, difficulty: 'hard' }
+        };
+
+        const CUSTOMERS = [
+            { name: '단골 꼬마 손님', emoji: '🧒', eatEmoji: '😋', happyEmoji: '🥰', angryEmoji: '😡', badReview: '"으악! 다 타서 까맣잖아요! 계산 안 하고 그냥 갈래요! 별점 1점 드립니다!!"' },
+            { name: '하교하는 중학생', emoji: '🎒', eatEmoji: '😲', happyEmoji: '🤩', angryEmoji: '🤬', badReview: '"사장님 계산 틀리셔서 붕어빵이 숯덩이가 됐어요... 다신 안 올래요 ⭐1점!"' },
+            { name: '친절한 할머니', emoji: '👵', eatEmoji: '😊', happyEmoji: '🥰', angryEmoji: '😢', badReview: '"아이고, 너무 오래 구워서 딱딱하고 써서 못 먹겠네... 아쉽지만 별 하나만 줄게."' },
+            { name: '동네 고양이 손님', emoji: '🐱', eatEmoji: '😺', happyEmoji: '😻', angryEmoji: '😾', badReview: '"냐앙!! 탄 냄새나서 한 입도 못 먹겠다옹! 최악이다옹! (별점 ★☆☆☆☆)"' }
+        ];
+
+        let state = {
+            selectedFlavor: 'redbean',
+            selectedSize: 'medium',
+            recommendedFlavor: 'custard',
+            recommendedSize: 'medium',
+            currentCustomer: CUSTOMERS[0],
+            score: 0,
+            completedCount: 0,
+            currentQuestionIndex: 0,
+            totalQuestions: 4,
+            correctAnswer: 0,
+            timeLeft: 10,
+            maxTime: 10,
+            timerInterval: null,
+            isBurnt: false,
+            bitesTaken: 0
+        };
+
+        // ==========================================
+        // 2. 효과음 생성기 (Web Audio API & Tone.js)
+        // ==========================================
+        let synth = null;
+        let audioCtx = null;
+
+        function ensureAudioReady() {
+            try {
+                if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (!synth && typeof Tone !== 'undefined') {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                }
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {}
+        }
+
+        function playSound(type) {
+            ensureAudioReady();
+            try {
+                if (type === 'bite') {
+                    playRealCrunchSound();
+                    return;
+                }
+                if (!synth) return;
+                if (type === 'click') {
+                    synth.triggerAttackRelease('C5', '16n');
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n');
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease(['C3', 'C#3'], '8n');
+                } else if (type === 'complete') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '4n');
+                } else if (type === 'burn') {
+                    synth.triggerAttackRelease(['G3', 'F#3', 'F3', 'E3'], '4n');
+                }
+            } catch (e) {}
+        }
+
+        // 귀가 아프지 않고 자연스러운 입안 저작('사각! 바삭바삭~') 효과음
+        function playRealCrunchSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const sampleRate = audioCtx.sampleRate;
+            const duration = 0.55;
+            const totalSamples = Math.floor(sampleRate * duration);
+
+            const buffer = audioCtx.createBuffer(1, totalSamples, sampleRate);
+            const data = buffer.getChannelData(0);
+
+            let lastOut = 0;
+            for (let i = 0; i < totalSamples; i++) {
+                const t = i / sampleRate;
+                let envelope = 0;
+
+                if (t < 0.14) {
+                    envelope = Math.sin((t / 0.14) * Math.PI) * 0.95;
+                } else if (t >= 0.18 && t < 0.34) {
+                    envelope = Math.sin(((t - 0.18) / 0.16) * Math.PI) * 0.75;
+                } else if (t >= 0.37 && t < 0.53) {
+                    envelope = Math.sin(((t - 0.37) / 0.16) * Math.PI) * 0.55;
+                }
+
+                const grain = (Math.random() * 2 - 1);
+                lastOut = (lastOut + 0.18 * grain) / 1.18;
+                const crispTexture = lastOut * 2.2 + grain * 0.15;
+
+                data[i] = crispTexture * envelope;
+            }
+
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+
+            const warmFilter = audioCtx.createBiquadFilter();
+            warmFilter.type = 'bandpass';
+            warmFilter.frequency.setValueAtTime(950, now);
+            warmFilter.Q.setValueAtTime(1.1, now);
+
+            const lowpass = audioCtx.createBiquadFilter();
+            lowpass.type = 'lowpass';
+            lowpass.frequency.setValueAtTime(2200, now);
+
+            const masterGain = audioCtx.createGain();
+            masterGain.gain.setValueAtTime(0.85, now);
+
+            source.connect(warmFilter);
+            warmFilter.connect(lowpass);
+            lowpass.connect(masterGain);
+            masterGain.connect(audioCtx.destination);
+
+            source.start(now);
+        }
+
+        // ==========================================
+        // 3. UI 헬퍼 및 알림 메시지
+        // ==========================================
+        function showToast(msg) {
+            const toast = document.getElementById('toastMessage');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            clearTimeout(toast.hideTimeout);
+            toast.hideTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        function updateStepBadge(stepNum) {
+            for (let i = 1; i <= 3; i++) {
+                const badge = document.getElementById(`stepBadge${i}`);
+                if (i === stepNum) {
+                    badge.className = 'px-4 py-1.5 rounded-full bg-orange-500 text-white shadow-sm transition-all font-bold';
+                } else {
+                    badge.className = 'px-4 py-1.5 rounded-full text-amber-700 transition-all';
+                }
+            }
+        }
+
+        function switchScreen(screenId) {
+            ['screenSelect', 'screenBake', 'screenEat'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            const target = document.getElementById(screenId);
+            target.classList.remove('hidden');
+            target.classList.remove('animate-pop');
+            void target.offsetWidth;
+            target.classList.add('animate-pop');
+        }
+
+        // 새로운 손님 주문 생성 (이전 주문과 다른 크기로 계속 바뀌도록 설정)
+        function generateCustomerOrder() {
+            const flavorKeys = Object.keys(FLAVORS);
+            const sizeKeys = Object.keys(SIZES);
+
+            const otherSizes = sizeKeys.filter(s => s !== state.recommendedSize);
+            state.recommendedSize = otherSizes[Math.floor(Math.random() * otherSizes.length)];
+
+            const otherFlavors = flavorKeys.filter(f => f !== state.recommendedFlavor);
+            state.recommendedFlavor = otherFlavors[Math.floor(Math.random() * otherFlavors.length)];
+
+            const otherCustomers = CUSTOMERS.filter(c => c.name !== state.currentCustomer.name);
+            state.currentCustomer = otherCustomers[Math.floor(Math.random() * otherCustomers.length)];
+
+            const fName = FLAVORS[state.recommendedFlavor].name;
+            const sName = SIZES[state.recommendedSize].name;
+
+            document.getElementById('customerAvatarSelect').textContent = state.currentCustomer.emoji;
+            document.getElementById('orderCustomerTitle').textContent = `${state.currentCustomer.name}의 주문이 들어왔어요!`;
+            document.getElementById('orderHint').textContent = `"사장님! 이번엔 ${sName} 사이즈 ${fName} 붕어빵 하나 구워주세요!"`;
+        }
+
+        // ==========================================
+        // 4. [단계 1] 조건 선택 이벤트 연결
+        // ==========================================
+        document.querySelectorAll('.flavor-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                playSound('click');
+                state.selectedFlavor = btn.dataset.flavor;
+                document.querySelectorAll('.flavor-btn').forEach(b => {
+                    b.classList.remove('border-amber-400', 'bg-amber-100');
+                    b.classList.add('border-gray-200', 'bg-white');
+                });
+                btn.classList.remove('border-gray-200', 'bg-white');
+                btn.classList.add('border-amber-400', 'bg-amber-100');
+            });
+        });
+
+        document.querySelectorAll('.size-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                playSound('click');
+                state.selectedSize = btn.dataset.size;
+                document.querySelectorAll('.size-btn').forEach(b => {
+                    b.classList.remove('border-amber-400', 'bg-amber-100');
+                    b.classList.add('border-gray-200', 'bg-white');
+                });
+                btn.classList.remove('border-gray-200', 'bg-white');
+                btn.classList.add('border-amber-400', 'bg-amber-100');
+            });
+        });
+
+        document.getElementById('startBakeBtn').addEventListener('click', () => {
+            playSound('click');
+            startBakingPhase();
+        });
+
+        // ==========================================
+        // 5. [단계 2] 붕어빵 굽기 & 난이도별 수학 연산 출제
+        // ==========================================
+        function startBakingPhase() {
+            const sizeInfo = SIZES[state.selectedSize];
+            const flavorInfo = FLAVORS[state.selectedFlavor];
+
+            state.currentQuestionIndex = 0;
+            state.totalQuestions = sizeInfo.questions;
+            state.maxTime = sizeInfo.time;
+            state.timeLeft = state.maxTime;
+            state.isBurnt = false;
+
+            updateStepBadge(2);
+            switchScreen('screenBake');
+
+            document.getElementById('fishBody').setAttribute('fill', '#FEF3C7');
+            document.getElementById('fishTail').setAttribute('fill', '#FEF3C7');
+            document.getElementById('fishFilling').setAttribute('fill', flavorInfo.fillingColor);
+            document.getElementById('bakingFishWrapper').style.transform = `scale(${sizeInfo.scale})`;
+
+            generateMathQuestion();
+        }
+
+        function generateMathQuestion() {
+            const difficulty = SIZES[state.selectedSize].difficulty;
+            let a, b, op, answer;
+
+            if (difficulty === 'easy') {
+                const ops = ['+', '-', '×'];
+                op = ops[Math.floor(Math.random() * ops.length)];
+                if (op === '+') {
+                    a = Math.floor(Math.random() * 9) + 1;
+                    b = Math.floor(Math.random() * 9) + 1;
+                    answer = a + b;
+                } else if (op === '-') {
+                    a = Math.floor(Math.random() * 10) + 5;
+                    b = Math.floor(Math.random() * 5) + 1;
+                    answer = a - b;
+                } else {
+                    a = Math.floor(Math.random() * 4) + 2;
+                    b = Math.floor(Math.random() * 9) + 1;
+                    answer = a * b;
+                }
+            } else if (difficulty === 'medium') {
+                const ops = ['+', '-', '×', '÷'];
+                op = ops[Math.floor(Math.random() * ops.length)];
+                if (op === '+') {
+                    a = Math.floor(Math.random() * 35) + 12;
+                    b = Math.floor(Math.random() * 35) + 11;
+                    answer = a + b;
+                } else if (op === '-') {
+                    a = Math.floor(Math.random() * 40) + 30;
+                    b = Math.floor(Math.random() * 25) + 5;
+                    answer = a - b;
+                } else if (op === '×') {
+                    a = Math.floor(Math.random() * 8) + 2;
+                    b = Math.floor(Math.random() * 8) + 2;
+                    answer = a * b;
+                } else {
+                    b = Math.floor(Math.random() * 8) + 2;
+                    answer = Math.floor(Math.random() * 8) + 2;
+                    a = b * answer;
+                }
+            } else {
+                const ops = ['+', '-', '×', '÷'];
+                op = ops[Math.floor(Math.random() * ops.length)];
+                if (op === '+') {
+                    a = Math.floor(Math.random() * 60) + 45;
+                    b = Math.floor(Math.random() * 60) + 38;
+                    answer = a + b;
+                } else if (op === '-') {
+                    a = Math.floor(Math.random() * 70) + 60;
+                    b = Math.floor(Math.random() * 45) + 15;
+                    answer = a - b;
+                } else if (op === '×') {
+                    a = Math.floor(Math.random() * 14) + 11;
+                    b = Math.floor(Math.random() * 7) + 3;
+                    answer = a * b;
+                } else {
+                    b = Math.floor(Math.random() * 8) + 4;
+                    answer = Math.floor(Math.random() * 12) + 6;
+                    a = b * answer;
+                }
+            }
+
+            state.correctAnswer = answer;
+
+            document.getElementById('qProgress').textContent = `${state.currentQuestionIndex + 1} / ${state.totalQuestions}`;
+            document.getElementById('mathQuestion').textContent = `${a} ${op} ${b} = ?`;
+
+            const choices = new Set([answer]);
+            while (choices.size < 4) {
+                const offset = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1);
+                const fake = answer + offset;
+                if (fake > 0 && fake !== answer) {
+                    choices.add(fake);
+                }
+            }
+
+            const shuffled = Array.from(choices).sort(() => Math.random() - 0.5);
+            const choicesContainer = document.getElementById('mathChoices');
+            choicesContainer.innerHTML = '';
+
+            shuffled.forEach(val => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-cute bg-white hover:bg-amber-100 border-2 border-amber-400 text-amber-950 text-2xl py-3 rounded-2xl font-bold';
+                btn.textContent = val;
+                btn.addEventListener('click', () => handleAnswerSubmit(val));
+                choicesContainer.appendChild(btn);
+            });
+
+            state.maxTime = SIZES[state.selectedSize].time;
+            state.timeLeft = state.maxTime;
+            startTimer();
+        }
+
+        function startTimer() {
+            clearInterval(state.timerInterval);
+            updateTimerUI();
+
+            state.timerInterval = setInterval(() => {
+                state.timeLeft -= 0.1;
+                if (state.timeLeft <= 0) {
+                    state.timeLeft = 0;
+                    clearInterval(state.timerInterval);
+                    updateTimerUI();
+                    finishBaking(true);
+                } else {
+                    updateTimerUI();
+                }
+            }, 100);
+        }
+
+        function updateTimerUI() {
+            const pct = Math.max(0, (state.timeLeft / state.maxTime) * 100);
+            document.getElementById('timerText').textContent = `${state.timeLeft.toFixed(1)}초`;
+            const bar = document.getElementById('timerBar');
+            bar.style.width = `${pct}%`;
+
+            if (pct < 30) {
+                bar.className = 'bg-red-600 h-full transition-all duration-100';
+            } else if (pct < 60) {
+                bar.className = 'bg-orange-500 h-full transition-all duration-100';
+            } else {
+                bar.className = 'bg-gradient-to-r from-amber-500 to-yellow-400 h-full transition-all duration-100';
+            }
+        }
+
+        function handleAnswerSubmit(selectedVal) {
+            if (selectedVal === state.correctAnswer) {
+                playSound('correct');
+                clearInterval(state.timerInterval);
+                state.currentQuestionIndex++;
+
+                const progress = state.currentQuestionIndex / state.totalQuestions;
+                const bakeColor = progress < 1 ? '#FCD34D' : '#F59E0B';
+                document.getElementById('fishBody').setAttribute('fill', bakeColor);
+                document.getElementById('fishTail').setAttribute('fill', bakeColor);
+
+                if (state.currentQuestionIndex >= state.totalQuestions) {
+                    finishBaking(false);
+                } else {
+                    showToast('정답! 붕어빵이 노릇노릇 익어가요 🔥');
+                    generateMathQuestion();
+                }
+            } else {
+                clearInterval(state.timerInterval);
+                showToast('틀렸어요! 불 조절 실패로 붕어빵이 새까맣게 탔어요! 😱');
+                finishBaking(true);
+            }
+        }
+
+        // ==========================================
+        // 6. [단계 3] 완성 및 손님 시식 화면
+        // ==========================================
+        function finishBaking(isBurnt) {
+            state.isBurnt = isBurnt;
+            state.bitesTaken = 0;
+
+            updateStepBadge(3);
+            switchScreen('screenEat');
+
+            const flavorInfo = FLAVORS[state.selectedFlavor];
+            const sizeInfo = SIZES[state.selectedSize];
+            const customer = state.currentCustomer;
+
+            const resultBanner = document.getElementById('resultBanner');
+            const completedLabel = document.getElementById('completedLabel');
+            const starRating = document.getElementById('starRating');
+            const customerSpeech = document.getElementById('customerSpeech');
+            const customerName = document.getElementById('customerName');
+            const customerEmoji = document.getElementById('eatingCustomerEmoji');
+            const feedBtn = document.getElementById('feedCustomerBtn');
+            const nextBtn = document.getElementById('nextOrderBtn');
+
+            customerName.textContent = customer.name;
+            renderCompletedFish(isBurnt, flavorInfo, sizeInfo, 0);
+
+            if (isBurnt) {
+                playSound('burn');
+                resultBanner.textContent = '💥 앗! 붕어빵이 새까맣게 타버렸어요!';
+                resultBanner.className = 'inline-block bg-stone-800 text-red-400 px-4 py-1.5 rounded-full text-base shadow-sm border border-stone-600';
+                completedLabel.textContent = `[탄 붕어빵] ${sizeInfo.name} ${flavorInfo.name}`;
+                customerEmoji.textContent = customer.angryEmoji;
+                starRating.textContent = '⭐☆☆☆☆ (1.0점)';
+                customerSpeech.textContent = customer.badReview;
+                customerSpeech.className = 'text-base text-red-600 font-bold mt-0.5';
+
+                feedBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+            } else {
+                playSound('complete');
+                resultBanner.textContent = '✨ 내가 만든 따끈따끈 붕어빵 완성! ✨';
+                resultBanner.className = 'inline-block bg-yellow-300 text-amber-950 px-4 py-1.5 rounded-full text-base shadow-sm border border-yellow-400';
+                completedLabel.textContent = `[${sizeInfo.name}] ${flavorInfo.name} 붕어빵`;
+                customerEmoji.textContent = customer.emoji;
+                customerSpeech.className = 'text-base text-amber-950 mt-0.5';
+
+                const isExactMatch = (state.selectedFlavor === state.recommendedFlavor && state.selectedSize === state.recommendedSize);
+                if (isExactMatch) {
+                    starRating.textContent = '⭐⭐⭐⭐⭐ (주문 일치 보너스!)';
+                    customerSpeech.textContent = `"우와! 제가 주문한 ${sizeInfo.name} ${flavorInfo.name} 그대로네요! 얼른 먹어볼게요!"`;
+                } else {
+                    starRating.textContent = '⭐⭐⭐⭐☆ (4.5점)';
+                    customerSpeech.textContent = `"주문한 거랑 조금 다르지만 냄새가 끝내주네요! 맛있게 먹을게요!"`;
+                }
+
+                feedBtn.classList.remove('hidden');
+                feedBtn.innerHTML = '<span>🍽️</span><span>손님께 드리기 (한 입 냠!)</span>';
+                nextBtn.classList.add('hidden');
+            }
+        }
+
+        function renderCompletedFish(isBurnt, flavorInfo, sizeInfo, bites) {
+            const container = document.getElementById('completedFishContainer');
+            const bodyColor = isBurnt ? '#292524' : '#F59E0B';
+            const finColor = isBurnt ? '#1C1917' : '#D97706';
+            const strokeColor = isBurnt ? '#0C0A09' : '#78350F';
+
+            const biteScale = Math.max(0.2, sizeInfo.scale * (1 - bites * 0.28));
+
+            if (bites >= 3) {
+                container.innerHTML = `
+                    <div class="py-4 text-center animate-pop">
+                        <div class="text-5xl mb-1">🍽️✨</div>
+                        <div class="text-sm text-amber-800 font-bold">싹싹 다 비웠어요!</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <div style="transform: scale(${biteScale}); transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+                    <svg width="160" height="115" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M90 45 L115 20 Q110 45 115 70 Z" fill="${finColor}" stroke="${strokeColor}" stroke-width="4" stroke-linejoin="round"/>
+                        <ellipse cx="52" cy="45" rx="45" ry="30" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="4"/>
+                        <path d="M35 16 Q50 5 65 16" fill="${finColor}" stroke="${strokeColor}" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M40 74 Q52 83 62 74" fill="${finColor}" stroke="${strokeColor}" stroke-width="4" stroke-linecap="round"/>
+                        <ellipse cx="56" cy="46" rx="19" ry="11" fill="${isBurnt ? '#44403C' : flavorInfo.fillingColor}" opacity="0.9"/>
+                        <path d="M33 25 Q40 45 33 65" stroke="${strokeColor}" stroke-width="3.5" stroke-linecap="round"/>
+                        <circle cx="21" cy="39" r="4.5" fill="${isBurnt ? '#EF4444' : strokeColor}"/>
+                        ${isBurnt ? '<path d="M18 36 L24 42 M24 36 L18 42" stroke="white" stroke-width="2"/>' : '<circle cx="19.5" cy="37.5" r="1.5" fill="white"/>'}
+                        <path d="M8 47 Q13 52 17 48" stroke="${strokeColor}" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+                </div>
+            `;
+        }
+
+        document.getElementById('feedCustomerBtn').addEventListener('click', () => {
+            if (state.isBurnt) return;
+
+            state.bitesTaken++;
+            playSound('bite');
+
+            const flavorInfo = FLAVORS[state.selectedFlavor];
+            const sizeInfo = SIZES[state.selectedSize];
+            const customer = state.currentCustomer;
+            const customerEmoji = document.getElementById('eatingCustomerEmoji');
+            const customerSpeech = document.getElementById('customerSpeech');
+            const feedBtn = document.getElementById('feedCustomerBtn');
+            const nextBtn = document.getElementById('nextOrderBtn');
+
+            renderCompletedFish(false, flavorInfo, sizeInfo, state.bitesTaken);
+
+            customerEmoji.style.transform = 'scale(1.25)';
+            setTimeout(() => { customerEmoji.style.transform = 'scale(1)'; }, 200);
+
+            if (state.bitesTaken === 1) {
+                customerEmoji.textContent = customer.eatEmoji;
+                customerSpeech.textContent = `"사각! 바삭바삭~ 겉은 바삭하고 속은 ${flavorInfo.desc}"`;
+                feedBtn.innerHTML = '<span>😋</span><span>한 입 더 드리기! (2/3)</span>';
+            } else if (state.bitesTaken === 2) {
+                customerSpeech.textContent = `"음~ 꼬리까지 앙금이 꽉 차 있어요! 정말 최고예요!"`;
+                feedBtn.innerHTML = '<span>🎉</span><span>마지막 한 입! (3/3)</span>';
+            } else if (state.bitesTaken >= 3) {
+                customerEmoji.textContent = customer.happyEmoji;
+                const isExactMatch = (state.selectedFlavor === state.recommendedFlavor && state.selectedSize === state.recommendedSize);
+                const bonus = isExactMatch ? 300 : 0;
+                const earned = sizeInfo.price + bonus;
+
+                state.score += earned;
+                state.completedCount++;
+                document.getElementById('scoreDisplay').textContent = `${state.score.toLocaleString()}원`;
+                document.getElementById('countDisplay').textContent = `${state.completedCount}마리 완성`;
+
+                customerSpeech.textContent = isExactMatch
+                    ? `"잘 먹었습니다! 주문대로 완벽해서 팁까지 ${earned.toLocaleString()}원 드릴게요! ⭐⭐⭐⭐⭐"`
+                    : `"정말 맛있게 잘 먹었습니다! 여기 ${earned.toLocaleString()}원 계산할게요! ⭐⭐⭐⭐"`;
+
+                showToast(`💰 판매 완료! +${earned.toLocaleString()}원을 벌었어요!`);
+                feedBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('nextOrderBtn').addEventListener('click', () => {
+            playSound('click');
+            generateCustomerOrder();
+            updateStepBadge(1);
+            switchScreen('screenSelect');
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            generateCustomerOrder();
+        });
+    </script>
+</body>
+</html>

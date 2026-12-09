@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom 눈사람 - 교회 앞 눈사람 꾸미기</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js 사운드 효과 라이브러리 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(180deg, #1e3a8a 0%, #3b82f6 55%, #dbeafe 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .game-font {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 눈 내리는 애니메이션 */
+        .snowflake {
+            position: fixed;
+            top: -15px;
+            color: white;
+            user-select: none;
+            z-index: 1;
+            pointer-events: none;
+            animation: fall linear forwards;
+        }
+        @keyframes fall {
+            to {
+                transform: translateY(105vh) rotate(360deg);
+            }
+        }
+        /* 버튼 젤리 효과 */
+        .btn-game {
+            transition: all 0.1s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+        }
+        .btn-game:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+        }
+        /* 눈사람 통통 튀는 애니메이션 */
+        @keyframes bounce-soft {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        .snowman-idle {
+            animation: bounce-soft 2.5s infinite ease-in-out;
+        }
+        /* 붕어빵 굽기 애니메이션 */
+        @keyframes sizzle {
+            0%, 100% { transform: rotate(-5deg) scale(1); }
+            50% { transform: rotate(5deg) scale(1.12); }
+        }
+        .cooking {
+            animation: sizzle 0.35s infinite ease-in-out;
+        }
+        /* 떠오르는 점수 텍스트 효과 */
+        @keyframes float-up {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-35px) scale(1.15); }
+        }
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            animation: float-up 0.9s ease-out forwards;
+            z-index: 30;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-6">
+
+    <!-- 상단 헤더 & 재화 상태바 (눈, 돈, 반도체, 사운드 토글) -->
+    <header class="w-full max-w-4xl bg-white/95 backdrop-blur-md rounded-2xl p-3 sm:p-4 shadow-lg border-2 border-blue-200 z-10 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+            <!-- 앱 아이콘 로고 -->
+            <div class="w-11 h-11 rounded-full bg-blue-100 border-2 border-blue-500 flex items-center justify-center shadow-inner relative shrink-0">
+                <svg viewBox="0 0 60 60" class="w-9 h-9">
+                    <circle cx="30" cy="38" r="14" fill="#ffffff" stroke="#2563eb" stroke-width="2.5"/>
+                    <circle cx="30" cy="20" r="10" fill="#ffffff" stroke="#2563eb" stroke-width="2.5"/>
+                    <circle cx="27" cy="18" r="1.5" fill="#1e3a8a"/>
+                    <circle cx="33" cy="18" r="1.5" fill="#1e3a8a"/>
+                    <polygon points="30,20 36,22 30,23" fill="#f97316"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="game-font text-2xl sm:text-3xl text-blue-700 tracking-wide">Custom 눈사람</h1>
+                <p class="text-xs text-blue-500 font-bold">⛪ 교회 앞 겨울 광장 • 우리 반 함께하기</p>
+            </div>
+        </div>
+
+        <!-- 3가지 핵심 자원 표시 및 효과음 버튼 -->
+        <div class="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
+            <div class="bg-sky-100 border border-sky-300 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
+                <span class="text-base sm:text-lg">❄️</span>
+                <div>
+                    <div class="text-[10px] text-sky-700 font-bold leading-none">모은 눈</div>
+                    <div id="snow-count" class="game-font text-sm sm:text-lg text-sky-900 leading-tight">6</div>
+                </div>
+            </div>
+            <div class="bg-amber-100 border border-amber-300 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
+                <span class="text-base sm:text-lg">💰</span>
+                <div>
+                    <div class="text-[10px] text-amber-700 font-bold leading-none">보유 돈</div>
+                    <div id="money-count" class="game-font text-sm sm:text-lg text-amber-900 leading-tight">500원</div>
+                </div>
+            </div>
+            <div class="bg-indigo-100 border border-indigo-300 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
+                <span class="text-base sm:text-lg">💾</span>
+                <div>
+                    <div class="text-[10px] text-indigo-700 font-bold leading-none">반도체 칩</div>
+                    <div id="chip-count" class="game-font text-sm sm:text-lg text-indigo-900 leading-tight">1개</div>
+                </div>
+            </div>
+            <button onclick="toggleSound()" id="sound-btn" title="효과음 켜기/끄기"
+                    class="btn-game bg-slate-100 hover:bg-slate-200 border border-slate-300 p-2 rounded-xl text-base">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- 알림 메시지 배너 (alert 대체) -->
+    <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 transform -translate-y-2 w-max max-w-[90vw]">
+        <div id="toast-msg" class="bg-blue-900/95 text-white px-4 py-2.5 rounded-full shadow-xl border-2 border-sky-300 game-font text-sm sm:text-base flex items-center gap-2">
+            <span>✨</span> <span id="toast-text">알림 메시지</span>
+        </div>
+    </div>
+
+    <!-- 메인 게임 스테이지 -->
+    <main class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-4 my-4 z-10 flex-grow">
+        
+        <!-- 왼쪽: 교회 앞 눈사람 캔버스 영역 (7칸) -->
+        <section id="canvas-section" class="lg:col-span-7 bg-gradient-to-b from-sky-200/85 to-white/95 rounded-3xl p-4 sm:p-5 shadow-xl border-4 border-white flex flex-col justify-between relative overflow-hidden">
+            
+            <!-- 상단 눈사람 이름표 & 우리 반 자랑하기 -->
+            <div class="flex items-center justify-between gap-2 z-10 bg-white/85 backdrop-blur-sm p-2.5 rounded-2xl border border-blue-200">
+                <div class="flex items-center gap-2 flex-grow">
+                    <span class="text-blue-600 font-bold text-sm whitespace-nowrap">이름:</span>
+                    <input type="text" id="snowman-name" value="노을이의 첫 눈사람" maxlength="14" 
+                           class="bg-blue-50 border border-blue-300 rounded-lg px-2.5 py-1 text-sm font-bold text-blue-900 w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <button onclick="shareSnowman()" class="btn-game bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl whitespace-nowrap">
+                    📢 우리 반 자랑
+                </button>
+            </div>
+
+            <!-- 중앙 교회 배경 + 커스텀 눈사람 SVG 무대 (정중앙 대칭 배치) -->
+            <div class="relative w-full h-72 sm:h-80 flex items-end justify-center my-2 select-none">
+                <!-- 배경 교회 일러스트 (SVG - viewBox 400 기준 정중앙 X=200 대칭 구도) -->
+                <svg viewBox="0 0 400 260" class="absolute inset-0 w-full h-full object-cover pointer-events-none">
+                    <!-- 달과 별 -->
+                    <circle cx="345" cy="42" r="18" fill="#fef08a" opacity="0.9"/>
+                    <circle cx="55" cy="38" r="2.5" fill="#ffffff"/>
+                    <circle cx="115" cy="25" r="2.5" fill="#ffffff"/>
+                    <circle cx="285" cy="30" r="2.5" fill="#ffffff"/>
+                    
+                    <!-- 교회 건물 -->
+                    <g>
+                        <!-- 왼쪽 종탑 -->
+                        <rect x="95" y="68" width="40" height="145" rx="6" fill="#f8fafc" stroke="#93c5fd" stroke-width="2"/>
+                        <path d="M90,70 Q115,36 140,70 Z" fill="#2563eb" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- 종탑 위 십자가 -->
+                        <rect x="112.75" y="18" width="4.5" height="20" rx="2" fill="#facc15"/>
+                        <rect x="106.75" y="24" width="16.5" height="4.5" rx="2" fill="#facc15"/>
+                        <!-- 종탑 창문 -->
+                        <rect x="107" y="86" width="16" height="24" rx="8" fill="#fef08a" stroke="#3b82f6" stroke-width="1.5"/>
+                        
+                        <!-- 교회 본당 -->
+                        <rect x="135" y="114" width="145" height="98" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="2"/>
+                        <path d="M128,116 Q207.5,74 287,116 Z" fill="#3b82f6" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- 본당 스테인드글라스 창문 -->
+                        <circle cx="207.5" cy="138" r="13" fill="#fde047" stroke="#2563eb" stroke-width="2"/>
+                        <rect x="158" y="160" width="16" height="26" rx="8" fill="#fef08a" stroke="#60a5fa" stroke-width="1.5"/>
+                        <rect x="241" y="160" width="16" height="26" rx="8" fill="#fef08a" stroke="#60a5fa" stroke-width="1.5"/>
+                    </g>
+
+                    <!-- 눈 쌓인 바닥 언덕 -->
+                    <ellipse cx="200" cy="255" rx="250" ry="52" fill="#ffffff"/>
+                    <ellipse cx="200" cy="262" rx="210" ry="42" fill="#eff6ff"/>
+                </svg>
+
+                <!-- 사용자 커스텀 눈사람 표시 영역 -->
+                <div id="snowman-stage" class="relative z-10 mb-2 mx-auto flex flex-col items-center justify-center snowman-idle cursor-pointer" onclick="petSnowman(event)">
+                    <!-- 눈사람 상태 말풍선 -->
+                    <div id="snowman-speech" class="bg-white/95 border-2 border-blue-400 text-blue-900 text-xs font-bold px-3.5 py-1 rounded-full shadow-md mb-1 whitespace-nowrap">
+                        눈을 모아서 [눈사람 만들기] 버튼을 눌러봐! ❄️
+                    </div>
+                    <!-- 동적 SVG 눈사람 렌더링 -->
+                    <svg id="snowman-svg" viewBox="0 0 200 220" class="w-48 h-52 sm:w-56 sm:h-60 mx-auto drop-shadow-lg">
+                        <g id="layer-arms"></g>
+                        <g id="layer-body"></g>
+                        <g id="layer-chip"></g>
+                        <g id="layer-scarf"></g>
+                        <g id="layer-head"></g>
+                        <g id="layer-face"></g>
+                        <g id="layer-hat"></g>
+                        <g id="layer-item"></g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 핵심 기능 1: 버튼 조작부 (눈 모으기 & 눈사람 만들기) -->
+            <div class="grid grid-cols-2 gap-3 z-10 mt-1">
+                <button onclick="gatherSnow(event)" class="btn-game bg-sky-500 hover:bg-sky-600 text-white rounded-2xl p-3 flex flex-col items-center justify-center border-2 border-sky-300">
+                    <span class="text-lg sm:text-2xl font-bold">❄️ 눈 굴리기</span>
+                    <span class="text-xs text-sky-100 font-bold">+<span id="snow-power">5</span> 눈 획득</span>
+                </button>
+                <button onclick="buildOrUpgradeSnowman()" class="btn-game bg-blue-600 hover:bg-blue-700 text-white rounded-2xl p-3 flex flex-col items-center justify-center border-2 border-blue-300">
+                    <span class="text-lg sm:text-2xl font-bold" id="build-btn-title">⛄ 눈사람 만들기</span>
+                    <span class="text-xs text-blue-100 font-bold" id="build-btn-cost">눈 30개 필요</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 오른쪽: 붕어빵 가게(기능 2) & 부품/꾸미기 상점 (5칸) -->
+        <section class="lg:col-span-5 flex flex-col gap-4">
+            
+            <!-- 핵심 기능 2: 교회 앞 붕어빵 포장마차 -->
+            <div class="bg-white/95 rounded-3xl p-4 shadow-xl border-4 border-amber-200">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="game-font text-xl text-amber-800 flex items-center gap-1.5">
+                        <span>🐟</span> 교회 앞 붕어빵 가게
+                    </h2>
+                    <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">
+                        재고: <span id="bungeo-stock">0</span>마리
+                    </span>
+                </div>
+                <p class="text-xs text-slate-600 mb-3">붕어빵을 구워서 손님에게 팔면 눈사람 꾸미기 돈을 벌 수 있어요!</p>
+                
+                <!-- 붕어빵 틀 시각화 -->
+                <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 mb-3 flex items-center justify-around">
+                    <div id="bungeo-grill" class="text-4xl transition-transform">🐟</div>
+                    <div class="text-right">
+                        <div class="text-xs text-slate-500 font-bold">판매 가격 (반도체 보너스 적용)</div>
+                        <div class="game-font text-xl text-amber-600">1마리당 <span id="bungeo-price">350</span>원</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="bake-btn" onclick="bakeBungeo()" class="btn-game bg-amber-500 hover:bg-amber-600 text-white rounded-xl py-2.5 px-3 font-bold text-sm flex items-center justify-center gap-1 transition">
+                        <span>🔥 붕어빵 굽기</span>
+                    </button>
+                    <button onclick="sellBungeo()" class="btn-game bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl py-2.5 px-3 font-bold text-sm flex items-center justify-center gap-1">
+                        <span>💵 붕어빵 팔기</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 꾸미기 & 핵심 부품(반도체, 붕어빵, 눈) 상점 -->
+            <div class="bg-white/95 rounded-3xl p-4 shadow-xl border-4 border-blue-200 flex-grow flex flex-col">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="game-font text-xl text-blue-800 flex items-center gap-1.5">
+                        <span>🎨</span> 눈사람 직접 꾸미기
+                    </h2>
+                    <span class="text-xs font-bold text-blue-500">Lv.<span id="snowman-level">0</span></span>
+                </div>
+
+                <!-- 탭 메뉴 -->
+                <div class="grid grid-cols-4 gap-1 bg-blue-50 p-1 rounded-xl mb-3 text-xs font-bold">
+                    <button onclick="switchTab('custom')" id="tab-custom" class="py-1.5 rounded-lg bg-blue-600 text-white transition">표정/색상</button>
+                    <button onclick="switchTab('deco')" id="tab-deco" class="py-1.5 rounded-lg text-blue-700 hover:bg-blue-100 transition">모자/목도리</button>
+                    <button onclick="switchTab('item')" id="tab-item" class="py-1.5 rounded-lg text-blue-700 hover:bg-blue-100 transition">손에 들기</button>
+                    <button onclick="switchTab('parts')" id="tab-parts" class="py-1.5 rounded-lg text-blue-700 hover:bg-blue-100 transition">핵심 부품</button>
+                </div>
+
+                <!-- 상점 및 직접 커스텀 컨트롤 컨테이너 -->
+                <div id="shop-list" class="space-y-2.5 overflow-y-auto max-h-60 pr-1">
+                    <!-- JS로 동적 생성 -->
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 하단 설계도 출처 푸터 -->
+    <footer class="w-full max-w-4xl text-center text-white/90 text-xs py-1 z-10 font-medium">
+        1학년 6반 9번 노을 학생의 앱 설계도('Custom 눈사람')로 제작된 웹앱입니다 ❄️
+    </footer>
+
+    <!-- 우리 반 자랑하기 모달창 -->
+    <div id="share-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 border-4 border-blue-400 shadow-2xl text-center">
+            <div class="inline-block bg-blue-100 text-blue-700 text-xs font-bold px-3 py-1 rounded-full mb-2">
+                1학년 6반 우리 반 갤러리
+            </div>
+            <h3 id="modal-snowman-title" class="game-font text-2xl text-blue-900 mb-1">노을이의 첫 눈사람</h3>
+            <p class="text-xs text-slate-500 mb-4">⛪ 교회 앞 겨울 광장에서 완성!</p>
+            
+            <div id="modal-preview" class="bg-gradient-to-b from-sky-200 to-blue-50 rounded-2xl p-4 mb-4 flex justify-center border-2 border-blue-200">
+                <!-- 현재 눈사람 SVG 복사본 삽입 -->
+            </div>
+
+            <div class="bg-slate-100 rounded-xl p-3 text-xs text-slate-700 mb-4 flex justify-around font-bold">
+                <div>눈사람 크기: Lv.<span id="modal-lv">1</span></div>
+                <div>장착 반도체: <span id="modal-chip">1</span>개</div>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="copyShareText()" class="btn-game flex-1 bg-blue-600 text-white font-bold py-2.5 rounded-xl text-sm">
+                    📋 자랑 문구 복사
+                </button>
+                <button onclick="closeShareModal()" class="btn-game bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-sm">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 사운드 매니저 (Tone.js) ---
+        let soundEnabled = true;
+        let synth = null;
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.01, decay: 0.1, sustain: 0.05, release: 0.2 }
+                }).toDestination();
+                synth.volume.value = -10;
+            }
+        }
+
+        function playTone(notes, duration = '16n') {
+            if (!soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                initAudio();
+                if (synth) {
+                    synth.triggerAttackRelease(notes, duration);
+                }
+            } catch (e) {
+                // 오디오 컨텍스트 제한 시 무시
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-btn');
+            btn.textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) playTone(['C5', 'E5'], '16n');
+        }
+
+        // --- 게임 상태 데이터 ---
+        const state = {
+            snow: 6,            // 초기 눈 6개
+            money: 500,         // 초기 자금 500원
+            chips: 1,           // 기본 반도체 1개
+            bungeoStock: 0,     // 붕어빵 재고
+            isBaking: false,    // 붕어빵 굽는 중 여부
+            snowmanLevel: 0,    // 0단계: 빈 눈밭에서 시작
+            custom: {
+// ... existing code ... -->
+        // --- 핵심 기능 1: 눈사람 만들기 / 키우기 ---
+        function buildOrUpgradeSnowman() {
+            if (state.snowmanLevel === 0) {
+                if (state.snow < 30) {
+                    playTone('C4', '16n');
+                    showToast(`눈이 부족해요! (현재 ${state.snow}개 / 30개 필요)`);
+                    return;
+                }
+                state.snow -= 30;
+                state.snowmanLevel = 1;
+                playTone(['C5', 'E5', 'G5', 'C6'], '8n');
+                document.getElementById('snowman-speech').textContent = '짜잔! 나만의 눈사람 완성! 오른쪽에서 꾸며줘 ⛄';
+                showToast('🎉 첫 번째 눈사람을 직접 만들었어요!');
+            } else {
+                const neededSnow = (state.snowmanLevel + 1) * 30;
+                if (state.snow < neededSnow) {
+                    playTone('C4', '16n');
+                    showToast(`눈이 부족해요! (눈 ${neededSnow}개 필요)`);
+                    return;
+                }
+                state.snow -= neededSnow;
+                state.snowmanLevel += 1;
+                playTone(['E5', 'G5', 'B5'], '8n');
+                document.getElementById('snowman-speech').textContent = `와! Lv.${state.snowmanLevel} 눈사람으로 커졌어! ✨`;
+                showToast(`⛄ 눈사람이 Lv.${state.snowmanLevel}로 성장했어요!`);
+            }
+            updateUI();
+        }
+
+        // --- 핵심 기능 2: 붕어빵 굽기(3초 소요) & 팔아서 돈 벌기 ---
+        function bakeBungeo() {
+            if (state.isBaking) {
+                showToast('지금 붕어빵을 굽고 있어요! 잠시만 기다려주세요 🔥');
+                return;
+            }
+
+            state.isBaking = true;
+            const grill = document.getElementById('bungeo-grill');
+            const bakeBtn = document.getElementById('bake-btn');
+            grill.classList.add('cooking');
+            bakeBtn.disabled = true;
+            bakeBtn.classList.remove('bg-amber-500', 'hover:bg-amber-600');
+            bakeBtn.classList.add('bg-amber-300', 'cursor-not-allowed');
+
+            let remain = 3;
+            bakeBtn.innerHTML = `<span>⏳ 굽는 중 (${remain}초)</span>`;
+            playTone('D5', '32n');
+            showToast('🔥 붕어빵을 굽기 시작했어요! (3초 소요)');
+
+            const timer = setInterval(() => {
+                remain -= 1;
+                if (remain > 0) {
+                    bakeBtn.innerHTML = `<span>⏳ 굽는 중 (${remain}초)</span>`;
+                } else {
+                    clearInterval(timer);
+                    state.isBaking = false;
+                    state.bungeoStock += 1;
+
+                    grill.classList.remove('cooking');
+                    bakeBtn.disabled = false;
+                    bakeBtn.classList.remove('bg-amber-300', 'cursor-not-allowed');
+                    bakeBtn.classList.add('bg-amber-500', 'hover:bg-amber-600');
+                    bakeBtn.innerHTML = `<span>🔥 붕어빵 굽기</span>`;
+
+                    playTone(['F5', 'A5'], '16n');
+                    showToast('🐟 노릇노릇 붕어빵 1마리가 완성되었어요!');
+                    updateUI();
+                }
+            }, 1000);
+        }
+
+        function sellBungeo() {
+            if (state.bungeoStock <= 0) {
+                playTone('C4', '16n');
+                showToast('팔 붕어빵이 없어요! 먼저 [붕어빵 굽기]를 눌러주세요.');
+                return;
+            }
+            const unitPrice = 250 + (state.chips * 100);
+            const totalEarn = state.bungeoStock * unitPrice;
+            const soldCount = state.bungeoStock;
+            state.bungeoStock = 0;
+            state.money += totalEarn;
+
+            playTone(['A5', 'C#6', 'E6'], '16n');
+            spawnFloatingText(`+${totalEarn}원 💰`, 'text-amber-600');
+            showToast(`💵 붕어빵 ${soldCount}마리를 팔아 ${totalEarn}원을 벌었어요!`);
+            updateUI();
+        }
+
+        // --- 눈사람 쓰다듬기 상호작용 ---
+        function petSnowman() {
+            if (state.snowmanLevel === 0) {
+                showToast('먼저 눈 10개를 모아 [눈사람 만들기]를 눌러주세요!');
+                return;
+            }
+            playTone('D5', '32n');
+            const phrases = [
+                '교회 앞 겨울 바람이 상쾌해! ❄️',
+                '오른쪽에서 내 표정이랑 색깔도 바꿔줘! 🎨',
+                '따뜻한 붕어빵 먹고 싶다~ 🐟',
+                '반도체 칩 덕분에 똑똑해졌어! 💾',
+                '우리 반 친구들한테 나 자랑해줘! 📢'
+            ];
+            const randomMsg = phrases[Math.floor(Math.random() * phrases.length)];
+            document.getElementById('snowman-speech').textContent = randomMsg;
+        }
+
+        // --- 직접 커스텀 속성 변경 ---
+        function setCustom(key, value, strokeVal = null) {
+            if (state.snowmanLevel === 0) {
+                showToast('먼저 눈사람을 만든 뒤에 꾸밀 수 있어요!');
+                return;
+            }
+            playTone('E5', '32n');
+            if (key === 'bodyColor') {
+                state.custom.bodyColor = value;
+                state.custom.strokeColor = strokeVal;
+            } else if (key === 'blush') {
+                state.custom.blush = !state.custom.blush;
+            } else {
+                state.custom[key] = value;
+            }
+            updateUI();
+        }
+
+        // --- 상점 탭 전환 ---
+        function switchTab(tabName) {
+            state.currentTab = tabName;
+            playTone('C5', '32n');
+            ['custom', 'deco', 'item', 'parts'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    btn.className = 'py-1.5 rounded-lg bg-blue-600 text-white transition';
+                } else {
+                    btn.className = 'py-1.5 rounded-lg text-blue-700 hover:bg-blue-100 transition';
+                }
+            });
+            renderShop();
+        }
+
+        // --- 상점 아이템 구매 및 장착 ---
+        function handleItemAction(tab, id) {
+            if (state.snowmanLevel === 0 && tab !== 'parts') {
+                showToast('먼저 눈 30개를 모아 눈사람을 만들어주세요!');
+                return;
+            }
+            const item = shopCatalog[tab].find(i => i.id === id);
+            if (!item) return;
+
+            if (tab === 'parts') {
+                if (state.money < item.price) {
+                    playTone('C4', '16n');
+                    showToast(`돈이 부족해요! 붕어빵을 팔아 ${item.price}원을 모아주세요.`);
+                    return;
+                }
+                state.money -= item.price;
+                playTone(['G5', 'B5', 'D6'], '16n');
+                if (item.type === 'chip') {
+                    state.chips += 1;
+                    showToast('💾 AI 반도체 칩 장착 완료! 성능이 업그레이드됐어요!');
+                } else if (item.type === 'snowpack') {
+                    state.snow += 15;
+                    showToast('❄️ 눈 15개를 획득했어요!');
+                } else if (item.type === 'bungeopack') {
+                    state.bungeoStock += 3;
+                    showToast('🐟 붕어빵 3마리가 즉시 준비되었어요!');
+                }
+                updateUI();
+                return;
+            }
+
+            if (state.owned.includes(id)) {
+                playTone('F5', '32n');
+                state.equipped[item.type] = (state.equipped[item.type] === id) ? 'none' : id;
+                showToast(state.equipped[item.type] === id ? `${item.name} 착용!` : `${item.name} 해제!`);
+                updateUI();
+                return;
+            }
+
+            if (state.money < item.price) {
+                playTone('C4', '16n');
+                showToast(`돈이 부족해요! 붕어빵을 더 팔아보세요 (${item.price}원 필요)`);
+                return;
+            }
+
+            state.money -= item.price;
+            state.owned.push(id);
+            state.equipped[item.type] = id;
+            playTone(['C5', 'G5'], '16n');
+            showToast(`🛍️ ${item.name} 구매 및 착용 완료!`);
+            updateUI();
+        }
+
+        // --- 상점 및 직접 꾸미기 UI 렌더링 ---
+        function renderShop() {
+            const container = document.getElementById('shop-list');
+            container.innerHTML = '';
+
+            if (state.currentTab === 'custom') {
+                container.innerHTML = `
+                    <div class="bg-blue-50/70 p-2.5 rounded-2xl border border-blue-200 space-y-2.5">
+                        <div>
+                            <div class="text-xs font-bold text-blue-900 mb-1">🎨 눈사람 색상</div>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                ${customOptions.colors.map(c => `
+                                    <button onclick="setCustom('bodyColor', '${c.id}', '${c.stroke}')" 
+                                            class="py-1.5 px-1 rounded-xl text-xs font-bold border-2 ${state.custom.bodyColor === c.id ? 'border-blue-600 bg-blue-100 text-blue-900' : 'border-slate-200 bg-white text-slate-700'}">
+                                        ${c.name}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-blue-900 mb-1">👀 눈 모양</div>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                ${customOptions.eyes.map(e => `
+                                    <button onclick="setCustom('eyes', '${e.id}')" 
+                                            class="py-1.5 px-1 rounded-xl text-xs font-bold border-2 ${state.custom.eyes === e.id ? 'border-blue-600 bg-blue-100 text-blue-900' : 'border-slate-200 bg-white text-slate-700'}">
+                                        ${e.name}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-blue-900 mb-1">🥕 코 모양</div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                ${customOptions.noses.map(n => `
+                                    <button onclick="setCustom('nose', '${n.id}')" 
+                                            class="py-1.5 px-1 rounded-xl text-xs font-bold border-2 ${state.custom.nose === n.id ? 'border-blue-600 bg-blue-100 text-blue-900' : 'border-slate-200 bg-white text-slate-700'}">
+                                        ${n.name}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-blue-900 mb-1">👄 입 & 볼터치</div>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                ${customOptions.mouths.map(m => `
+                                    <button onclick="setCustom('mouth', '${m.id}')" 
+                                            class="py-1.5 px-1 rounded-xl text-xs font-bold border-2 ${state.custom.mouth === m.id ? 'border-blue-600 bg-blue-100 text-blue-900' : 'border-slate-200 bg-white text-slate-700'}">
+                                        ${m.name}
+                                    </button>
+                                `).join('')}
+                                <button onclick="setCustom('blush', true)" 
+                                        class="py-1.5 px-1 rounded-xl text-xs font-bold border-2 ${state.custom.blush ? 'border-pink-500 bg-pink-100 text-pink-800' : 'border-slate-200 bg-white text-slate-700'}">
+                                    볼터치 ${state.custom.blush ? 'ON' : 'OFF'}
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-blue-900 mb-1">🔘 몸통 단추</div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                ${customOptions.buttons.map(b => `
+                                    <button onclick="setCustom('buttons', '${b.id}')" 
+                                            class="py-1.5 px-1 rounded-xl text-xs font-bold border-2 ${state.custom.buttons === b.id ? 'border-blue-600 bg-blue-100 text-blue-900' : 'border-slate-200 bg-white text-slate-700'}">
+                                        ${b.name}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const items = shopCatalog[state.currentTab] || [];
+            items.forEach(item => {
+                const isOwned = state.owned.includes(item.id);
+                const isEquipped = Object.values(state.equipped).includes(item.id);
+                let btnLabel = `${item.price}원`;
+                let btnClass = 'bg-blue-600 hover:bg-blue-700 text-white';
+
+                if (state.currentTab !== 'parts' && isOwned) {
+                    if (isEquipped) {
+                        btnLabel = '착용중 ✓';
+                        btnClass = 'bg-emerald-600 text-white';
+                    } else {
+                        btnLabel = '착용하기';
+                        btnClass = 'bg-sky-500 hover:bg-sky-600 text-white';
+                    }
+                }
+
+                container.innerHTML += `
+                    <div class="flex items-center justify-between bg-slate-50 border border-slate-200 p-2.5 rounded-2xl">
+                        <div>
+                            <div class="font-bold text-sm text-slate-800">${item.name}</div>
+                            <div class="text-[11px] text-slate-500">${item.desc}</div>
+                        </div>
+                        <button onclick="handleItemAction('${state.currentTab}', '${item.id}')" 
+                                class="btn-game ${btnClass} text-xs font-bold px-3 py-2 rounded-xl whitespace-nowrap">
+                            ${btnLabel}
+                        </button>
+                    </div>
+                `;
+            });
+        }
+
+        // --- 전체 UI 수치 갱신 ---
+        function updateUI() {
+            document.getElementById('snow-count').textContent = state.snow;
+            document.getElementById('money-count').textContent = `${state.money}원`;
+            document.getElementById('chip-count').textContent = `${state.chips}개`;
+            document.getElementById('bungeo-stock').textContent = state.bungeoStock;
+            document.getElementById('snowman-level').textContent = state.snowmanLevel;
+            document.getElementById('snow-power').textContent = 4 + state.chips;
+            document.getElementById('bungeo-price').textContent = 250 + (state.chips * 100);
+
+            const buildTitle = document.getElementById('build-btn-title');
+            const buildCost = document.getElementById('build-btn-cost');
+            
+            if (state.snowmanLevel === 0) {
+                buildTitle.textContent = '⛄ 눈사람 만들기';
+                buildCost.textContent = '눈 30개 필요 (몸통+머리 쌓기)';
+            } else {
+                const neededSnow = (state.snowmanLevel + 1) * 30;
+                buildTitle.textContent = '⬆️ 눈사람 키우기';
+                buildCost.textContent = `눈 ${neededSnow}개 필요 (Lv.${state.snowmanLevel + 1})`;
+            }
+
+            renderSnowman();
+            renderShop();
+        }
+
+        // --- 커스텀 눈사람 SVG 렌더링 ---
+        function renderSnowman() {
+            const layerBody = document.getElementById('layer-body');
+            const layerHead = document.getElementById('layer-head');
+            const layerFace = document.getElementById('layer-face');
+            const layerArms = document.getElementById('layer-arms');
+            const layerScarf = document.getElementById('layer-scarf');
+            const layerHat = document.getElementById('layer-hat');
+            const layerItem = document.getElementById('layer-item');
+            const layerChip = document.getElementById('layer-chip');
+
+            [layerBody, layerHead, layerFace, layerArms, layerScarf, layerHat, layerItem, layerChip].forEach(el => el.innerHTML = '');
+
+            // 0단계: 아직 눈사람을 만들기 전 빈 눈더미 표시
+            if (state.snowmanLevel === 0) {
+                layerBody.innerHTML = `
+                    <ellipse cx="100" cy="188" rx="38" ry="13" fill="#ffffff" stroke="#93c5fd" stroke-width="2.5" stroke-dasharray="4 3"/>
+                    <text x="100" y="191" text-anchor="middle" font-size="10" fill="#2563eb" font-weight="bold">여기에 눈사람 쌓기</text>
+                `;
+                return;
+            }
+
+            const scale = Math.min(1 + (state.snowmanLevel - 1) * 0.025, 1.12);
+            const { bodyColor, strokeColor, eyes, nose, mouth, buttons, blush } = state.custom;
+
+            // 1. 몸통
+            layerBody.innerHTML = `
+                <g transform="translate(100, 150) scale(${scale}) translate(-100, -150)">
+                    <ellipse cx="100" cy="152" rx="46" ry="42" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3"/>
+                    ${renderButtons(buttons)}
+                </g>
+            `;
+
+            // 2. 반도체 칩 코어 (가슴 중앙)
+            if (state.chips > 0) {
+                layerChip.innerHTML = `
+                    <rect x="92" y="122" width="16" height="12" rx="3" fill="#4f46e5" stroke="#c7d2fe" stroke-width="1.5"/>
+                    <circle cx="100" cy="128" r="2.5" fill="#38bdf8"/>
+                `;
+            }
+
+            // 3. 머리
+            layerHead.innerHTML = `
+                <circle cx="100" cy="88" r="32" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3"/>
+            `;
+
+            // 4. 표정
+            layerFace.innerHTML = `
+                ${blush ? `
+                    <ellipse cx="83" cy="92" rx="5.5" ry="3.5" fill="#f472b6" opacity="0.55"/>
+                    <ellipse cx="117" cy="92" rx="5.5" ry="3.5" fill="#f472b6" opacity="0.55"/>
+                ` : ''}
+                ${renderEyes(eyes)}
+                ${renderNose(nose)}
+                ${renderMouth(mouth)}
+            `;
+
+            // 5. 목도리
+            if (state.equipped.scarf === 'scarf_blue') {
+                layerScarf.innerHTML = `
+                    <path d="M74,112 Q100,122 126,112" stroke="#2563eb" stroke-width="11" stroke-linecap="round" fill="none"/>
+                    <rect x="110" y="114" width="10" height="24" rx="5" fill="#1d4ed8"/>
+                `;
+            } else if (state.equipped.scarf === 'scarf_red') {
+                layerScarf.innerHTML = `
+                    <path d="M74,112 Q100,122 126,112" stroke="#ef4444" stroke-width="11" stroke-linecap="round" fill="none"/>
+                    <rect x="110" y="114" width="10" height="24" rx="5" fill="#dc2626"/>
+                `;
+            }
+
+            // 6. 모자
+            if (state.equipped.hat === 'hat_santa') {
+                layerHat.innerHTML = `
+                    <path d="M72,66 Q100,24 130,66 Z" fill="#ef4444" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+                    <rect x="69" y="61" width="62" height="10" rx="5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+                    <circle cx="131" cy="65" r="7" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+                `;
+            } else if (state.equipped.hat === 'hat_bucket') {
+                layerHat.innerHTML = `
+                    <rect x="78" y="34" width="44" height="28" rx="6" fill="#2563eb" stroke="#1d4ed8" stroke-width="2"/>
+                    <rect x="72" y="58" width="56" height="7" rx="3.5" fill="#3b82f6"/>
+                `;
+            } else if (state.equipped.hat === 'hat_crown') {
+                layerHat.innerHTML = `
+                    <path d="M78,60 L82,40 L92,52 L100,36 L108,52 L118,40 L122,60 Z" fill="#facc15" stroke="#eab308" stroke-width="2" stroke-linejoin="round"/>
+                `;
+            }
+
+            // 7. 팔 & 손에 들기 아이템
+            if (state.equipped.item === 'item_branch') {
+                layerArms.innerHTML = `
+                    <path d="M56,142 L30,124 M38,130 L32,118" stroke="#78350f" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M144,142 L170,124 M162,130 L168,118" stroke="#78350f" stroke-width="4.5" stroke-linecap="round"/>
+                `;
+            } else if (state.equipped.item === 'item_bungeo') {
+                layerArms.innerHTML = `
+                    <path d="M56,142 L34,132" stroke="#78350f" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M144,142 L166,132" stroke="#78350f" stroke-width="4.5" stroke-linecap="round"/>
+                `;
+                layerItem.innerHTML = `
+                    <g transform="translate(154, 114)">
+                        <ellipse cx="16" cy="14" rx="14" ry="9" fill="#f59e0b" stroke="#b45309" stroke-width="2"/>
+                        <polygon points="2,14 -6,7 -6,21" fill="#f59e0b" stroke="#b45309" stroke-width="2"/>
+                        <circle cx="22" cy="12" r="1.5" fill="#451a03"/>
+                    </g>
+                `;
+            } else if (state.equipped.item === 'item_cross') {
+                layerArms.innerHTML = `
+                    <path d="M56,142 L34,132" stroke="#78350f" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M144,142 L166,132" stroke="#78350f" stroke-width="4.5" stroke-linecap="round"/>
+                `;
+                layerItem.innerHTML = `
+                    <line x1="166" y1="165" x2="166" y2="96" stroke="#eab308" stroke-width="4" stroke-linecap="round"/>
+                    <circle cx="166" cy="94" r="9" fill="#fef08a" stroke="#f59e0b" stroke-width="2"/>
+                `;
+            }
+        }
+
+        function renderEyes(type) {
+            if (type === 'happy') {
+                return `
+                    <path d="M84,83 Q89,77 94,83" stroke="#1e293b" stroke-width="3" stroke-linecap="round" fill="none"/>
+                    <path d="M106,83 Q111,77 116,83" stroke="#1e293b" stroke-width="3" stroke-linecap="round" fill="none"/>
+                `;
+            }
+            if (type === 'star') {
+                return `
+                    <circle cx="89" cy="82" r="4.5" fill="#1e293b"/>
+                    <circle cx="87.5" cy="80.5" r="1.5" fill="#ffffff"/>
+                    <circle cx="111" cy="82" r="4.5" fill="#1e293b"/>
+                    <circle cx="109.5" cy="80.5" r="1.5" fill="#ffffff"/>
+                `;
+            }
+            if (type === 'cool') {
+                return `
+                    <rect x="78" y="77" width="18" height="11" rx="4" fill="#0f172a"/>
+                    <rect x="104" y="77" width="18" height="11" rx="4" fill="#0f172a"/>
+                    <line x1="96" y1="81" x2="104" y2="81" stroke="#0f172a" stroke-width="3"/>
+                `;
+            }
+            return `
+                <circle cx="89" cy="82" r="3.5" fill="#1e293b"/>
+                <circle cx="111" cy="82" r="3.5" fill="#1e293b"/>
+            `;
+        }
+
+        function renderNose(type) {
+            if (type === 'red') {
+                return `<circle cx="100" cy="90" r="5" fill="#ef4444"/>`;
+            }
+            if (type === 'heart') {
+                return `<circle cx="100" cy="90" r="4.5" fill="#ec4899"/>`;
+            }
+            return `<path d="M98,87 L115,91 L98,94 Z" fill="#f97316" stroke="#ea580c" stroke-width="1" stroke-linejoin="round"/>`;
+        }
+
+        function renderMouth(type) {
+            if (type === 'teeth') {
+                return `
+                    <path d="M91,98 Q100,106 109,98" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                    <rect x="97" y="100" width="6" height="4" rx="1" fill="#ffffff" stroke="#1e293b" stroke-width="1"/>
+                `;
+            }
+            if (type === 'cat') {
+                return `
+                    <path d="M92,99 Q96,103 100,99 Q104,103 108,99" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                `;
+            }
+            return `<path d="M91,98 Q100,106 109,98" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" fill="none"/>`;
+        }
+
+        function renderButtons(type) {
+            if (type === 'heart') {
+                return `
+                    <circle cx="100" cy="144" r="4" fill="#f43f5e"/>
+                    <circle cx="100" cy="162" r="4" fill="#f43f5e"/>
+                `;
+            }
+            if (type === 'star') {
+                return `
+                    <circle cx="100" cy="144" r="4.5" fill="#eab308"/>
+                    <circle cx="100" cy="162" r="4.5" fill="#eab308"/>
+                `;
+            }
+            return `
+                <circle cx="100" cy="144" r="3.5" fill="#334155"/>
+                <circle cx="100" cy="162" r="3.5" fill="#334155"/>
+            `;
+        }
+
+        // --- 우리 반 자랑하기 모달 ---
+        function shareSnowman() {
+            if (state.snowmanLevel === 0) {
+                showToast('먼저 눈사람을 만든 뒤에 우리 반에 자랑할 수 있어요!');
+                return;
+            }
+            playTone(['C5', 'E5', 'G5'], '16n');
+            const nameInput = document.getElementById('snowman-name').value.trim() || '이름 없는 눈사람';
+            document.getElementById('modal-snowman-title').textContent = nameInput;
+            document.getElementById('modal-lv').textContent = state.snowmanLevel;
+            document.getElementById('modal-chip').textContent = state.chips;
+
+            const preview = document.getElementById('modal-preview');
+            const svgClone = document.getElementById('snowman-svg').cloneNode(true);
+            svgClone.classList.remove('w-48', 'h-52', 'sm:w-56', 'sm:h-60');
+            svgClone.classList.add('w-40', 'h-44');
+            preview.innerHTML = '';
+            preview.appendChild(svgClone);
+
+            const modal = document.getElementById('share-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeShareModal() {
+            const modal = document.getElementById('share-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyShareText() {
+            const nameInput = document.getElementById('snowman-name').value.trim() || '나만의 눈사람';
+            const shareText = `[1학년 6반 Custom 눈사람] 교회 앞에서 만든 "${nameInput}" (Lv.${state.snowmanLevel}, 반도체 ${state.chips}개 장착) 구경해 봐! ⛄❄️`;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = shareText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            playTone('G5', '32n');
+            showToast('📋 우리 반 자랑 문구가 복사되었어요!');
+        }
+
+        // --- 배경 눈송이 효과 ---
+        function createSnowflake() {
+            const flake = document.createElement('div');
+            flake.className = 'snowflake';
+            flake.textContent = ['❄', '❅', '•'][Math.floor(Math.random() * 3)];
+            flake.style.left = Math.random() * 100 + 'vw';
+            flake.style.opacity = (Math.random() * 0.6 + 0.3).toFixed(2);
+            flake.style.fontSize = (Math.random() * 10 + 10) + 'px';
+            const duration = Math.random() * 4 + 4;
+            flake.style.animationDuration = duration + 's';
+            document.body.appendChild(flake);
+            setTimeout(() => flake.remove(), duration * 1000);
+        }
+
+        window.onload = function() {
+            setInterval(createSnowflake, 350);
+            updateUI();
+        };
+    </script>
+</body>
+</html>
