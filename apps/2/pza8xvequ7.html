@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>겨울에 뭐하지? (W?)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua (귀엽고 신나는 손글씨 느낌의 한글 폰트) -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        /* 전체 폰트 및 기본 배경 설정 */
+        body {
+            font-family: 'Jua', sans-serif;
+            background: linear-gradient(135deg, #bae6fd 0%, #e0f2fe 50%, #f0f9ff 100%);
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 내리는 눈 애니메이션을 위한 캔버스 */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* 스마트폰 프레임 스타일 */
+        .phone-frame {
+            box-shadow: 0 25px 50px -12px rgba(2, 132, 199, 0.25), 
+                        0 0 0 10px #ffffff, 
+                        0 0 0 13px #7dd3fc;
+            transition: transform 0.3s ease;
+        }
+
+        /* 결과 카드 둥실둥실 애니메이션 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .floating {
+            animation: float 2.5s ease-in-out infinite;
+        }
+
+        /* 당첨 시 팡! 터지는 팝 애니메이션 */
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            70% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 룰렛 돌아갈 때 흔들리는 효과 */
+        @keyframes shake {
+            0%, 100% { transform: rotate(0deg) scale(1.02); }
+            25% { transform: rotate(-2deg) scale(1.02); }
+            75% { transform: rotate(2deg) scale(1.02); }
+        }
+        .roulette-spinning {
+            animation: shake 0.15s infinite;
+        }
+
+        /* 버튼 입체감 (3D 눌림 효과) */
+        .btn-3d {
+            transition: all 0.1s ease;
+            box-shadow: 0 6px 0 #0284c7, 0 10px 15px rgba(2, 132, 199, 0.3);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #0284c7, 0 4px 6px rgba(2, 132, 199, 0.3);
+        }
+
+        .btn-3d-replay {
+            transition: all 0.1s ease;
+            box-shadow: 0 6px 0 #d97706, 0 10px 15px rgba(217, 119, 6, 0.3);
+        }
+        .btn-3d-replay:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #d97706, 0 4px 6px rgba(217, 119, 6, 0.3);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 relative">
+
+    <!-- 눈 내리는 효과 캔버스 -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- 스마트폰 앱 컨테이너 (설계도 화면 1 비율 및 배치) -->
+    <main class="phone-frame relative z-10 w-full max-w-[380px] min-h-[680px] bg-gradient-to-b from-sky-300 via-sky-100 to-white rounded-[44px] p-6 flex flex-col justify-between items-center border-4 border-sky-200">
+        
+        <!-- 스마트폰 상단 스피커 노치 장식 -->
+        <div class="w-24 h-2 bg-sky-900/20 rounded-full mb-2"></div>
+
+        <!-- 1. 상단 타이틀 박스 ("겨울에 뭐하지?" + 로고 W?) -->
+        <header class="w-full flex flex-col items-center mt-1">
+            <div class="bg-white/95 backdrop-blur-sm border-4 border-sky-400 rounded-2xl px-5 py-3 shadow-md flex items-center justify-center gap-3 w-full">
+                <!-- 설계도 우측 상단 'W?' 로고 배지 -->
+                <div class="w-10 h-10 bg-sky-500 text-white rounded-xl flex items-center justify-center text-xl font-bold shadow-inner border-2 border-sky-200 transform -rotate-6 shrink-0">
+                    W?
+                </div>
+                <h1 class="text-2xl sm:text-3xl text-sky-900 tracking-wide">
+                    겨울에 뭐하지?
+                </h1>
+            </div>
+            <!-- 사운드 ON/OFF 토글 작은 버튼 -->
+            <div class="w-full flex justify-end mt-2 px-1">
+                <button id="sound-toggle" class="text-xs bg-white/80 hover:bg-white text-sky-700 px-3 py-1 rounded-full shadow-sm border border-sky-200 flex items-center gap-1 transition">
+                    <span id="sound-icon">🔊</span> <span id="sound-text">효과음 켜짐</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. 중앙 결과 카드 영역 (부품 1: 결과 카드) -->
+        <section id="result-card" class="w-full my-4 flex-1 max-h-[340px] bg-white rounded-3xl border-4 border-sky-400 shadow-xl p-6 flex flex-col items-center justify-center text-center relative overflow-hidden">
+            
+            <!-- 카드 배경 눈송이 장식 -->
+            <div class="absolute top-3 left-4 text-sky-100 text-3xl pointer-events-none">❄️</div>
+            <div class="absolute bottom-3 right-4 text-sky-100 text-3xl pointer-events-none">❄️</div>
+            <div class="absolute top-4 right-5 text-sky-100 text-xl pointer-events-none">✨</div>
+
+            <!-- 상태 배지 -->
+            <div id="status-badge" class="mb-3 px-3 py-1 bg-sky-100 text-sky-700 rounded-full text-sm">
+                오늘의 겨울 놀이 추천!
+            </div>
+
+            <!-- 일러스트 / 아이콘 출력 영역 -->
+            <div id="activity-visual" class="w-36 h-36 flex items-center justify-center mb-4 floating">
+                <!-- 초기 대기 화면 아이콘 -->
+                <div class="text-7xl">⛄</div>
+            </div>
+
+            <!-- 활동 이름 텍스트 영역 -->
+            <h2 id="activity-title" class="text-3xl text-gray-800 tracking-tight leading-snug">
+                버튼을 눌러<br>룰렛을 돌려보세요!
+            </h2>
+
+            <!-- 활동 한줄 설명 -->
+            <p id="activity-desc" class="text-sm text-sky-600 mt-2">
+                신나는 겨울 활동을 골라줄게요!
+            </p>
+        </section>
+
+        <!-- 3. 하단 버튼 영역 (부품 2: 선택 버튼 / 부품 3: 다시하기 버튼) -->
+        <footer class="w-full mb-2">
+            <!-- 조건 1: 시작(선택) 버튼 -->
+            <button id="start-btn" class="btn-3d w-full py-5 bg-sky-500 hover:bg-sky-400 text-white rounded-2xl text-2xl sm:text-3xl tracking-wider border-2 border-sky-300 flex items-center justify-center gap-2 cursor-pointer">
+                <span>🎯</span>
+                <span>선택하기 (시작)</span>
+            </button>
+
+            <!-- 조건 2: 결과가 나오면 나타나는 다시하기 (replay) 버튼 -->
+            <button id="replay-btn" class="btn-3d-replay hidden w-full py-5 bg-amber-400 hover:bg-amber-300 text-amber-950 rounded-2xl text-2xl sm:text-3xl tracking-wider border-2 border-amber-200 flex items-center justify-center gap-2 cursor-pointer">
+                <span>🔄</span>
+                <span>다시하기 (replay)</span>
+            </button>
+        </footer>
+
+        <!-- 스마트폰 하단 홈 바 장식 -->
+        <div class="w-32 h-1.5 bg-sky-900/25 rounded-full mt-2"></div>
+    </main>
+
+    <script>
+        /**
+         * 1. 겨울 활동 데이터 목록
+         * 설계도 화면 1에 직접 그려진 '붕어빵 먹기'를 1순위로 포함하고,
+         * 그에 어울리는 귀여운 커스텀 SVG 일러스트를 제작하여 넣었습니다.
+         */
+        const winterActivities = [
+            {
+                title: "붕어빵 먹기",
+                desc: "머리부터 먹을까? 꼬리부터 먹을까? 팥 vs 슈크림!",
+                isCustomSvg: true,
+                // 설계도 그림 속 붕어빵을 귀엽게 재현한 SVG 일러스트
+                svg: `
+                <svg viewBox="0 0 200 140" class="w-full h-full drop-shadow-md">
+                    <!-- 따뜻한 김 모락모락 -->
+                    <path d="M65 25 Q60 15 68 8" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M95 20 Q90 10 98 3" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M125 25 Q120 15 128 8" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <!-- 지느러미 (위/아래) -->
+                    <path d="M75 42 Q95 22 115 44 Z" fill="#d97706" stroke="#78350f" stroke-width="3" stroke-linejoin="round"/>
+                    <path d="M80 98 Q95 115 110 98 Z" fill="#d97706" stroke="#78350f" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- 꼬리 지느러미 -->
+                    <path d="M140 70 L178 42 Q170 70 178 98 Z" fill="#f59e0b" stroke="#78350f" stroke-width="3.5" stroke-linejoin="round"/>
+                    <line x1="150" y1="66" x2="170" y2="55" stroke="#78350f" stroke-width="2.5" stroke-linecap="round"/>
+                    <line x1="152" y1="70" x2="172" y2="70" stroke="#78350f" stroke-width="2.5" stroke-linecap="round"/>
+                    <line x1="150" y1="74" x2="170" y2="85" stroke="#78350f" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- 붕어빵 몸통 -->
+                    <path d="M25 70 C25 38, 115 35, 148 70 C115 105, 25 102, 25 70 Z" fill="#fbbf24" stroke="#78350f" stroke-width="4" stroke-linejoin="round"/>
+                    <!-- 아가미 선 -->
+                    <path d="M62 46 Q72 70 62 94" stroke="#78350f" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <!-- 비늘 무늬 (설계도 디테일 반영) -->
+                    <path d="M80 55 Q88 62 80 69" stroke="#b45309" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M80 71 Q88 78 80 85" stroke="#b45309" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M98 52 Q106 60 98 68" stroke="#b45309" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M98 72 Q106 80 98 88" stroke="#b45309" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M116 58 Q124 65 116 72" stroke="#b45309" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M116 72 Q124 79 116 86" stroke="#b45309" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <!-- 귀여운 눈과 볼터치 -->
+                    <circle cx="44" cy="63" r="4.5" fill="#451a03"/>
+                    <circle cx="42.5" cy="61.5" r="1.5" fill="#ffffff"/>
+                    <ellipse cx="48" cy="74" rx="5" ry="3" fill="#f87171" opacity="0.7"/>
+                </svg>`
+            },
+            {
+                title: "눈사람 만들기",
+                desc: "동글동글 눈을 굴려 나만의 멋진 눈사람 완성!",
+                emoji: "⛄"
+            },
+            {
+                title: "군고구마 먹기",
+                desc: "호호 불어가며 먹는 달콤하고 따끈한 군고구마!",
+                emoji: "🍠"
+            },
+            {
+                title: "스키 / 보드 타기",
+                desc: "하얀 설원 위를 쌩쌩 달리는 짜릿한 겨울 스포츠!",
+                emoji: "⛷️"
+            },
+            {
+                title: "신나는 눈싸움",
+                desc: "친구들과 함께 뭉쳐서 던지는 스릴 만점 눈싸움!",
+                emoji: "❄️"
+            },
+            {
+                title: "핫초코 마시기",
+                desc: "마시멜로 동동 띄운 달달한 핫초코로 몸 녹이기!",
+                emoji: "☕"
+            },
+            {
+                title: "이불 속 귤 까먹기",
+                desc: "따뜻한 전기장판 위에서 새콤달콤 귤 무한 흡입!",
+                emoji: "🍊"
+            },
+            {
+                title: "아이스 스케이트",
+                desc: "반짝이는 빙판 위를 미끄러지듯 씽씽 달려보자!",
+                emoji: "⛸️"
+            },
+            {
+                title: "호빵 & 어묵 먹기",
+                desc: "김이 모락모락 나는 겨울 길거리 간식 투어!",
+                emoji: "🍢"
+            }
+        ];
+
+        /**
+         * 2. Web Audio API를 이용한 경쾌한 효과음 생성기 (외부 파일 불필요)
+         */
+        let audioCtx = null;
+        let isSoundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // 룰렛 돌아갈 때 경쾌한 '뾱!' 소리
+        function playTickSound(pitchIndex) {
+            if (!isSoundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                // 도-레-미-파-솔 음계로 경쾌하게 변주
+                const notes = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00];
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(notes[pitchIndex % notes.length], audioCtx.currentTime);
+                
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.08);
+            } catch (e) {
+                // 오디오 차단 예외 무시
+            }
+        }
+
+        // 결과 당첨 시 신나는 팡파레 화음 소리
+        function playWinSound() {
+            if (!isSoundEnabled) return;
+            try {
+                initAudio();
+                const chord = [523.25, 659.25, 783.99, 1046.50]; // 도-미-솔-높은도
+                chord.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.type = 'triangle';
+                    const startTime = audioCtx.currentTime + idx * 0.07;
+                    osc.frequency.setValueAtTime(freq, startTime);
+                    
+                    gain.gain.setValueAtTime(0.2, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.45);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.45);
+                });
+            } catch (e) {
+                // 오디오 차단 예외 무시
+            }
+        }
+
+        /**
+         * 3. DOM 요소 및 게임 상태 관리
+         */
+        const startBtn = document.getElementById('start-btn');
+        const replayBtn = document.getElementById('replay-btn');
+        const resultCard = document.getElementById('result-card');
+        const statusBadge = document.getElementById('status-badge');
+        const activityVisual = document.getElementById('activity-visual');
+        const activityTitle = document.getElementById('activity-title');
+        const activityDesc = document.getElementById('activity-desc');
+        const soundToggle = document.getElementById('sound-toggle');
+        const soundIcon = document.getElementById('sound-icon');
+        const soundText = document.getElementById('sound-text');
+
+        let isSpinning = false;
+        let lastIndex = -1;
+
+        // 효과음 켜기/끄기 토글
+        soundToggle.addEventListener('click', () => {
+            isSoundEnabled = !isSoundEnabled;
+            soundIcon.textContent = isSoundEnabled ? '🔊' : '🔇';
+            soundText.textContent = isSoundEnabled ? '효과음 켜짐' : '효과음 꺼짐';
+        });
+
+        // 카드에 활동 내용을 렌더링하는 함수
+        function renderActivity(item, isFinal = false) {
+            if (item.isCustomSvg) {
+                activityVisual.innerHTML = item.svg;
+            } else {
+                activityVisual.innerHTML = `<div class="text-7xl select-none">${item.emoji}</div>`;
+            }
+
+            activityTitle.innerHTML = item.title;
+            activityDesc.textContent = item.desc;
+
+            if (isFinal) {
+                // 당첨 연출 효과
+                activityVisual.classList.remove('pop-in');
+                void activityVisual.offsetWidth; // 리플로우 트리거
+                activityVisual.classList.add('pop-in', 'floating');
+                
+                resultCard.classList.remove('border-sky-400');
+                resultCard.classList.add('border-amber-400', 'bg-amber-50/40');
+                statusBadge.className = 'mb-3 px-4 py-1 bg-amber-400 text-amber-950 rounded-full text-sm font-bold shadow-sm';
+                statusBadge.textContent = '🎉 오늘의 추천 활동 당첨!';
+            } else {
+                // 돌아가는 중 연출
+                activityVisual.classList.remove('floating', 'pop-in');
+                resultCard.classList.remove('border-amber-400', 'bg-amber-50/40');
+                resultCard.classList.add('border-sky-400');
+                statusBadge.className = 'mb-3 px-3 py-1 bg-sky-500 text-white rounded-full text-sm animate-pulse';
+                statusBadge.textContent = '🎲 두근두근 고르는 중...';
+            }
+        }
+
+        /**
+         * 조건 1 & 조건 2 실행 함수: 룰렛 회전 및 결과 표시
+         */
+        function spinRoulette() {
+            if (isSpinning) return;
+            isSpinning = true;
+
+            // 버튼 상태 업데이트 (돌아가는 동안 비활성화 느낌)
+            startBtn.disabled = true;
+            replayBtn.disabled = true;
+            startBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            replayBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            resultCard.classList.add('roulette-spinning');
+
+            let step = 0;
+            const totalSteps = 22; // 총 22번 빠르게 전환 후 점점 감속
+            let currentDelay = 55; // 초기 속도 (ms)
+
+            // 최종 당첨 인덱스 미리 결정 (직전 결과와 겹치지 않게 처리)
+            let targetIndex;
+            do {
+                targetIndex = Math.floor(Math.random() * winterActivities.length);
+            } while (targetIndex === lastIndex && winterActivities.length > 1);
+            lastIndex = targetIndex;
+
+            function nextStep() {
+                // 순서대로 항목을 보여주다가 마지막에 targetIndex에 정확히 멈춤
+                const displayIndex = (step === totalSteps) 
+                    ? targetIndex 
+                    : (targetIndex + (totalSteps - step)) % winterActivities.length;
+
+                const currentItem = winterActivities[displayIndex];
+                
+                if (step < totalSteps) {
+                    renderActivity(currentItem, false);
+                    playTickSound(step);
+                    step++;
+                    // 후반부로 갈수록 룰렛 속도가 자연스럽게 느려짐
+                    if (step > totalSteps - 7) {
+                        currentDelay += 35;
+                    }
+                    setTimeout(nextStep, currentDelay);
+                } else {
+                    // 룰렛 정지 및 최종 결과 출력!
+                    resultCard.classList.remove('roulette-spinning');
+                    renderActivity(currentItem, true);
+                    playWinSound();
+                    createBurstSnow(); // 당첨 축하 눈송이 폭죽
+
+                    isSpinning = false;
+                    startBtn.disabled = false;
+                    replayBtn.disabled = false;
+                    startBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                    replayBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+
+                    // 조건 2: 결과가 나오면 시작 버튼을 숨기고 '다시하기 (replay)' 버튼 표시
+                    startBtn.classList.add('hidden');
+                    replayBtn.classList.remove('hidden');
+                    replayBtn.classList.add('pop-in');
+                }
+            }
+
+            nextStep();
+        }
+
+        // 이벤트 리스너 연결
+        startBtn.addEventListener('click', spinRoulette);
+        replayBtn.addEventListener('click', spinRoulette);
+
+        /**
+         * 4. 배경 눈 내리는 애니메이션 (하늘색 & 흰눈 분위기 연출)
+         */
+        const canvas = document.getElementById('snow-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let snowflakes = [];
+
+        function resizeCanvas() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 초기 눈송이 생성
+        function initSnowflakes() {
+            snowflakes = [];
+            const count = Math.min(Math.floor(width / 12), 80);
+            for (let i = 0; i < count; i++) {
+                snowflakes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    radius: Math.random() * 4 + 2,
+                    speedY: Math.random() * 1.5 + 0.8,
+                    speedX: Math.random() * 1 - 0.5,
+                    opacity: Math.random() * 0.6 + 0.3
+                });
+            }
+        }
+
+        // 결과 당첨 시 눈송이가 반짝이며 추가되는 효과
+        function createBurstSnow() {
+            for (let i = 0; i < 25; i++) {
+                snowflakes.push({
+                    x: width / 2 + (Math.random() * 200 - 100),
+                    y: height / 2 + (Math.random() * 200 - 100),
+                    radius: Math.random() * 5 + 3,
+                    speedY: Math.random() * 2.5 + 1,
+                    speedX: Math.random() * 4 - 2,
+                    opacity: 0.95
+                });
+            }
+            // 너무 많아지지 않게 개수 유지
+            if (snowflakes.length > 130) {
+                snowflakes.splice(0, snowflakes.length - 130);
+            }
+        }
+
+        function animateSnow() {
+            ctx.clearRect(0, 0, width, height);
+            
+            snowflakes.forEach(flake => {
+                ctx.beginPath();
+                ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+                ctx.fill();
+
+                flake.y += flake.speedY;
+                flake.x += flake.speedX + Math.sin(flake.y * 0.02) * 0.4;
+
+                if (flake.y > height) {
+                    flake.y = -10;
+                    flake.x = Math.random() * width;
+                }
+                if (flake.x > width) flake.x = 0;
+                if (flake.x < 0) flake.x = width;
+            });
+
+            requestAnimationFrame(animateSnow);
+        }
+
+        window.onload = function() {
+            initSnowflakes();
+            animateSnow();
+        };
+    </script>
+</body>
+</html>
