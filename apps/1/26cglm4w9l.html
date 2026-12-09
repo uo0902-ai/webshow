@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>눈사람 만들기 - 바이브코딩 프로젝트</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* 설계도 분위기(귀여운, 깔끔한, 하얀색 & 파란색)를 살린 커스텀 스타일 */
+        body {
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+            background: linear-gradient(180deg, #E0F2FE 0%, #BAE6FD 50%, #F0F9FF 100%);
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .font-body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+
+        /* 귀여운 입체 버튼 스타일 */
+        .cute-btn {
+            background-color: #FFFFFF;
+            color: #0284C7;
+            border: 3px solid #38BDF8;
+            box-shadow: 0 5px 0 #0284C7;
+            transition: all 0.1s ease;
+        }
+
+        .cute-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #0284C7;
+        }
+
+        .cute-btn-blue {
+            background-color: #0EA5E9;
+            color: #FFFFFF;
+            border: 3px solid #0284C7;
+            box-shadow: 0 5px 0 #0369A1;
+            transition: all 0.1s ease;
+        }
+
+        .cute-btn-blue:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #0369A1;
+        }
+
+        .cute-btn-orange {
+            background-color: #F59E0B;
+            color: #FFFFFF;
+            border: 3px solid #D97706;
+            box-shadow: 0 4px 0 #B45309;
+            transition: all 0.1s ease;
+        }
+
+        .cute-btn-orange:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #B45309;
+        }
+
+        .cute-btn-orange:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 눈 내리는 배경 애니메이션 */
+        @keyframes snowfall {
+            0% { transform: translateY(-10px) translateX(0); opacity: 0.8; }
+            50% { transform: translateY(50vh) translateX(15px); opacity: 1; }
+            100% { transform: translateY(105vh) translateX(-10px); opacity: 0.3; }
+        }
+
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: white;
+            pointer-events: none;
+            z-index: 1;
+            animation: snowfall linear infinite;
+        }
+
+        /* 모바일 화면 비율 프레임 */
+        #app-container {
+            max-width: 440px;
+            width: 100%;
+            height: 100dvh;
+            margin: 0 auto;
+            position: relative;
+            background: linear-gradient(180deg, #7DD3FC 0%, #BAE6FD 40%, #E0F2FE 85%, #FFFFFF 100%);
+            box-shadow: 0 0 30px rgba(2, 132, 199, 0.2);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 둥실둥실 애니메이션 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+
+    <!-- 배경 장식 눈송이 컨테이너 -->
+    <div id="snow-bg"></div>
+
+    <!-- 메인 앱 컨테이너 (스마트폰 화면 비율) -->
+    <div id="app-container" class="flex flex-col justify-between">
+        
+        <!-- ==========================================
+             화면 1: 처음 화면 (타이틀, 시작, 랭킹)
+             ========================================== -->
+        <div id="screen-home" class="absolute inset-0 z-20 flex flex-col items-center justify-between p-6 transition-opacity duration-300">
+            <!-- 상단 여백 및 뱃지 -->
+            <div class="w-full flex justify-between items-center mt-2">
+                <span class="bg-white/80 text-sky-700 px-3 py-1 rounded-full text-sm border border-sky-200 shadow-sm">
+                    ❄️ 1학년 1반 16번 프로젝트
+                </span>
+                <button id="btn-sound" class="bg-white/80 text-sky-700 p-2 rounded-full border border-sky-200 shadow-sm text-sm" title="소리 켜기/끄기">
+                    🔊
+                </button>
+            </div>
+
+            <!-- 중앙 타이틀 & 버튼 영역 (설계도 화면 1 반영) -->
+            <div class="flex flex-col items-center w-full my-auto z-10">
+                <!-- 제목 -->
+                <div class="text-center mb-8 animate-float">
+                    <div class="inline-block bg-white/90 px-4 py-1 rounded-full text-sky-500 text-sm mb-2 shadow-sm border border-sky-100">
+                        떨어지는 눈덩이를 받아 쌓아보자!
+                    </div>
+                    <h1 class="text-5xl sm:text-6xl text-white tracking-wider drop-shadow-[0_4px_0_#0284C7]" style="-webkit-text-stroke: 2px #0284C7;">
+                        눈사람 만들기
+                    </h1>
+                </div>
+
+                <!-- 시작 & 랭킹 버튼 -->
+                <div class="flex flex-col gap-4 w-4/5 max-w-[260px]">
+                    <button onclick="startGame()" class="cute-btn-blue py-4 px-6 rounded-2xl text-2xl tracking-wide flex items-center justify-center gap-2">
+                        <span>▶️</span> 시작
+                    </button>
+                    <button onclick="openRanking()" class="cute-btn py-3.5 px-6 rounded-2xl text-2xl tracking-wide flex items-center justify-center gap-2">
+                        <span>🏆</span> 랭킹
+                    </button>
+                </div>
+            </div>
+
+            <!-- 하단 눈밭과 귀여운 눈사람 일러스트 (설계도 화면 1 하단 그림 반영) -->
+            <div class="relative w-full h-44 flex items-end justify-center pointer-events-none">
+                <!-- SVG 일러스트: 나무와 목도리 두른 눈사람 -->
+                <svg viewBox="0 0 360 160" class="w-full h-full overflow-visible">
+                    <!-- 언덕 눈밭 -->
+                    <path d="M-20,160 L-20,125 Q90,105 180,125 T380,120 L380,160 Z" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="3"/>
+                    
+                    <!-- 왼쪽 겨울 나무 -->
+                    <g transform="translate(45, 75)">
+                        <line x1="15" y1="10" x2="15" y2="50" stroke="#0369A1" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="15" y1="20" x2="5" y2="12" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="15" y1="25" x2="25" y2="16" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="15" y1="34" x2="4" y2="27" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="15" y1="38" x2="26" y2="30" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- 오른쪽 작은 나무 -->
+                    <g transform="translate(290, 88)">
+                        <line x1="12" y1="5" x2="12" y2="38" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="12" y1="14" x2="4" y2="8" stroke="#0369A1" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="12" y1="18" x2="20" y2="11" stroke="#0369A1" stroke-width="2" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- 귀여운 눈사람 (로고 및 화면 1 그림 반영) -->
+                    <g transform="translate(180, 95)">
+                        <!-- 몸통 -->
+                        <circle cx="0" cy="25" r="32" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.5"/>
+                        <!-- 단추 -->
+                        <circle cx="0" cy="18" r="2.5" fill="#0284C7"/>
+                        <circle cx="0" cy="30" r="2.5" fill="#0284C7"/>
+                        <!-- 나뭇가지 팔 -->
+                        <path d="M-30,15 L-52,2 M-44,7 L-50,-2" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+                        <path d="M30,15 L52,2 M44,7 L50,-2" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+                        <!-- 머리 -->
+                        <circle cx="0" cy="-16" r="23" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.5"/>
+                        <!-- 파란 목도리 -->
+                        <path d="M-18,2 Q0,10 18,2" fill="none" stroke="#38BDF8" stroke-width="7" stroke-linecap="round"/>
+                        <path d="M10,4 L15,22" fill="none" stroke="#38BDF8" stroke-width="6" stroke-linecap="round"/>
+                        <!-- 눈과 당근 코, 미소 -->
+                        <circle cx="-8" cy="-20" r="2.5" fill="#0F172A"/>
+                        <circle cx="8" cy="-20" r="2.5" fill="#0F172A"/>
+                        <polygon points="0,-16 14,-13 0,-11" fill="#F97316"/>
+                        <path d="M-7,-9 Q0,-3 7,-9" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
+                    </g>
+                </svg>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             화면 2 & 4: 게임 화면 (눈덩이 쌓기 & 높이 올라갈 때)
+             ========================================== -->
+        <div id="screen-game" class="hidden absolute inset-0 z-10 flex flex-col">
+            <!-- 상단 상태바 (점수 & 붕어빵 개수 - 설계도 화면 2, 3, 4 우측 상단 붕어빵 표시 반영) -->
+            <div class="relative z-20 flex justify-between items-start p-4 pointer-events-none">
+                <!-- 현재 층수(점수) -->
+                <div class="bg-white/90 border-2 border-sky-400 rounded-2xl px-4 py-2 shadow-md flex items-center gap-2">
+                    <span class="text-2xl">⛄</span>
+                    <div>
+                        <div class="text-xs text-sky-600 font-body font-bold">쌓은 높이</div>
+                        <div id="ui-score" class="text-2xl text-sky-900 leading-none">1층</div>
+                    </div>
+                </div>
+
+                <!-- 붕어빵(아이템/점수) & 스피드 모드 상태 -->
+                <div class="flex flex-col items-end gap-2">
+                    <div class="bg-white/90 border-2 border-amber-400 rounded-2xl px-4 py-2 shadow-md flex items-center gap-2">
+                        <!-- 귀여운 붕어빵 SVG 아이콘 -->
+                        <svg width="28" height="20" viewBox="0 0 36 24">
+                            <path d="M6,12 C6,5 18,3 26,8 L33,4 L31,12 L33,20 L26,16 C18,21 6,19 6,12 Z" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>
+                            <circle cx="12" cy="10" r="1.5" fill="#78350F"/>
+                            <path d="M17,8 Q19,12 17,16 M21,8 Q23,12 21,16" fill="none" stroke="#B45309" stroke-width="1.5"/>
+                        </svg>
+                        <span id="ui-fish" class="text-2xl text-amber-600 leading-none">0</span>
+                    </div>
+
+                    <!-- 화면 4 안내 배지 (높이 쌓았을 때 나타남) -->
+                    <div id="ui-high-badge" class="hidden bg-sky-600/90 text-white text-xs px-3 py-1 rounded-full shadow animate-bounce">
+                        🔭 높이 쌓아서 시야가 넓어졌어요!
+                    </div>
+                </div>
+            </div>
+
+            <!-- 게임 캔버스 (터치/클릭 시 눈덩이 낙하) -->
+            <div id="canvas-wrapper" class="flex-1 relative w-full h-full cursor-pointer">
+                <canvas id="game-canvas"></canvas>
+                
+                <!-- 조작 가이드 힌트 (게임 시작 직후 표시) -->
+                <div id="ui-guide" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none text-center bg-white/85 px-5 py-3 rounded-2xl border-2 border-sky-300 shadow-lg transition-opacity duration-300">
+                    <p class="text-sky-800 text-lg">화면을 터치하거나 클릭해서</p>
+                    <p class="text-sky-600 text-xl">눈덩이를 떨어뜨리세요! 👇</p>
+                </div>
+            </div>
+
+            <!-- 하단 컨트롤 바 (붕어빵 먹기 버튼 - 기능 1 반영: 붕어빵을 먹으면 속도가 빨라진다) -->
+            <div class="relative z-20 p-4 flex justify-between items-center bg-gradient-to-t from-sky-100/90 to-transparent">
+                <button onclick="goHome()" class="bg-white/90 text-sky-700 border-2 border-sky-300 px-3 py-2 rounded-xl text-sm shadow active:scale-95">
+                    🏠 홈으로
+                </button>
+
+                <!-- 기능 1: 붕어빵을 먹으면 속도가 빨라진다 (보너스 점수 2배 효과 포함) -->
+                <button id="btn-eat-fish" onclick="eatBungeoppang(event)" disabled class="cute-btn-orange px-4 py-2 rounded-2xl text-base flex items-center gap-2 shadow-md">
+                    <span>🐟 붕어빵 먹기!</span>
+                    <span id="ui-speed-tag" class="text-xs bg-white/30 px-2 py-0.5 rounded-full">속도 UP</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             화면 3: 실패 화면 (설계도 화면 3 완벽 반영)
+             ========================================== -->
+        <div id="screen-gameover" class="hidden absolute inset-0 z-30 bg-sky-900/40 backdrop-blur-sm flex flex-col items-center justify-center p-6">
+            <div class="bg-white w-full max-w-[340px] rounded-3xl border-4 border-sky-400 p-6 shadow-2xl flex flex-col items-center text-center relative overflow-hidden">
+                
+                <!-- 우측 상단 붕어빵 & X 표시 (설계도 화면 3 그림 반영) -->
+                <div class="absolute top-3 right-4 flex items-center gap-1 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                    <span class="text-sm">🐟</span>
+                    <span id="over-fish" class="text-amber-700 text-sm">0</span>
+                    <span class="text-red-500 text-xs ml-1">✖</span>
+                </div>
+
+                <!-- '실패' 큰 글씨 (설계도 화면 3 스타일) -->
+                <h2 class="text-5xl text-sky-500 mt-2 mb-1 tracking-widest drop-shadow-[0_3px_0_#BAE6FD]" style="-webkit-text-stroke: 1.5px #0284C7;">
+                    실패!
+                </h2>
+                <p class="text-slate-500 font-body text-xs mb-4">눈덩이가 중심에서 빗나갔어요!</p>
+
+                <!-- 결과 요약 카드 (조건 2: 쌓인 만큼만 완성된다) -->
+                <div class="w-full bg-sky-50 rounded-2xl p-3 border-2 border-sky-100 mb-4 flex justify-around">
+                    <div>
+                        <div class="text-xs text-sky-600 font-body">완성된 눈사람</div>
+                        <div id="over-score" class="text-2xl text-sky-900">1층</div>
+                    </div>
+                    <div class="w-[2px] bg-sky-200"></div>
+                    <div>
+                        <div class="text-xs text-amber-600 font-body">모은 붕어빵</div>
+                        <div id="over-total-fish" class="text-2xl text-amber-600">0개</div>
+                    </div>
+                </div>
+
+                <!-- 우리 반 랭킹 등록 입력칸 -->
+                <div id="rank-save-box" class="w-full mb-4">
+                    <div class="flex gap-1.5">
+                        <input type="text" id="player-name" maxlength="8" placeholder="이름 입력 (예: 이다솜)" class="flex-1 bg-slate-50 border-2 border-sky-200 rounded-xl px-3 py-2 text-sm font-body focus:outline-none focus:border-sky-500">
+                        <button onclick="saveScore()" class="bg-sky-500 hover:bg-sky-600 text-white px-3 py-2 rounded-xl text-sm whitespace-nowrap shadow">
+                            기록등록
+                        </button>
+                    </div>
+                    <p id="save-msg" class="text-xs text-emerald-600 mt-1 hidden font-body">✅ 랭킹에 등록되었어요!</p>
+                </div>
+
+                <!-- 설계도 화면 3의 두 버튼: '다시시작', '홈으로' -->
+                <div class="flex flex-col gap-2.5 w-full mb-3">
+                    <button onclick="startGame()" class="cute-btn-blue w-full py-3 rounded-2xl text-xl">
+                        🔄 다시시작
+                    </button>
+                    <button onclick="goHome()" class="cute-btn w-full py-2.5 rounded-2xl text-xl">
+                        🏠 홈으로
+                    </button>
+                </div>
+
+                <!-- 설계도 화면 3 하단의 완성된 눈사람 일러스트 -->
+                <div class="mt-1">
+                    <svg width="90" height="80" viewBox="0 0 100 90">
+                        <ellipse cx="50" cy="82" rx="40" ry="6" fill="#E0F2FE"/>
+                        <!-- 아랫몸통 -->
+                        <circle cx="50" cy="60" r="22" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+                        <!-- 윗몸통 -->
+                        <circle cx="50" cy="30" r="16" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+                        <!-- 왼팔에 빗자루/눈덩이 든 모습 -->
+                        <line x1="34" y1="30" x2="16" y2="20" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
+                        <ellipse cx="14" cy="24" rx="7" ry="11" fill="#F8FAFC" stroke="#0284C7" stroke-width="1.5"/>
+                        <line x1="66" y1="30" x2="80" y2="22" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
+                        <!-- 얼굴 -->
+                        <circle cx="45" cy="26" r="1.8" fill="#0F172A"/>
+                        <circle cx="55" cy="26" r="1.8" fill="#0F172A"/>
+                        <polygon points="50,29 60,31 50,33" fill="#F97316"/>
+                        <path d="M44,36 Q50,40 56,36" fill="none" stroke="#0F172A" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             랭킹 모달 (화면 1 '랭킹' 버튼 클릭 시 표시)
+             ========================================== -->
+        <div id="modal-ranking" class="hidden absolute inset-0 z-40 bg-sky-900/40 backdrop-blur-sm flex items-center justify-center p-6">
+            <div class="bg-white w-full max-w-[340px] rounded-3xl border-4 border-sky-400 p-6 shadow-2xl flex flex-col max-h-[80vh]">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-2xl text-sky-700 flex items-center gap-2">
+                        <span>🏆</span> 우리 반 눈사람 랭킹
+                    </h3>
+                    <button onclick="closeRanking()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">✖</button>
+                </div>
+
+                <!-- 랭킹 리스트 -->
+                <div id="ranking-list" class="flex-1 overflow-y-auto space-y-2 pr-1 font-body min-h-[180px]">
+                    <!-- 자바스크립트로 채워짐 -->
+                </div>
+
+                <div class="flex gap-2 mt-4">
+                    <button onclick="resetRankings()" class="cute-btn px-4 py-3 rounded-2xl text-base whitespace-nowrap">
+                        초기화
+                    </button>
+                    <button onclick="closeRanking()" class="cute-btn-blue flex-1 py-3 rounded-2xl text-xl">
+                        닫기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 눈사람 만들기 웹 게임 스크립트 (개선 버전)
+         * 1. 카메라 추적 개선: 아무리 높이 쌓아도 눈사람과 위쪽 눈덩이가 화면 안에 항상 보임
+         * 2. 랭킹 시스템 안정화: 인메모리 + 안전한 스토리지 백업으로 언제든 랭킹 확인 가능
+         * 3. 난이도 하향 조정: 이동 속도 완화, 눈덩이 최소 크기 확대, 안착 판정 범위 확대
+         * ============================================================================
+         */
+
+        // --- 1. 효과음 시스템 (Web Audio API 사용 - 외부 파일 없이 깔끔한 소리 생성) ---
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function playTone(freq, type, duration, vol = 0.15) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) audioCtx = new AudioContextClass();
+                }
+                if (!audioCtx) return;
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                // 오디오 차단 환경 예외 처리
+            }
+        }
+
+        const SFX = {
+            drop: () => playTone(420, 'sine', 0.15, 0.12),
+            land: () => playTone(560, 'triangle', 0.18, 0.18),
+            perfect: () => {
+                playTone(660, 'sine', 0.12, 0.15);
+                setTimeout(() => playTone(880, 'sine', 0.2, 0.15), 80);
+            },
+            eat: () => {
+                playTone(500, 'square', 0.08, 0.1);
+                setTimeout(() => playTone(750, 'square', 0.12, 0.1), 70);
+                setTimeout(() => playTone(1000, 'square', 0.18, 0.1), 140);
+            },
+            fail: () => {
+                playTone(300, 'sawtooth', 0.2, 0.15);
+                setTimeout(() => playTone(210, 'sawtooth', 0.35, 0.15), 160);
+            }
+        };
+
+        document.getElementById('btn-sound').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.target.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        // --- 2. 배경 눈 내리기 효과 초기화 ---
+        function initSnowBackground() {
+            const container = document.getElementById('snow-bg');
+            if (!container) return;
+            container.innerHTML = '';
+            const flakes = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 24; i++) {
+                const span = document.createElement('span');
+                span.className = 'snowflake';
+                span.textContent = flakes[i % flakes.length];
+                span.style.left = Math.random() * 100 + 'vw';
+                span.style.fontSize = (Math.random() * 12 + 10) + 'px';
+                span.style.animationDuration = (Math.random() * 6 + 5) + 's';
+                span.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(span);
+            }
+        }
+        initSnowBackground();
+
+        // --- 3. 랭킹 데이터 관리 (실제 플레이 기록만 저장 및 표시) ---
+        const STORAGE_KEY = 'snowman_game_real_rankings_v1';
+        let memoryRankings = [];
+
+        // 저장된 실제 플레이 기록 불러오기
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                memoryRankings = JSON.parse(saved);
+            }
+        } catch (e) {
+            memoryRankings = [];
+        }
+
+        function syncRankingsStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryRankings));
+            } catch (e) {
+                // 스토리지 접근 제한 환경 예외 처리
+            }
+        }
+
+        function getRankings() {
+            return [...memoryRankings];
+        }
+
+        function resetRankings() {
+            memoryRankings = [];
+            syncRankingsStorage();
+            renderRankingList();
+        }
+
+        function saveScore() {
+            const input = document.getElementById('player-name');
+            const name = input.value.trim() || '익명 친구';
+            
+            memoryRankings.push({
+                name: name,
+                score: gameState.stack.length,
+                fish: gameState.totalFishEarned
+            });
+            // 층수 높은 순, 같으면 붕어빵 많은 순 정렬
+            memoryRankings.sort((a, b) => b.score - a.score || b.fish - a.fish);
+            memoryRankings = memoryRankings.slice(0, 10);
+            syncRankingsStorage();
+
+            document.getElementById('save-msg').classList.remove('hidden');
+            input.disabled = true;
+            setTimeout(() => {
+                openRanking();
+            }, 400);
+        }
+
+        function renderRankingList() {
+            const list = document.getElementById('ranking-list');
+            const rankings = getRankings();
+            if (!rankings || rankings.length === 0) {
+                list.innerHTML = `<div class="text-center text-slate-400 py-8 leading-relaxed">아직 등록된 기록이 없어요!<br><span class="text-xs text-sky-500">게임을 플레이하고 첫 번째 1등이 되어보세요! ⛄</span></div>`;
+                return;
+            }
+
+            list.innerHTML = rankings.map((item, idx) => {
+                let medal = `<span class="text-slate-500 font-bold w-6 text-center">${idx + 1}</span>`;
+                if (idx === 0) medal = `<span class="text-xl w-6 text-center">🥇</span>`;
+                if (idx === 1) medal = `<span class="text-xl w-6 text-center">🥈</span>`;
+                if (idx === 2) medal = `<span class="text-xl w-6 text-center">🥉</span>`;
+
+                return `
+                    <div class="flex items-center justify-between bg-sky-50 border border-sky-200 rounded-xl px-3 py-2.5 shadow-sm">
+                        <div class="flex items-center gap-2">
+                            ${medal}
+                            <span class="font-bold text-slate-800">${escapeHtml(item.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-sm">
+                            <span class="bg-white text-sky-700 font-bold px-2.5 py-0.5 rounded-lg border border-sky-200">${item.score}층</span>
+                            <span class="text-amber-600 font-bold">🐟${item.fish}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openRanking() {
+            renderRankingList();
+            const modal = document.getElementById('modal-ranking');
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+
+        function closeRanking() {
+            const modal = document.getElementById('modal-ranking');
+            modal.classList.add('hidden');
+            modal.style.display = '';
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        // --- 4. 게임 상태 및 캔버스 설정 ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('canvas-wrapper');
+
+        let gameState = {
+            isRunning: false,
+            isGameOver: false,
+            groundY: 500,
+            stack: [],          // 쌓인 눈덩이 배열 [{x, y, r, wobble}]
+            activeBall: null,   // 현재 움직이거나 떨어지는 눈덩이
+            fishCount: 0,       // 보유 붕어빵 수
+            totalFishEarned: 0, // 총 획득 붕어빵 수
+            speedBoostTimer: 0, // 기능 1: 붕어빵 먹고 빨라진 남은 시간
+            cameraY: 0,
+            targetCameraY: 0,
+            zoom: 1,
+            targetZoom: 1,
+            particles: [],
+            lastTime: 0,
+            guideShown: true
+        };
+
+        function resizeCanvas() {
+            const rect = wrapper.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- 5. 화면 전환 함수 (startGame, goHome 등) ---
+        function startGame() {
+            document.getElementById('screen-home').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            document.getElementById('ui-high-badge').classList.add('hidden');
+
+            resizeCanvas();
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+            const viewHeight = rect.height || 600;
+
+            const groundY = viewHeight - 60;
+            const baseRadius = 48;
+
+            gameState = {
+                isRunning: true,
+                isGameOver: false,
+                groundY: groundY,
+                stack: [
+                    { x: viewWidth / 2, y: groundY - baseRadius + 8, r: baseRadius, wobble: 0 }
+                ],
+                activeBall: null,
+                fishCount: 0,
+                totalFishEarned: 0,
+                speedBoostTimer: 0,
+                cameraY: 0,
+                targetCameraY: 0,
+                zoom: 1,
+                targetZoom: 1,
+                particles: [],
+                lastTime: performance.now(),
+                guideShown: true
+            };
+
+            const guide = document.getElementById('ui-guide');
+            guide.style.opacity = '1';
+            guide.classList.remove('hidden');
+
+            updateHUD();
+            spawnNextSnowball();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function goHome() {
+            gameState.isRunning = false;
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('screen-home').classList.remove('hidden');
+        }
+
+        function triggerGameOver() {
+            if (gameState.isGameOver) return;
+            gameState.isGameOver = true;
+            gameState.isRunning = false;
+            SFX.fail();
+
+            document.getElementById('over-score').textContent = gameState.stack.length + '층';
+            document.getElementById('over-fish').textContent = gameState.fishCount;
+            document.getElementById('over-total-fish').textContent = gameState.totalFishEarned + '개';
+
+            const input = document.getElementById('player-name');
+            input.value = '';
+            input.disabled = false;
+            document.getElementById('save-msg').classList.add('hidden');
+
+            document.getElementById('screen-gameover').classList.remove('hidden');
+        }
+
+        // --- 6. HUD 및 아이템(붕어빵) 업데이트 ---
+        function updateHUD() {
+            document.getElementById('ui-score').textContent = gameState.stack.length + '층';
+            document.getElementById('ui-fish').textContent = gameState.fishCount;
+
+            const btnEat = document.getElementById('btn-eat-fish');
+            const speedTag = document.getElementById('ui-speed-tag');
+
+            if (gameState.speedBoostTimer > 0) {
+                btnEat.disabled = true;
+                speedTag.textContent = `🔥 ${Math.ceil(gameState.speedBoostTimer)}초 (2배)`;
+            } else if (gameState.fishCount > 0) {
+                btnEat.disabled = false;
+                speedTag.textContent = '속도 UP & 2배';
+            } else {
+                btnEat.disabled = true;
+                speedTag.textContent = '붕어빵 필요';
+            }
+        }
+
+        // 기능 1: 붕어빵을 먹으면 속도가 빨라진다
+        function eatBungeoppang(e) {
+            if (e) e.stopPropagation();
+            if (!gameState.isRunning || gameState.fishCount <= 0 || gameState.speedBoostTimer > 0) return;
+
+            gameState.fishCount -= 1;
+            gameState.speedBoostTimer = 6.0; // 6초간 속도 증가 + 붕어빵 2배 획득
+            SFX.eat();
+
+            if (gameState.activeBall) {
+                createBurstParticles(gameState.activeBall.x, gameState.activeBall.y, '#F59E0B', 20);
+            }
+            updateHUD();
+        }
+
+        // --- 7. 눈덩이 생성 및 입력(발사/낙하) 처리 ---
+        function spawnNextSnowball() {
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+            const viewHeight = rect.height || 600;
+            const topBall = gameState.stack[gameState.stack.length - 1];
+            const level = gameState.stack.length;
+
+            // [난이도 완화] 눈덩이가 너무 작아지지 않도록 최소 크기 상향 (22 -> 28) 및 줄어드는 폭 완화
+            const nextRadius = Math.max(28, 46 - level * 0.9);
+
+            // 카메라 위치에 맞춰 상단 스폰 높이 계산
+            const spawnGap = 195;
+            const spawnY = topBall.y - spawnGap;
+
+            // [적당한 난이도] 너무 느리지 않고 적당한 긴장감이 있는 이동 속도
+            const baseSpeed = 165 + Math.min(200, level * 12);
+
+            gameState.activeBall = {
+                x: viewWidth / 2,
+                y: spawnY,
+                r: nextRadius,
+                dir: Math.random() < 0.5 ? 1 : -1,
+                baseSpeed: baseSpeed,
+                state: 'MOVING', // MOVING(좌우이동) 또는 DROPPING(낙하중)
+                vy: 0
+            };
+
+            // [화면 4 카메라 수정] 위로 올라갈수록 눈사람 꼭대기와 떨어지는 눈덩이가 화면 중앙에 항상 보이도록 추적
+            const zoom = level >= 4 ? Math.max(0.75, 1 - (level - 3) * 0.015) : 1;
+            gameState.targetZoom = zoom;
+
+            // 화면 기준에서 topBall(가장 위 눈덩이)이 위치할 이상적인 화면 Y좌표 (화면 높이의 약 62% 지점)
+            const desiredScreenTopY = viewHeight * 0.62;
+            const neededCameraY = (desiredScreenTopY - viewHeight) / zoom - topBall.y + viewHeight;
+            gameState.targetCameraY = Math.max(0, neededCameraY);
+
+            if (level >= 4) {
+                document.getElementById('ui-high-badge').classList.remove('hidden');
+            }
+        }
+
+        // 부품 1: 발사 버튼 누르기 (화면 클릭/터치 또는 스페이스바)
+        function dropActiveSnowball() {
+            if (!gameState.isRunning || gameState.isGameOver || !gameState.activeBall) return;
+            if (gameState.activeBall.state === 'MOVING') {
+                gameState.activeBall.state = 'DROPPING';
+                gameState.activeBall.vy = 140;
+                SFX.drop();
+
+                if (gameState.guideShown) {
+                    gameState.guideShown = false;
+                    document.getElementById('ui-guide').style.opacity = '0';
+                }
+            }
+        }
+
+        wrapper.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            dropActiveSnowball();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowDown') {
+                if (gameState.isRunning && !gameState.isGameOver) {
+                    e.preventDefault();
+                    dropActiveSnowball();
+                }
+            }
+        });
+
+        // --- 8. 파티클 효과 ---
+        function createBurstParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 140 + 40;
+                gameState.particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 40,
+                    r: Math.random() * 4 + 2,
+                    color: color,
+                    life: 1.0
+                });
+            }
+        }
+
+        // --- 9. 게임 물리 업데이트 및 렌더링 루프 ---
+        function update(dt) {
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+
+            // 카메라 위치 및 줌 부드러운 보간
+            gameState.cameraY += (gameState.targetCameraY - gameState.cameraY) * Math.min(1, dt * 6);
+            gameState.zoom += (gameState.targetZoom - gameState.zoom) * Math.min(1, dt * 6);
+
+            // 붕어빵 스피드 부스트 타이머 감소
+            if (gameState.speedBoostTimer > 0) {
+                gameState.speedBoostTimer = Math.max(0, gameState.speedBoostTimer - dt);
+                updateHUD();
+            }
+
+            // 쌓인 눈덩이 흔들림 감쇠
+            for (const b of gameState.stack) {
+                if (b.wobble > 0) {
+                    b.wobble = Math.max(0, b.wobble - dt * 3);
+                }
+            }
+
+            // 파티클 업데이트
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                const p = gameState.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 300 * dt;
+                p.life -= dt * 1.8;
+                if (p.life <= 0) gameState.particles.splice(i, 1);
+            }
+
+            const ball = gameState.activeBall;
+            if (!ball) return;
+
+            if (ball.state === 'MOVING') {
+                // 기능 1: 붕어빵을 먹으면 속도가 1.5배 빨라짐
+                const speedMultiplier = gameState.speedBoostTimer > 0 ? 1.5 : 1.0;
+                ball.x += ball.dir * ball.baseSpeed * speedMultiplier * dt;
+
+                const margin = ball.r + 14;
+                if (ball.x > viewWidth - margin) {
+                    ball.x = viewWidth - margin;
+                    ball.dir = -1;
+                } else if (ball.x < margin) {
+                    ball.x = margin;
+                    ball.dir = 1;
+                }
+            } else if (ball.state === 'DROPPING') {
+                // 중력 가속 낙하 (난이도 완화를 위해 낙하 속도도 안정적으로 조절)
+                ball.vy += 1250 * dt;
+                ball.y += ball.vy * dt;
+
+                const topBall = gameState.stack[gameState.stack.length - 1];
+                const dx = Math.abs(ball.x - topBall.x);
+                const targetDist = topBall.r + ball.r - 6; // 살짝 맞닿아 쌓이는 거리
+                const dy = topBall.y - ball.y;
+
+                // 충돌 판정 (부품 2: 충돌 판정)
+                // 팔(바깥 끝부분)만 스쳤을 때는 쌓이지 않고 눈덩이 몸통끼리 제대로 겹쳐야 안착되도록 조정
+                if (dy <= targetDist && dy >= -topBall.r * 0.45) {
+                    const maxAllowedOffset = (topBall.r + ball.r) * 0.62;
+
+                    if (dx <= maxAllowedOffset) {
+                        // [조건 1 & 기능 3] 눈덩이 위에 잘 안착되면 쌓이고 붕어빵 1개를 준다!
+                        const landedY = topBall.y - targetDist;
+                        // 중심에 아주 가까울 때만(10px 이내) 자석처럼 중앙 정렬
+                        const snapX = dx < 10 ? topBall.x : ball.x;
+
+                        gameState.stack.push({
+                            x: snapX,
+                            y: landedY,
+                            r: ball.r,
+                            wobble: 1.0
+                        });
+
+                        // 붕어빵 1개 지급 (스피드업 상태면 보너스 2개!)
+                        const reward = gameState.speedBoostTimer > 0 ? 2 : 1;
+                        gameState.fishCount += reward;
+                        gameState.totalFishEarned += reward;
+
+                        if (dx < 10) {
+                            SFX.perfect();
+                            createBurstParticles(snapX, landedY + ball.r, '#38BDF8', 18);
+                        } else {
+                            SFX.land();
+                            createBurstParticles(snapX, landedY + ball.r, '#FFFFFF', 12);
+                        }
+
+                        updateHUD();
+                        spawnNextSnowball();
+                        return;
+                    }
+                }
+
+                // [기능 2 & 조건 2] 눈덩이 위에 떨어지지 않으면 그대로 낙하 -> 가장 위 눈덩이보다 훨씬 아래로 떨어지면 즉시 실패 판정!
+                if (ball.y - ball.r > Math.max(gameState.groundY + 40, topBall.y + topBall.r + 120)) {
+                    triggerGameOver();
+                }
+            }
+        }
+
+        function drawSnowball(x, y, r, isTopHead, wobble) {
+            ctx.save();
+            ctx.translate(x, y);
+            if (wobble > 0) {
+                const scaleX = 1 + Math.sin(wobble * Math.PI * 3) * 0.08 * wobble;
+                const scaleY = 1 - Math.sin(wobble * Math.PI * 3) * 0.08 * wobble;
+                ctx.scale(scaleX, scaleY);
+            }
+
+            // 눈덩이 본체
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#0284C7';
+            ctx.stroke();
+
+            // 입체감 음영
+            ctx.beginPath();
+            ctx.arc(-r * 0.25, -r * 0.25, r * 0.25, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.7)';
+            ctx.fill();
+
+            // 맨 위 눈덩이에는 귀여운 눈사람 얼굴과 나뭇가지 팔 그리기!
+            if (isTopHead) {
+                // 나뭇가지 팔
+                ctx.strokeStyle = '#78350F';
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-r + 2, 4);
+                ctx.lineTo(-r - 18, -8);
+                ctx.moveTo(-r - 11, -4);
+                ctx.lineTo(-r - 16, -13);
+                ctx.moveTo(r - 2, 4);
+                ctx.lineTo(r + 18, -8);
+                ctx.moveTo(r + 11, -4);
+                ctx.lineTo(r + 16, -13);
+                ctx.stroke();
+
+                // 눈
+                ctx.fillStyle = '#0F172A';
+                ctx.beginPath();
+                ctx.arc(-r * 0.3, -r * 0.15, 2.8, 0, Math.PI * 2);
+                ctx.arc(r * 0.3, -r * 0.15, 2.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 당근 코
+                ctx.fillStyle = '#F97316';
+                ctx.beginPath();
+                ctx.moveTo(0, -r * 0.05);
+                ctx.lineTo(r * 0.55, r * 0.05);
+                ctx.lineTo(0, r * 0.15);
+                ctx.closePath();
+                ctx.fill();
+
+                // 웃는 입
+                ctx.strokeStyle = '#0F172A';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, r * 0.15, r * 0.28, 0.2 * Math.PI, 0.8 * Math.PI);
+                ctx.stroke();
+            } else {
+                // 중간 몸통 단추
+                ctx.fillStyle = '#0284C7';
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.2, 2.5, 0, Math.PI * 2);
+                ctx.arc(0, r * 0.25, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function render() {
+            const rect = wrapper.getBoundingClientRect();
+            const viewWidth = rect.width || 360;
+            const viewHeight = rect.height || 600;
+
+            ctx.clearRect(0, 0, viewWidth, viewHeight);
+
+            ctx.save();
+            // 화면 4: 카메라 줌 및 상하 추적 변환
+            ctx.translate(viewWidth / 2, viewHeight);
+            ctx.scale(gameState.zoom, gameState.zoom);
+            ctx.translate(-viewWidth / 2, -viewHeight + gameState.cameraY);
+
+            // 눈밭 바닥 그리기
+            ctx.fillStyle = '#FFFFFF';
+            ctx.strokeStyle = '#7DD3FC';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-200, gameState.groundY);
+            ctx.quadraticCurveTo(viewWidth / 2, gameState.groundY - 18, viewWidth + 200, gameState.groundY);
+            ctx.lineTo(viewWidth + 200, gameState.groundY + 400);
+            ctx.lineTo(-200, gameState.groundY + 400);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 쌓인 눈사람 그리기
+            for (let i = 0; i < gameState.stack.length; i++) {
+                const b = gameState.stack[i];
+                const isTop = (i === gameState.stack.length - 1);
+                drawSnowball(b.x, b.y, b.r, isTop, b.wobble);
+            }
+
+            // 현재 떨어뜨릴 눈덩이 & 가이드 화살표 그리기 (설계도 화면 2 반영)
+            const ball = gameState.activeBall;
+            if (ball) {
+                if (ball.state === 'MOVING') {
+                    // 낙하 방향 가이드 화살표
+                    ctx.save();
+                    ctx.strokeStyle = gameState.speedBoostTimer > 0 ? 'rgba(245, 158, 11, 0.65)' : 'rgba(2, 132, 199, 0.45)';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([6, 6]);
+                    ctx.beginPath();
+                    ctx.moveTo(ball.x, ball.y + ball.r + 8);
+                    ctx.lineTo(ball.x, ball.y + ball.r + 55);
+                    ctx.stroke();
+
+                    // 화살촉
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.moveTo(ball.x - 8, ball.y + ball.r + 46);
+                    ctx.lineTo(ball.x, ball.y + ball.r + 57);
+                    ctx.lineTo(ball.x + 8, ball.y + ball.r + 46);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                drawSnowball(ball.x, ball.y, ball.r, false, 0);
+            }
+
+            // 파티클 그리기
+            for (const p of gameState.particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!gameState.isRunning) return;
+            const dt = Math.min(0.05, (timestamp - gameState.lastTime) / 1000);
+            gameState.lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            if (gameState.isRunning) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+    </script>
+</body>
+</html>

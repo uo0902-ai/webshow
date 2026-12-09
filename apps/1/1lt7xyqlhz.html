@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>날씨붕어빵 - 날씨의 붕어빵</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js (징글벨 멜로디 및 효과음 생성용) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Jua & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* 폰트 및 기본 테마 설정 (연한 갈색 & 진한 갈색) */
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #F5E6D3; /* 연한 갈색 배경 */
+      color: #4A2C18; /* 진한 갈색 텍스트 */
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .font-jua {
+      font-family: 'Jua', sans-serif;
+    }
+
+    /* 붕어빵 테마 컬러 변수 */
+    :root {
+      --bg-light: #F7EBDD;
+      --bg-card: #FFF9F2;
+      --brown-light: #D9A773;
+      --brown-medium: #A66E38;
+      --brown-dark: #4A2C18;
+      --pat-color: #6D2932;
+      --shu-color: #F4C430;
+    }
+
+    /* 화면 진동 애니메이션 (눈 올 때 효과) */
+    @keyframes shakeScreen {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-6px, -4px) rotate(-1.5deg); }
+      30% { transform: translate(6px, 3px) rotate(1.5deg); }
+      45% { transform: translate(-5px, 4px) rotate(-1deg); }
+      60% { transform: translate(5px, -3px) rotate(1deg); }
+      75% { transform: translate(-3px, 2px) rotate(-0.5deg); }
+    }
+
+    .animate-shake {
+      animation: shakeScreen 0.6s ease-in-out 3;
+    }
+
+    /* 붕어빵 둥실둥실 애니메이션 */
+    @keyframes floatFish {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(2deg); }
+    }
+
+    .fish-float {
+      animation: floatFish 3s ease-in-out infinite;
+    }
+
+    /* 눅눅해진 붕어빵 애니메이션 (비/눈 올 때 축 처지는 효과) */
+    @keyframes soggyFish {
+      0%, 100% { transform: scaleY(0.86) scaleX(1.08) translateY(8px) rotate(-3deg); }
+      50% { transform: scaleY(0.83) scaleX(1.1) translateY(10px) rotate(-4deg); }
+    }
+
+    .fish-soggy {
+      animation: soggyFish 2.5s ease-in-out infinite;
+      filter: brightness(0.85) saturate(0.8);
+    }
+
+    /* 눈 내리는 파티클 */
+    @keyframes snowFall {
+      0% { transform: translateY(-20px) translateX(0px); opacity: 0; }
+      20% { opacity: 1; }
+      100% { transform: translateY(650px) translateX(25px); opacity: 0.3; }
+    }
+
+    .snowflake {
+      position: absolute;
+      top: -20px;
+      color: #ffffff;
+      text-shadow: 0 0 4px rgba(100, 149, 237, 0.6);
+      pointer-events: none;
+      animation: snowFall linear infinite;
+      z-index: 20;
+    }
+
+    /* 비 내리는 파티클 */
+    @keyframes rainFall {
+      0% { transform: translateY(-20px); opacity: 0; }
+      20% { opacity: 0.8; }
+      100% { transform: translateY(650px); opacity: 0.2; }
+    }
+
+    .raindrop {
+      position: absolute;
+      top: -20px;
+      width: 2px;
+      height: 16px;
+      background: linear-gradient(to bottom, rgba(255,255,255,0), #4A90E2);
+      pointer-events: none;
+      animation: rainFall linear infinite;
+      z-index: 20;
+    }
+
+    /* 커스텀 스크롤바 숨기기 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-4 bg-[#EAD6BE]">
+
+  <!-- 모바일 앱 컨테이너 -->
+  <div id="app-frame" class="relative w-full max-w-md h-[840px] max-h-[92vh] bg-[#F7EBDD] rounded-[36px] shadow-2xl border-[6px] border-[#4A2C18] flex flex-col overflow-hidden transition-all duration-300">
+
+    <!-- 날씨 파티클 오버레이 영역 (눈/비 효과) -->
+    <div id="weather-particles" class="absolute inset-0 pointer-events-none overflow-hidden z-20"></div>
+
+    <!-- 상단 헤더 (햄버거 메뉴 부품 & 앱 타이틀) -->
+    <header class="relative z-30 flex items-center justify-between px-5 pt-5 pb-3 bg-[#F7EBDD]/90 backdrop-blur-sm border-b-2 border-[#E3C8A8]">
+      <!-- 부품 1: 햄버거 메뉴 버튼 -->
+      <button id="btn-hamburger" onclick="toggleHamburgerMenu()" aria-label="메뉴 열기"
+        class="p-2.5 rounded-2xl bg-[#FFF9F2] border-2 border-[#4A2C18] shadow-[0_3px_0_#4A2C18] active:translate-y-0.5 active:shadow-none transition-all">
+        <svg class="w-6 h-6 text-[#4A2C18]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+
+      <!-- 중앙 타이틀 & 로고 -->
+      <button onclick="navigateTo('screen1')" class="flex items-center gap-2 group">
+        <span class="text-2xl">🐟</span>
+        <span class="font-jua text-2xl text-[#4A2C18] tracking-wide group-hover:scale-105 transition-transform">날씨붕어빵</span>
+      </button>
+
+      <!-- 현재 선택된 붕어빵 배지 -->
+      <div id="header-flavor-badge" onclick="navigateTo('screen1')"
+        class="cursor-pointer px-3 py-1.5 rounded-full text-xs font-bold border-2 border-[#4A2C18] bg-[#6D2932] text-white shadow-sm">
+        팥붕어빵
+      </div>
+    </header>
+
+    <!-- 햄버거 메뉴 드로어 (사이드 메뉴) -->
+    <div id="hamburger-drawer" class="fixed inset-0 z-50 hidden">
+      <!-- 배경 딤 처리 -->
+      <div onclick="toggleHamburgerMenu()" class="absolute inset-0 bg-[#4A2C18]/40 backdrop-blur-xs transition-opacity"></div>
+      <!-- 메뉴 패널 -->
+      <div class="relative w-72 max-w-[80%] h-full bg-[#FFF9F2] border-r-4 border-[#4A2C18] p-6 flex flex-col justify-between shadow-2xl">
+        <div>
+          <div class="flex items-center justify-between pb-4 border-b-2 border-[#E3C8A8]">
+            <div class="flex items-center gap-2">
+              <span class="text-2xl">🐟</span>
+              <h2 class="font-jua text-2xl text-[#4A2C18]">메뉴 & 날씨 실험실</h2>
+            </div>
+            <button onclick="toggleHamburgerMenu()" class="p-1.5 rounded-xl hover:bg-[#F7EBDD] text-[#4A2C18] font-bold text-lg">✕</button>
+          </div>
+
+          <!-- 화면 이동 메뉴 -->
+          <div class="mt-5 space-y-2">
+            <p class="text-xs font-bold text-[#8C5A32] uppercase tracking-wider mb-2">화면 이동</p>
+            <button onclick="navigateTo('screen1'); toggleHamburgerMenu();"
+              class="w-full text-left px-4 py-3 rounded-2xl bg-[#F7EBDD] hover:bg-[#EBD5BA] font-jua text-lg text-[#4A2C18] flex items-center gap-3 transition">
+              <span>🏠</span> 처음 화면 (붕어빵 선택)
+            </button>
+            <button onclick="navigateTo('screen2'); toggleHamburgerMenu();"
+              class="w-full text-left px-4 py-3 rounded-2xl bg-[#F7EBDD] hover:bg-[#EBD5BA] font-jua text-lg text-[#4A2C18] flex items-center gap-3 transition">
+              <span>🌤️</span> 오늘 날씨 확인
+            </button>
+            <button onclick="navigateTo('screen3'); toggleHamburgerMenu();"
+              class="w-full text-left px-4 py-3 rounded-2xl bg-[#F7EBDD] hover:bg-[#EBD5BA] font-jua text-lg text-[#4A2C18] flex items-center gap-3 transition">
+              <span>📅</span> 요일별 날씨 확인
+            </button>
+            <button onclick="navigateTo('screen4'); toggleHamburgerMenu();"
+              class="w-full text-left px-4 py-3 rounded-2xl bg-[#F7EBDD] hover:bg-[#EBD5BA] font-jua text-lg text-[#4A2C18] flex items-center gap-3 transition">
+              <span>🗓️</span> 달별 날씨 확인
+            </button>
+          </div>
+
+          <!-- 핵심 기능 1, 2, 3 체험 시뮬레이터 -->
+          <div class="mt-6 pt-5 border-t-2 border-[#E3C8A8]">
+            <p class="text-xs font-bold text-[#8C5A32] mb-2">✨ 날씨 조건 체험하기 (동요 & 옷차림)</p>
+            <p class="text-xs text-[#6B4423] mb-3">날씨를 바꾸면 동요 멜로디와 옷차림 안내가 달라져요!</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="setWeatherCondition('snow'); toggleHamburgerMenu();"
+                class="p-2.5 rounded-xl bg-sky-100 border-2 border-sky-400 text-sky-900 font-jua text-sm hover:bg-sky-200 transition flex flex-col items-center">
+                <span class="text-xl">❄️</span>
+                <span>눈 (징글벨)</span>
+              </button>
+              <button onclick="setWeatherCondition('rain'); toggleHamburgerMenu();"
+                class="p-2.5 rounded-xl bg-blue-100 border-2 border-blue-400 text-blue-900 font-jua text-sm hover:bg-blue-200 transition flex flex-col items-center">
+                <span class="text-xl">🌧️</span>
+                <span>비 (구슬비)</span>
+              </button>
+              <button onclick="setWeatherCondition('sun'); toggleHamburgerMenu();"
+                class="p-2.5 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-900 font-jua text-sm hover:bg-amber-200 transition flex flex-col items-center">
+                <span class="text-xl">☀️</span>
+                <span>해 (둥근해가 떴습니다)</span>
+              </button>
+              <button onclick="setWeatherCondition('cloud'); toggleHamburgerMenu();"
+                class="p-2.5 rounded-xl bg-stone-200 border-2 border-stone-400 text-stone-800 font-jua text-sm hover:bg-stone-300 transition flex flex-col items-center">
+                <span class="text-xl">☁️</span>
+                <span>구름 (구름빵)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-[#F7EBDD] border border-[#D9A773] text-xs text-[#6B4423] text-center">
+          아침에 반화면에 날씨가 뜨는<br>귀여운 <strong>날씨붕어빵</strong> 앱 🐟
+        </div>
+      </div>
+    </div>
+
+    <!-- 메인 콘텐츠 스크롤 영역 -->
+    <main class="relative z-10 flex-1 overflow-y-auto no-scrollbar px-5 py-4 flex flex-col">
+
+      <!-- ========================================================= -->
+      <!-- [화면 1 · 처음 화면] : 날씨의 붕어빵 / 팥·슈 선택 / 메뉴 버튼 -->
+      <!-- ========================================================= -->
+      <section id="screen1" class="flex-1 flex flex-col justify-between py-2">
+        <!-- 타이틀 영역 (설계도 화면 1 상단 배치 반영) -->
+        <div class="text-center mt-2">
+          <div class="inline-block px-3 py-1 rounded-full bg-[#EBD5BA] text-[#5C3A21] text-xs font-bold mb-2">
+            아침에 반화면에 날씨가 뜨는 앱
+          </div>
+          <h1 class="font-jua text-4xl sm:text-5xl text-[#4A2C18] leading-tight tracking-wider drop-shadow-xs">
+            날씨의<br>붕어빵
+          </h1>
+        </div>
+
+        <!-- 팥 / 슈 선택 동그란 버튼 (설계도 중앙 원형 버튼 2개 반영) -->
+        <div class="my-4">
+          <p class="text-center text-sm font-bold text-[#7A4B2A] mb-3">
+            팥, 슈 중 당신의 붕어빵을 선택하세요!
+          </p>
+          <div class="flex items-center justify-center gap-6">
+            <!-- 팥 버튼 -->
+            <button id="btn-select-pat" onclick="selectFlavor('pat')"
+              class="relative w-28 h-28 rounded-full border-4 border-[#4A2C18] bg-[#D9A773] flex flex-col items-center justify-center shadow-[0_6px_0_#4A2C18] active:translate-y-1 active:shadow-[0_2px_0_#4A2C18] transition-all cursor-pointer group">
+              <span class="w-8 h-8 rounded-full bg-[#6D2932] border-2 border-[#4A2C18] mb-1 flex items-center justify-center text-white text-xs font-bold shadow-inner">팥</span>
+              <span class="font-jua text-2xl text-[#4A2C18]">팥</span>
+              <span id="check-pat" class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-[#4A2C18] text-white text-sm flex items-center justify-center font-bold">✓</span>
+            </button>
+
+            <!-- 슈 버튼 -->
+            <button id="btn-select-shu" onclick="selectFlavor('shu')"
+              class="relative w-28 h-28 rounded-full border-4 border-[#4A2C18] bg-[#FFF9F2] flex flex-col items-center justify-center shadow-[0_6px_0_#4A2C18] active:translate-y-1 active:shadow-[0_2px_0_#4A2C18] transition-all cursor-pointer group">
+              <span class="w-8 h-8 rounded-full bg-[#F4C430] border-2 border-[#4A2C18] mb-1 flex items-center justify-center text-[#4A2C18] text-xs font-bold shadow-inner">슈</span>
+              <span class="font-jua text-2xl text-[#4A2C18]">슈</span>
+              <span id="check-shu" class="hidden absolute -top-1 -right-1 w-7 h-7 rounded-full bg-[#4A2C18] text-white text-sm flex items-center justify-center font-bold">✓</span>
+            </button>
+          </div>
+          <!-- 선택 결과 안내 문구 -->
+          <p id="flavor-status-text" class="text-center font-jua text-base text-[#6D2932] mt-3">
+            👉 달콤한 '팥붕어빵'이 선택되었어요!
+          </p>
+        </div>
+
+        <!-- 3개의 긴 네모 버튼 (설계도 하단 버튼 3개 배치 반영) -->
+        <div class="space-y-3.5 mb-2">
+          <button onclick="navigateTo('screen2')"
+            class="w-full py-4 px-6 rounded-3xl bg-[#D9A773] hover:bg-[#CFA06B] border-3 border-[#4A2C18] font-jua text-2xl text-[#4A2C18] shadow-[0_5px_0_#4A2C18] active:translate-y-1 active:shadow-[0_1px_0_#4A2C18] transition-all flex items-center justify-between">
+            <span>오늘 날씨 확인</span>
+            <span class="text-xl bg-[#FFF9F2] px-3 py-1 rounded-full border-2 border-[#4A2C18]">GO →</span>
+          </button>
+
+          <button onclick="navigateTo('screen3')"
+            class="w-full py-4 px-6 rounded-3xl bg-[#FFF9F2] hover:bg-[#F2E3D0] border-3 border-[#4A2C18] font-jua text-2xl text-[#4A2C18] shadow-[0_5px_0_#4A2C18] active:translate-y-1 active:shadow-[0_1px_0_#4A2C18] transition-all flex items-center justify-between">
+            <span>요일별 날씨 확인</span>
+            <span class="text-lg text-[#8C5A32]">📅</span>
+          </button>
+
+          <button onclick="navigateTo('screen4')"
+            class="w-full py-4 px-6 rounded-3xl bg-[#FFF9F2] hover:bg-[#F2E3D0] border-3 border-[#4A2C18] font-jua text-2xl text-[#4A2C18] shadow-[0_5px_0_#4A2C18] active:translate-y-1 active:shadow-[0_1px_0_#4A2C18] transition-all flex items-center justify-between">
+            <span>월별 날씨 확인</span>
+            <span class="text-lg text-[#8C5A32]">🗓️</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- [화면 2 · 오늘의 날씨] : 말풍선 3개(날씨·그림·옷차림) + 붕어빵 -->
+      <!-- ========================================================= -->
+      <section id="screen2" class="hidden flex-1 flex flex-col justify-between">
+        <!-- 상단 제목 & 날씨 빠른 전환 버튼 -->
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-jua text-3xl text-[#4A2C18]">오늘의 날씨</h2>
+            <p id="today-date-label" class="text-xs font-bold text-[#8C5A32]">날씨 · 그림 · 옷차림 브리핑</p>
+          </div>
+          <!-- 날씨 상태 전환 미니 버튼 (눈/비/해/구름 테스트용) -->
+          <div class="flex gap-1.5 bg-[#FFF9F2] p-1.5 rounded-2xl border-2 border-[#4A2C18]">
+            <button onclick="setWeatherCondition('snow')" title="눈 올 때 (징글벨)" class="w-8 h-8 rounded-xl hover:bg-sky-100 flex items-center justify-center text-base transition">❄️</button>
+            <button onclick="setWeatherCondition('rain')" title="비 올 때 (구슬비)" class="w-8 h-8 rounded-xl hover:bg-blue-100 flex items-center justify-center text-base transition">🌧️</button>
+            <button onclick="setWeatherCondition('sun')" title="해 쨍쨍 (둥근해가 떴습니다)" class="w-8 h-8 rounded-xl hover:bg-amber-100 flex items-center justify-center text-base transition">☀️</button>
+            <button onclick="setWeatherCondition('cloud')" title="구름 가득 (구름빵)" class="w-8 h-8 rounded-xl hover:bg-stone-200 flex items-center justify-center text-base transition">☁️</button>
+          </div>
+        </div>
+
+        <!-- 말풍선 3개 영역: 왼쪽(날씨 말하기), 가운데(날씨 그림), 오른쪽(추천 옷차림) -->
+        <div class="relative mt-3 mb-1 grid grid-cols-3 gap-2 items-end">
+          <!-- 왼쪽 말풍선: 날씨 안내 -->
+          <div class="relative bg-[#FFF9F2] border-2 border-[#4A2C18] rounded-2xl p-2 text-center shadow-sm">
+            <span class="block text-[10px] font-bold text-[#8C5A32]">날씨</span>
+            <p id="bubble-left-text" class="font-jua text-sm text-[#4A2C18] leading-snug">눈이 와요!</p>
+            <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3 h-3 bg-[#FFF9F2] border-r-2 border-b-2 border-[#4A2C18] rotate-45"></div>
+          </div>
+
+          <!-- 가운데 구름 모양 말풍선: 날씨 그림 + 이름 -->
+          <div class="relative bg-[#FFF9F2] border-2 border-[#4A2C18] rounded-[28px] p-2.5 text-center shadow-md -translate-y-2">
+            <div id="bubble-center-icon" class="text-3xl mb-0.5">❄️</div>
+            <p id="bubble-center-text" class="font-jua text-base text-[#4A2C18]">눈 그림</p>
+            <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3 h-3 bg-[#FFF9F2] border-r-2 border-b-2 border-[#4A2C18] rotate-45"></div>
+          </div>
+
+          <!-- 오른쪽 말풍선: 추천 옷차림 -->
+          <div class="relative bg-[#FFF9F2] border-2 border-[#4A2C18] rounded-2xl p-2 text-center shadow-sm">
+            <span class="block text-[10px] font-bold text-[#8C5A32]">옷차림</span>
+            <p id="bubble-right-text" class="font-jua text-sm text-[#6D2932] leading-snug">패딩·목도리</p>
+            <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3 h-3 bg-[#FFF9F2] border-r-2 border-b-2 border-[#4A2C18] rotate-45"></div>
+          </div>
+        </div>
+
+        <!-- 중앙 붕어빵 캐릭터 일러스트 (터치하면 징글벨/말하기 반응!) -->
+        <div class="relative flex flex-col items-center justify-center my-1">
+          <div id="fish-character-wrapper" onclick="interactWithFish()" class="cursor-pointer transition-transform active:scale-95 fish-soggy" title="붕어빵을 터치해보세요!">
+            <!-- 직접 그린 귀여운 손그림풍 붕어빵 SVG -->
+            <svg id="fish-svg" class="w-60 h-40 drop-shadow-md" viewBox="0 0 280 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- 등지느러미 -->
+              <path d="M110 38 C115 15, 130 15, 135 35 C142 15, 157 18, 158 38" fill="#D9A773" stroke="#4A2C18" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- 배지느러미 -->
+              <path d="M125 142 C130 160, 148 160, 152 142" fill="#D9A773" stroke="#4A2C18" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- 꼬리지느러미 -->
+              <path d="M202 88 L255 52 C262 75, 262 105, 255 128 L202 92 Z" fill="#D9A773" stroke="#4A2C18" stroke-width="4.5" stroke-linejoin="round"/>
+              <!-- 꼬리 주름선 -->
+              <path d="M218 82 L242 70 M220 90 L246 90 M218 98 L242 110" stroke="#4A2C18" stroke-width="3.5" stroke-linecap="round"/>
+              <!-- 붕어빵 몸통 -->
+              <path d="M28 90 C28 45, 95 32, 155 42 C185 48, 202 68, 206 90 C202 112, 185 132, 155 138 C95 148, 28 135, 28 90 Z" fill="#E3B27D" stroke="#4A2C18" stroke-width="5"/>
+              <!-- 붕어빵 입술 -->
+              <path d="M24 84 C16 84, 16 96, 26 96" stroke="#4A2C18" stroke-width="4.5" stroke-linecap="round"/>
+              <!-- 눈 -->
+              <circle id="fish-eye" cx="62" cy="78" r="5.5" fill="#4A2C18"/>
+              <circle cx="60.5" cy="76.5" r="1.8" fill="#FFF9F2"/>
+              <!-- 볼터치 -->
+              <ellipse cx="68" cy="96" rx="8" ry="5" fill="#F28B82" opacity="0.65"/>
+              <!-- 비늘 무늬 (설계도의 '3 3' 모양 비늘 반영) -->
+              <path d="M105 68 C116 68, 116 82, 105 84 C116 86, 116 100, 105 100" stroke="#4A2C18" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M135 64 C146 64, 146 78, 135 80 C146 82, 146 96, 135 96" stroke="#4A2C18" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M135 98 C146 98, 146 112, 135 114 C146 116, 146 130, 135 130" stroke="#4A2C18" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- 눅눅할 때 물방울 표시 (기본 표시, 맑을 때 숨김) -->
+              <g id="soggy-drops">
+                <path d="M175 45 C175 45, 181 55, 175 59 C169 55, 175 45, 175 45 Z" fill="#60A5FA" stroke="#4A2C18" stroke-width="2"/>
+                <path d="M90 132 C90 132, 95 141, 90 144 C85 141, 90 132, 90 132 Z" fill="#60A5FA" stroke="#4A2C18" stroke-width="2"/>
+              </g>
+            </svg>
+          <!-- 붕어빵 상태 배지 & 동요 다시 듣기 버튼 -->
+          <div class="flex items-center gap-2 mt-1">
+            <span id="fish-condition-badge" class="px-3 py-1 rounded-full bg-[#4A2C18] text-[#FFF9F2] text-xs font-bold">
+              ❄️ 눈이 와서 붕어빵이 눅눅해졌어요!
+            </span>
+            <button id="btn-replay-song" onclick="playWeatherSong(appState.weather)" title="날씨 동요 다시 듣기"
+              class="px-2.5 py-1 rounded-full bg-[#FFF9F2] border-2 border-[#4A2C18] text-xs font-jua text-[#4A2C18] hover:bg-[#EBD5BA] active:scale-90 transition flex items-center gap-1">
+              <span>🎵</span>
+              <span id="song-name-label">징글벨</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 시간별 날씨 리스트 (설계도 화면 2 하단 '시간별 날씨 12: 눈 / 1: 해 / 2: 구름' 반영) -->
+        <div class="bg-[#FFF9F2] border-3 border-[#4A2C18] rounded-3xl p-4 shadow-[0_4px_0_#4A2C18] mt-1">
+          <div class="flex items-center justify-between mb-2 pb-1.5 border-b-2 border-dashed border-[#D9A773]">
+            <h3 class="font-jua text-xl text-[#4A2C18]">⏰ 시간별 날씨</h3>
+            <span class="text-xs font-bold text-[#8C5A32]">오늘 예보</span>
+          </div>
+          <div id="hourly-weather-list" class="space-y-2 max-h-36 overflow-y-auto pr-1">
+            <!-- JS로 렌더링 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- [화면 3 · 요일별 날씨] : 월~일 요일 탭 & 주간 예보 리스트     -->
+      <!-- ========================================================= -->
+      <section id="screen3" class="hidden flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-jua text-3xl text-[#4A2C18]">요일별 날씨</h2>
+            <button onclick="navigateTo('screen1')" class="px-3 py-1 rounded-full bg-[#FFF9F2] border-2 border-[#4A2C18] font-jua text-sm text-[#4A2C18]">
+              ← 처음으로
+            </button>
+          </div>
+
+          <!-- 월~일 요일 선택 탭 -->
+          <div id="day-tabs" class="grid grid-cols-7 gap-1 bg-[#EBD5BA] p-1.5 rounded-2xl border-2 border-[#4A2C18] mb-3">
+            <!-- JS로 월~일 버튼 생성 -->
+          </div>
+
+          <!-- 선택된 요일 상세 날씨 카드 -->
+          <div id="selected-day-card" class="bg-[#FFF9F2] border-3 border-[#4A2C18] rounded-3xl p-4 shadow-[0_4px_0_#4A2C18] text-center mb-3">
+            <!-- JS로 렌더링 -->
+          </div>
+        </div>
+
+        <!-- 이번 주 요약 리스트 -->
+        <div class="bg-[#FFF9F2] border-2 border-[#4A2C18] rounded-2xl p-3">
+          <p class="font-jua text-sm text-[#8C5A32] mb-1.5">📅 이번 주 한눈에 보기</p>
+          <div id="weekly-summary-list" class="space-y-1 text-sm text-[#4A2C18] max-h-36 overflow-y-auto">
+            <!-- JS로 렌더링 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- [화면 4 · 월별 날씨] : 계절별이 아닌 1월~12월 직접 선택 탭    -->
+      <!-- ========================================================= -->
+      <section id="screen4" class="hidden flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-jua text-3xl text-[#4A2C18]">월별 날씨</h2>
+            <button onclick="navigateTo('screen1')" class="px-3 py-1 rounded-full bg-[#FFF9F2] border-2 border-[#4A2C18] font-jua text-sm text-[#4A2C18]">
+              ← 처음으로
+            </button>
+          </div>
+
+          <!-- 부품 2: 탭 (1월 ~ 12월 선택 탭 그리드) -->
+          <div id="month-tabs-grid" class="grid grid-cols-6 gap-1.5 bg-[#EBD5BA] p-2 rounded-2xl border-2 border-[#4A2C18] mb-4">
+            <!-- JS로 1월~12월 탭 버튼 생성 -->
+          </div>
+
+          <!-- 선택된 월 상세 날씨 카드 -->
+          <div id="selected-month-card" class="bg-[#FFF9F2] border-3 border-[#4A2C18] rounded-3xl p-5 shadow-[0_5px_0_#4A2C18] text-center">
+            <!-- JS로 선택된 월의 날씨, 옷차림, 추천 붕어빵 렌더링 -->
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-[#D9A773]/40 border-2 border-[#4A2C18] text-center mt-3">
+          <p class="font-jua text-base text-[#4A2C18]">🧥 이달의 옷차림 & 붕어빵 팁</p>
+          <p id="month-tip-text" class="text-xs text-[#5C3A21] mt-1">
+            1월은 가장 추운 겨울이에요! 두꺼운 패딩과 목도리를 챙기세요.
+          </p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 하단 네비게이션 탭 바 (부품 2: 탭) -->
+    <nav class="relative z-30 grid grid-cols-4 bg-[#FFF9F2] border-t-3 border-[#4A2C18] px-2 py-2">
+      <button onclick="navigateTo('screen1')" id="nav-screen1" class="nav-btn flex flex-col items-center py-1 rounded-2xl bg-[#EBD5BA] text-[#4A2C18] font-jua">
+        <span class="text-lg">🏠</span>
+        <span class="text-xs">처음</span>
+      </button>
+      <button onclick="navigateTo('screen2')" id="nav-screen2" class="nav-btn flex flex-col items-center py-1 rounded-2xl text-[#8C5A32] font-jua hover:bg-[#F7EBDD]">
+        <span class="text-lg">🌤️</span>
+        <span class="text-xs">오늘</span>
+      </button>
+      <button onclick="navigateTo('screen3')" id="nav-screen3" class="nav-btn flex flex-col items-center py-1 rounded-2xl text-[#8C5A32] font-jua hover:bg-[#F7EBDD]">
+        <span class="text-lg">📅</span>
+        <span class="text-xs">요일별</span>
+      </button>
+      <button onclick="navigateTo('screen4')" id="nav-screen4" class="nav-btn flex flex-col items-center py-1 rounded-2xl text-[#8C5A32] font-jua hover:bg-[#F7EBDD]">
+        <span class="text-lg">🗓️</span>
+        <span class="text-xs">월별</span>
+      </button>
+    </nav>
+
+    <!-- 부품 3: 토스트(Toast) 알림창 (기능 3: 눈이 오면 말로 알려줌) -->
+    <div id="toast-container" class="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-xs flex flex-col items-center gap-2"></div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 전역 앱 상태 및 날씨/예보 데이터 (누락되었던 상태 및 데이터 복구)
+    // =========================================================================
+    const appState = {
+      currentScreen: 'screen1',
+      flavor: 'pat', // 'pat' (팥) 또는 'shu' (슈)
+      weather: 'snow', // 'snow' | 'rain' | 'sun' | 'cloud'
+      selectedDayIndex: 0,
+      selectedMonth: 1
+    };
+
+    const weatherConfig = {
+      snow: {
+        shortName: '눈 그림',
+        icon: '❄️',
+        leftBubble: '눈이 와요!',
+        outfit: '패딩·목도리',
+        songName: '징글벨',
+        isSoggy: true,
+        statusText: '눈이 와서 붕어빵이 눅눅해졌어요!',
+        toastMsg: '❄️ 눈이 와요! 징글벨 노래와 함께 따뜻하게 입으세요!'
+      },
+      rain: {
+        shortName: '비 그림',
+        icon: '🌧️',
+        leftBubble: '비가 와요!',
+        outfit: '우산·레인부츠',
+        songName: '구슬비',
+        isSoggy: true,
+        statusText: '비가 와서 붕어빵이 눅눅해졌어요!',
+        toastMsg: '🌧️ 비가 와요! 구슬비 동요가 흘러나와요~'
+      },
+      sun: {
+        shortName: '해 그림',
+        icon: '☀️',
+        leftBubble: '해가 쨍쨍!',
+        outfit: '가벼운 티셔츠',
+        songName: '둥근 해가 떴습니다',
+        isSoggy: false,
+        statusText: '햇빛이 쨍쨍해서 붕어빵이 바삭해요!',
+        toastMsg: '☀️ 해가 쨍쨍해요! 둥근 해가 떴습니다 노래가 나와요!'
+      },
+      cloud: {
+        shortName: '구름 그림',
+        icon: '☁️',
+        leftBubble: '구름이 가득!',
+        outfit: '가디건·맨투맨',
+        songName: '구름빵',
+        isSoggy: false,
+        statusText: '구름이 포근해서 붕어빵이 촉촉해요!',
+        toastMsg: '☁️ 구름이 가득한 날엔 몽글몽글 구름빵 노래!'
+      }
+    };
+
+    const hourlyData = [
+      { time: '12시', icon: '❄️', label: '눈', note: '징글벨 날씨', temp: '-2°C' },
+      { time: '1시', icon: '☀️', label: '해', note: '반짝 햇살', temp: '2°C' },
+      { time: '2시', icon: '☁️', label: '구름', note: '구름빵 하늘', temp: '1°C' },
+      { time: '3시', icon: '🌧️', label: '비', note: '촉촉 구슬비', temp: '0°C' },
+      { time: '4시', icon: '❄️', label: '눈', note: '함박눈 예보', temp: '-3°C' }
+    ];
+
+    const weeklyData = [
+      { day: '월', fullDay: '월요일', icon: '❄️', weather: '눈', temp: '-2°C / 2°C', condition: 'snow', comment: '월요일 아침엔 눈이 내려요! 두꺼운 패딩을 입어요.' },
+      { day: '화', fullDay: '화요일', icon: '☀️', weather: '맑음', temp: '0°C / 7°C', condition: 'sun', comment: '화창한 햇살 덕분에 붕어빵이 바삭바삭해요!' },
+      { day: '수', fullDay: '수요일', icon: '☁️', weather: '구름 많음', temp: '1°C / 6°C', condition: 'cloud', comment: '하늘에 몽글몽글 구름빵이 떠 있어요.' },
+      { day: '목', fullDay: '목요일', icon: '🌧️', weather: '비', temp: '2°C / 5°C', condition: 'rain', comment: '우산을 꼭 챙기세요! 붕어빵이 눅눅해질 수 있어요.' },
+      { day: '금', fullDay: '금요일', icon: '☀️', weather: '해 쨍쨍', temp: '1°C / 8°C', condition: 'sun', comment: '주말을 앞둔 금요일! 산책하기 딱 좋은 맑은 날씨예요.' },
+      { day: '토', fullDay: '토요일', icon: '❄️', weather: '함박눈', temp: '-4°C / 1°C', condition: 'snow', comment: '눈사람 만들기 좋은 토요일! 목도리와 장갑 필수!' },
+      { day: '일', fullDay: '일요일', icon: '☁️', weather: '구름 조금', temp: '-1°C / 4°C', condition: 'cloud', comment: '포근한 구름 아래 따뜻한 붕어빵 간식 타임!' }
+    ];
+
+    const monthlyList = [
+      { month: 1, icon: '❄️', weatherName: '한겨울 함박눈', temp: '-5°C ~ 2°C', condition: 'snow', outfit: '롱패딩, 목도리, 털장갑', tip: '1월은 가장 추운 겨울이에요! 따뜻한 붕어빵과 두꺼운 패딩이 필수예요.' },
+      { month: 2, icon: '❄️', weatherName: '차가운 겨울바람', temp: '-3°C ~ 5°C', condition: 'snow', outfit: '패딩, 기모 맨투맨', tip: '2월은 아직 바람이 차가워요. 목을 따뜻하게 감싸주세요!' },
+      { month: 3, icon: '☁️', weatherName: '포근한 봄구름', temp: '3°C ~ 12°C', condition: 'cloud', outfit: '트렌치코트, 니트 가디건', tip: '3월은 꽃샘추위가 있으니 가벼운 겉옷을 꼭 챙기세요.' },
+      { month: 4, icon: '☀️', weatherName: '화창한 봄햇살', temp: '8°C ~ 18°C', condition: 'sun', outfit: '긴팔 티셔츠, 얇은 자켓', tip: '4월은 벚꽃 나들이하기 좋은 맑고 따뜻한 날씨예요!' },
+      { month: 5, icon: '☀️', weatherName: '눈부신 초여름 해', temp: '13°C ~ 23°C', condition: 'sun', outfit: '반팔 티셔츠, 얇은 셔츠', tip: '5월은 낮에 해가 따뜻해서 가벼운 옷차림이 좋아요.' },
+      { month: 6, icon: '🌧️', weatherName: '초여름 단비', temp: '18°C ~ 27°C', condition: 'rain', outfit: '반팔, 얇은 바람막이, 우산', tip: '6월부터는 비 오는 날이 늘어나니 작은 우산을 가방에 쏙!' },
+      { month: 7, icon: '🌧️', weatherName: '장마철 구슬비', temp: '22°C ~ 30°C', condition: 'rain', outfit: '시원한 반팔, 반바지, 레인부츠', tip: '7월은 장마철이라 비가 자주 와요. 붕어빵도 눅눅해지기 쉬워요!' },
+      { month: 8, icon: '☀️', weatherName: '한여름 쨍쨍한 해', temp: '24°C ~ 33°C', condition: 'sun', outfit: '민소매, 반팔, 모자, 선크림', tip: '8월은 햇빛이 무척 뜨거워요! 시원한 물과 모자를 챙기세요.' },
+      { month: 9, icon: '☁️', weatherName: '선선한 가을구름', temp: '17°C ~ 25°C', condition: 'cloud', outfit: '긴팔 셔츠, 얇은 가디건', tip: '9월은 아침저녁으로 선선한 바람이 불어오기 시작해요.' },
+      { month: 10, icon: '☀️', weatherName: '높고 맑은 가을하늘', temp: '10°C ~ 20°C', condition: 'sun', outfit: '맨투맨, 후드티, 청자켓', tip: '10월은 단풍 구경하기 좋은 가장 쾌청한 날씨예요!' },
+      { month: 11, icon: '☁️', weatherName: '쌀쌀한 늦가을', temp: '3°C ~ 12°C', condition: 'cloud', outfit: '코트, 경량패딩, 니트', tip: '11월부터는 길거리에 붕어빵 가게가 하나둘 보이기 시작해요!' },
+      { month: 12, icon: '❄️', weatherName: '설레는 첫눈', temp: '-4°C ~ 3°C', condition: 'snow', outfit: '두꺼운 패딩, 귀마개, 목도리', tip: '12월엔 징글벨 노래와 함께 따뜻한 팥·슈 붕어빵을 즐겨보세요!' }
+    ];
+
+    // =========================================================================
+    // 2. 기능 구현 (날씨별 동요 4종 / 진동 / 토스트)
+    // =========================================================================
+
+    // 날씨별 동요 멜로디 + 반주 연주 (중간에 끊기지 않는 안정적인 타이머 스케줄러 방식)
+    let melodySynth = null;
+    let chordSynth = null;
+    let scheduledTimers = [];
+
+    function initSynths() {
+      if (!melodySynth) {
+        melodySynth = new Tone.PolySynth(Tone.Synth, {
+          maxPolyphony: 12,
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.02, decay: 0.25, sustain: 0.4, release: 0.4 }
+        }).toDestination();
+        melodySynth.volume.value = -3;
+      }
+      if (!chordSynth) {
+        chordSynth = new Tone.PolySynth(Tone.Synth, {
+          maxPolyphony: 12,
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.04, decay: 0.3, sustain: 0.35, release: 0.5 }
+        }).toDestination();
+        chordSynth.volume.value = -13;
+      }
+    }
+
+    function stopCurrentSong() {
+      // 예약된 모든 음표 타이머 취소
+      scheduledTimers.forEach(id => clearTimeout(id));
+      scheduledTimers = [];
+
+      try {
+        if (melodySynth) melodySynth.releaseAll();
+        if (chordSynth) chordSynth.releaseAll();
+      } catch (e) {
+        // 정리 중 무시
+      }
+    }
+
+    async function playWeatherSong(weatherType) {
+      try {
+        stopCurrentSong();
+
+        if (Tone.context.state !== 'running') {
+          await Tone.start();
+        }
+        initSynths();
+
+        let melody = [];
+        let chords = [];
+
+        if (weatherType === 'snow') {
+          // 1) 눈: 징글벨
+          melody = [
+            { note: 'E4', time: 0.0, dur: 0.22 },
+            { note: 'E4', time: 0.25, dur: 0.22 },
+            { note: 'E4', time: 0.5, dur: 0.45 },
+            { note: 'E4', time: 1.0, dur: 0.22 },
+            { note: 'E4', time: 1.25, dur: 0.22 },
+            { note: 'E4', time: 1.5, dur: 0.45 },
+            { note: 'E4', time: 2.0, dur: 0.22 },
+            { note: 'G4', time: 2.25, dur: 0.22 },
+            { note: 'C4', time: 2.5, dur: 0.34 },
+            { note: 'D4', time: 2.86, dur: 0.14 },
+            { note: 'E4', time: 3.0, dur: 0.85 },
+            { note: 'F4', time: 4.0, dur: 0.22 },
+            { note: 'F4', time: 4.25, dur: 0.22 },
+            { note: 'F4', time: 4.5, dur: 0.34 },
+            { note: 'F4', time: 4.86, dur: 0.14 },
+            { note: 'F4', time: 5.0, dur: 0.22 },
+            { note: 'E4', time: 5.25, dur: 0.22 },
+            { note: 'E4', time: 5.5, dur: 0.22 },
+            { note: 'E4', time: 5.75, dur: 0.22 },
+            { note: 'E4', time: 6.0, dur: 0.22 },
+            { note: 'D4', time: 6.25, dur: 0.22 },
+            { note: 'D4', time: 6.5, dur: 0.22 },
+            { note: 'E4', time: 6.75, dur: 0.22 },
+            { note: 'D4', time: 7.0, dur: 0.45 },
+            { note: 'G4', time: 7.5, dur: 0.6 }
+          ];
+          chords = [
+            { notes: ['C3', 'E3', 'G3'], time: 0.0, dur: 1.8 },
+            { notes: ['C3', 'E3', 'G3'], time: 2.0, dur: 1.8 },
+            { notes: ['F3', 'A3', 'C4'], time: 4.0, dur: 0.95 },
+            { notes: ['C3', 'E3', 'G3'], time: 5.0, dur: 0.95 },
+            { notes: ['D3', 'F#3', 'A3'], time: 6.0, dur: 0.95 },
+            { notes: ['G3', 'B3', 'D4'], time: 7.0, dur: 1.0 }
+          ];
+        } else if (weatherType === 'rain') {
+          // 2) 비: 구슬비 ("송알송알 싸리잎에 은구슬 조롱조롱 거미줄에 옥구슬~")
+          melody = [
+            { note: 'G4', time: 0.0, dur: 0.26 },
+            { note: 'E4', time: 0.3, dur: 0.26 },
+            { note: 'G4', time: 0.6, dur: 0.26 },
+            { note: 'E4', time: 0.9, dur: 0.26 },
+            { note: 'G4', time: 1.2, dur: 0.26 },
+            { note: 'A4', time: 1.5, dur: 0.26 },
+            { note: 'G4', time: 1.8, dur: 0.55 },
+            { note: 'E4', time: 2.5, dur: 0.26 },
+            { note: 'D4', time: 2.8, dur: 0.26 },
+            { note: 'C4', time: 3.1, dur: 0.26 },
+            { note: 'D4', time: 3.4, dur: 0.26 },
+            { note: 'E4', time: 3.7, dur: 0.26 },
+            { note: 'G4', time: 4.0, dur: 0.26 },
+            { note: 'E4', time: 4.3, dur: 0.7 }
+          ];
+          chords = [
+            { notes: ['C3', 'E3', 'G3'], time: 0.0, dur: 1.1 },
+            { notes: ['F3', 'A3', 'C4'], time: 1.2, dur: 1.1 },
+            { notes: ['G3', 'B3', 'D4'], time: 2.5, dur: 1.1 },
+            { notes: ['C3', 'E3', 'G3'], time: 3.7, dur: 1.2 }
+          ];
+        } else if (weatherType === 'sun') {
+          // 3) 해: 둥근 해가 떴습니다 ("둥근 해가 떴습니다 자리에서 일어나서~")
+          melody = [
+            { note: 'C4', time: 0.0, dur: 0.25 },
+            { note: 'E4', time: 0.28, dur: 0.25 },
+            { note: 'G4', time: 0.56, dur: 0.25 },
+            { note: 'G4', time: 0.84, dur: 0.25 },
+            { note: 'A4', time: 1.12, dur: 0.25 },
+            { note: 'G4', time: 1.4, dur: 0.25 },
+            { note: 'E4', time: 1.68, dur: 0.52 },
+            { note: 'G4', time: 2.3, dur: 0.25 },
+            { note: 'E4', time: 2.58, dur: 0.25 },
+            { note: 'D4', time: 2.86, dur: 0.25 },
+            { note: 'D4', time: 3.14, dur: 0.25 },
+            { note: 'C4', time: 3.42, dur: 0.7 }
+          ];
+          chords = [
+            { notes: ['C3', 'E3', 'G3'], time: 0.0, dur: 1.05 },
+            { notes: ['F3', 'A3', 'C4'], time: 1.12, dur: 1.05 },
+            { notes: ['G3', 'B3', 'D4'], time: 2.3, dur: 1.05 },
+            { notes: ['C3', 'E3', 'G3'], time: 3.42, dur: 0.85 }
+          ];
+        } else {
+          // 4) 구름: 구름빵 ("몽글몽글 구름빵 두둥실 하늘 위로 날아올라요~")
+          melody = [
+            { note: 'G4', time: 0.0, dur: 0.24 },
+            { note: 'A4', time: 0.26, dur: 0.24 },
+            { note: 'G4', time: 0.52, dur: 0.24 },
+            { note: 'E4', time: 0.78, dur: 0.3 },
+            { note: 'C5', time: 1.12, dur: 0.34 },
+            { note: 'B4', time: 1.5, dur: 0.25 },
+            { note: 'A4', time: 1.78, dur: 0.5 },
+            { note: 'F4', time: 2.4, dur: 0.24 },
+            { note: 'A4', time: 2.66, dur: 0.24 },
+            { note: 'G4', time: 2.92, dur: 0.25 },
+            { note: 'E4', time: 3.2, dur: 0.25 },
+            { note: 'D4', time: 3.48, dur: 0.25 },
+            { note: 'C4', time: 3.76, dur: 0.7 }
+          ];
+          chords = [
+            { notes: ['C3', 'E3', 'G3'], time: 0.0, dur: 1.05 },
+            { notes: ['A2', 'C3', 'E3'], time: 1.12, dur: 1.15 },
+            { notes: ['F3', 'A3', 'C4'], time: 2.4, dur: 1.0 },
+            { notes: ['G3', 'B3', 'D4'], time: 3.48, dur: 0.95 }
+          ];
+        }
+
+        // 각 음표를 정확한 시점에 트리거하여 중간 끊김 현상 방지
+        melody.forEach(n => {
+          const timerId = setTimeout(() => {
+            if (melodySynth) {
+              melodySynth.triggerAttackRelease(n.note, n.dur);
+            }
+          }, n.time * 1000);
+          scheduledTimers.push(timerId);
+        });
+
+        chords.forEach(c => {
+          const timerId = setTimeout(() => {
+            if (chordSynth) {
+              chordSynth.triggerAttackRelease(c.notes, c.dur);
+            }
+          }, c.time * 1000);
+          scheduledTimers.push(timerId);
+        });
+      } catch (e) {
+        console.warn('오디오 재생 오류:', e);
+      }
+    }
+
+    // [기능 1] 진동 울리게 하기 (모바일 기기 진동 API + 화면 흔들림 애니메이션)
+    function triggerVibration() {
+      // 실제 스마트폰 진동 API 호출 (지원 기기)
+      if (navigator.vibrate) {
+        navigator.vibrate([200, 100, 200, 100, 300]);
+      }
+      // 시각적 화면 진동 애니메이션
+      const frame = document.getElementById('app-frame');
+      frame.classList.remove('animate-shake');
+      void frame.offsetWidth; // 리플로우 강제
+      frame.classList.add('animate-shake');
+    }
+
+    // [부품 3] 토스트(Toast) 알림 띄우기
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'w-full bg-[#4A2C18] text-[#FFF9F2] px-4 py-3 rounded-2xl border-2 border-[#D9A773] shadow-xl text-sm font-bold text-center transition-all duration-300 transform translate-y-2 opacity-0';
+      toast.textContent = message;
+
+      container.appendChild(toast);
+
+      // 등장 애니메이션
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      // 3.2초 후 사라짐
+      setTimeout(() => {
+        toast.classList.add('-translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 3. 화면 전환 및 인터랙션 로직
+    // =========================================================================
+
+    // 화면 전환 함수 (screen1, screen2, screen3, screen4)
+    function navigateTo(screenId) {
+      appState.currentScreen = screenId;
+
+      ['screen1', 'screen2', 'screen3', 'screen4'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.toggle('hidden', id !== screenId);
+        }
+      });
+
+      // 하단 탭 활성화 스타일 업데이트
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-[#EBD5BA]', 'text-[#4A2C18]');
+        btn.classList.add('text-[#8C5A32]');
+      });
+      const activeNav = document.getElementById(`nav-${screenId}`);
+      if (activeNav) {
+        activeNav.classList.add('bg-[#EBD5BA]', 'text-[#4A2C18]');
+        activeNav.classList.remove('text-[#8C5A32]');
+      }
+
+      // '오늘 날씨 확인(screen2)' 진입 시 현재 날씨 규칙 자동 실행
+      if (screenId === 'screen2') {
+        applyWeatherEffects(appState.weather, true);
+      }
+    }
+
+    // 햄버거 메뉴 열기/닫기
+    function toggleHamburgerMenu() {
+      const drawer = document.getElementById('hamburger-drawer');
+      drawer.classList.toggle('hidden');
+    }
+
+    // 팥 / 슈 붕어빵 선택 로직 (설계도 화면 1 설명 반영)
+    function selectFlavor(flavor) {
+      appState.flavor = flavor;
+      const btnPat = document.getElementById('btn-select-pat');
+      const btnShu = document.getElementById('btn-select-shu');
+      const checkPat = document.getElementById('check-pat');
+      const checkShu = document.getElementById('check-shu');
+      const statusText = document.getElementById('flavor-status-text');
+      const headerBadge = document.getElementById('header-flavor-badge');
+
+      if (flavor === 'pat') {
+        btnPat.classList.add('bg-[#D9A773]');
+        btnPat.classList.remove('bg-[#FFF9F2]');
+        btnShu.classList.add('bg-[#FFF9F2]');
+        btnShu.classList.remove('bg-[#FDE68A]');
+        checkPat.classList.remove('hidden');
+        checkShu.classList.add('hidden');
+
+        statusText.textContent = "👉 달콤한 '팥붕어빵'이 선택되었어요!";
+        statusText.style.color = '#6D2932';
+
+        headerBadge.textContent = '팥붕어빵';
+        headerBadge.style.backgroundColor = '#6D2932';
+        headerBadge.style.color = '#FFFFFF';
+        showToast('🫘 달콤한 팥붕어빵을 선택했어요!');
+      } else {
+        btnShu.classList.add('bg-[#FDE68A]');
+        btnShu.classList.remove('bg-[#FFF9F2]');
+        btnPat.classList.add('bg-[#FFF9F2]');
+        btnPat.classList.remove('bg-[#D9A773]');
+        checkShu.classList.remove('hidden');
+        checkPat.classList.add('hidden');
+
+        statusText.textContent = "👉 부드러운 '슈크림붕어빵'이 선택되었어요!";
+        statusText.style.color = '#9A6700';
+
+        headerBadge.textContent = '슈크림붕어빵';
+        headerBadge.style.backgroundColor = '#F4C430';
+        headerBadge.style.color = '#4A2C18';
+        showToast('💛 부드러운 슈크림붕어빵을 선택했어요!');
+      }
+
+      // 화면 2 말풍선 텍스트도 즉시 반영
+      updateScreen2UI();
+    }
+
+    // 날씨 조건 변경 및 규칙(조건 1, 2) 실행
+    function setWeatherCondition(weatherType) {
+      appState.weather = weatherType;
+      updateScreen2UI();
+      applyWeatherEffects(weatherType, true);
+    }
+
+    // 규칙 1 & 규칙 2 적용 (눈/비 일 때 눅눅해짐, 눈 일 때 징글벨·진동·말하기·토스트)
+    function applyWeatherEffects(weatherType, triggerAlerts = false) {
+      const config = weatherConfig[weatherType];
+      const particleContainer = document.getElementById('weather-particles');
+      particleContainer.innerHTML = '';
+
+      // 파티클 생성 (눈 또는 비)
+      if (weatherType === 'snow') {
+        for (let i = 0; i < 24; i++) {
+          const flake = document.createElement('div');
+          flake.className = 'snowflake';
+          flake.textContent = '❄️';
+          flake.style.left = `${Math.random() * 100}%`;
+          flake.style.fontSize = `${12 + Math.random() * 12}px`;
+          flake.style.animationDuration = `${3 + Math.random() * 3.5}s`;
+          flake.style.animationDelay = `${Math.random() * 2}s`;
+          particleContainer.appendChild(flake);
+        }
+      } else if (weatherType === 'rain') {
+        for (let i = 0; i < 32; i++) {
+          const drop = document.createElement('div');
+          drop.className = 'raindrop';
+          drop.style.left = `${Math.random() * 100}%`;
+          drop.style.animationDuration = `${0.8 + Math.random() * 0.7}s`;
+          drop.style.animationDelay = `${Math.random() * 1.5}s`;
+          particleContainer.appendChild(drop);
+        }
+      }
+
+      // 알림 및 특수 효과 실행
+      if (triggerAlerts) {
+        showToast(config.toastMsg);
+        // 음성 없이 날씨에 맞는 동요 멜로디만 재생
+        playWeatherSong(weatherType);
+
+        if (weatherType === 'snow') {
+          // 눈이 오면 진동도 함께 울림
+          triggerVibration();
+        }
+      }
+    }
+
+    // 화면 2 UI (말풍선 3개: 날씨·그림·옷차림 + 붕어빵 그래픽 + 동요 버튼) 업데이트
+    function updateScreen2UI() {
+      const config = weatherConfig[appState.weather];
+
+      // 말풍선 3개 업데이트 (1: 날씨 말하기, 2: 날씨 그림, 3: 추천 옷차림)
+      document.getElementById('bubble-left-text').textContent = config.leftBubble;
+      document.getElementById('bubble-center-icon').textContent = config.icon;
+      document.getElementById('bubble-center-text').textContent = config.shortName;
+
+      const rightBubble = document.getElementById('bubble-right-text');
+      rightBubble.textContent = config.outfit;
+      rightBubble.style.color = appState.flavor === 'pat' ? '#6D2932' : '#9A6700';
+
+      // 동요 버튼 라벨 업데이트
+      const songLabel = document.getElementById('song-name-label');
+      if (songLabel) {
+        songLabel.textContent = config.songName;
+      }
+
+      // 붕어빵 캐릭터 눅눅함 vs 바삭함 애니메이션 전환
+      const fishWrapper = document.getElementById('fish-character-wrapper');
+      const soggyDrops = document.getElementById('soggy-drops');
+      const fishBody = document.querySelector('#fish-svg path:nth-child(5)');
+
+      // 슈크림일 때는 노릇한 황금빛, 팥일 때는 구수한 갈색빛으로 미세 조정
+      if (fishBody) {
+        fishBody.setAttribute('fill', appState.flavor === 'pat' ? '#E3B27D' : '#F2C97D');
+      }
+
+      if (config.isSoggy) {
+        fishWrapper.classList.remove('fish-float');
+        fishWrapper.classList.add('fish-soggy');
+        soggyDrops.classList.remove('hidden');
+      } else {
+        fishWrapper.classList.remove('fish-soggy');
+        fishWrapper.classList.add('fish-float');
+        soggyDrops.classList.add('hidden');
+      }
+
+      // 상태 배지 업데이트
+      document.getElementById('fish-condition-badge').textContent = `${config.icon} ${config.statusText}`;
+    }
+
+    // 붕어빵 캐릭터 직접 터치 시 반응 (날씨, 그림, 옷차림 말하기 + 동요 재생)
+    // 붕어빵 캐릭터 직접 터치 시 반응 (토스트 알림 + 동요 재생)
+    function interactWithFish() {
+      const config = weatherConfig[appState.weather];
+      showToast(config.toastMsg);
+      playWeatherSong(appState.weather);
+      if (appState.weather === 'snow') {
+        triggerVibration();
+      }
+    }
+
+    // =========================================================================
+    // 4. 시간별 / 요일별 / 달별 리스트 초기 렌더링
+    // =========================================================================
+    function renderHourlyWeather() {
+      const container = document.getElementById('hourly-weather-list');
+      container.innerHTML = hourlyData.map(item => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-2xl bg-[#F7EBDD] border border-[#D9A773]">
+          <div class="flex items-center gap-3">
+            <span class="font-jua text-base text-[#4A2C18] w-10">${item.time}</span>
+            <span class="text-xl">${item.icon}</span>
+            <span class="font-bold text-sm text-[#4A2C18]">${item.label}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-[#7A4B2A] hidden sm:inline">${item.note}</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#FFF9F2] border border-[#4A2C18] text-xs font-bold text-[#4A2C18]">${item.temp}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderDayTabs() {
+      const tabsContainer = document.getElementById('day-tabs');
+      tabsContainer.innerHTML = weeklyData.map((d, idx) => `
+        <button onclick="selectDayTab(${idx})"
+          class="py-2 rounded-xl font-jua text-base transition ${idx === appState.selectedDayIndex ? 'bg-[#4A2C18] text-[#FFF9F2]' : 'text-[#4A2C18] hover:bg-[#FFF9F2]/60'}">
+          ${d.day}
+        </button>
+      `).join('');
+
+      const selected = weeklyData[appState.selectedDayIndex];
+      const card = document.getElementById('selected-day-card');
+      card.innerHTML = `
+        <div class="inline-block px-3 py-1 rounded-full bg-[#EBD5BA] text-xs font-bold text-[#4A2C18] mb-2">${selected.fullDay} 날씨 예보</div>
+        <div class="text-5xl my-2">${selected.icon}</div>
+        <h3 class="font-jua text-3xl text-[#4A2C18]">${selected.weather} (${selected.temp})</h3>
+        <p class="text-sm text-[#6B4423] mt-2">${selected.comment}</p>
+        <button onclick="setWeatherCondition('${selected.condition}'); navigateTo('screen2');"
+          class="mt-4 px-5 py-2 rounded-2xl bg-[#D9A773] border-2 border-[#4A2C18] font-jua text-base text-[#4A2C18] shadow-[0_3px_0_#4A2C18] active:translate-y-0.5">
+          이 날씨로 붕어빵 보기 →
+        </button>
+      `;
+
+      const summaryList = document.getElementById('weekly-summary-list');
+      summaryList.innerHTML = weeklyData.map((d, idx) => `
+        <div onclick="selectDayTab(${idx})" class="cursor-pointer flex items-center justify-between px-3 py-1.5 rounded-xl ${idx === appState.selectedDayIndex ? 'bg-[#EBD5BA] font-bold' : 'hover:bg-[#F7EBDD]'}">
+          <span>${d.fullDay}</span>
+          <span>${d.icon} ${d.weather}</span>
+          <span class="text-xs text-[#7A4B2A]">${d.temp}</span>
+        </div>
+      `).join('');
+    }
+
+    function selectDayTab(index) {
+      appState.selectedDayIndex = index;
+      renderDayTabs();
+    }
+
+    // 1월 ~ 12월 월별 탭 렌더링 및 선택 처리
+    function selectMonthTab(monthNum) {
+      appState.selectedMonth = monthNum;
+
+      // 1월~12월 탭 버튼 그리드 그리기
+      const tabsGrid = document.getElementById('month-tabs-grid');
+      tabsGrid.innerHTML = monthlyList.map(item => `
+        <button onclick="selectMonthTab(${item.month})"
+          class="py-2 rounded-xl font-jua text-sm transition ${item.month === monthNum ? 'bg-[#4A2C18] text-[#FFF9F2] shadow-xs' : 'text-[#4A2C18] hover:bg-[#FFF9F2]/70'}">
+          ${item.month}월
+        </button>
+      `).join('');
+
+      // 선택된 월의 상세 카드 업데이트
+      const selected = monthlyList.find(m => m.month === monthNum) || monthlyList[0];
+      const card = document.getElementById('selected-month-card');
+      card.innerHTML = `
+        <div class="inline-block px-3 py-1 rounded-full bg-[#EBD5BA] text-xs font-bold text-[#4A2C18] mb-2">
+          ${selected.month}월 대표 날씨
+        </div>
+        <div class="text-5xl my-2">${selected.icon}</div>
+        <h3 class="font-jua text-3xl text-[#4A2C18]">${selected.weatherName} (${selected.temp})</h3>
+        <div class="mt-3 inline-block px-3.5 py-1.5 rounded-2xl bg-[#F7EBDD] border border-[#D9A773] text-xs font-bold text-[#5C3A21]">
+          👕 추천 옷차림: ${selected.outfit}
+        </div>
+        <div class="mt-4">
+          <button onclick="setWeatherCondition('${selected.condition}'); navigateTo('screen2');"
+            class="px-5 py-2.5 rounded-2xl bg-[#D9A773] border-2 border-[#4A2C18] font-jua text-base text-[#4A2C18] shadow-[0_3px_0_#4A2C18] active:translate-y-0.5 transition">
+            ${selected.month}월 날씨로 붕어빵 보기 →
+          </button>
+        </div>
+      `;
+
+      // 하단 이달의 팁 업데이트
+      document.getElementById('month-tip-text').textContent = selected.tip;
+    }
+
+    // 앱 초기화
+    window.addEventListener('DOMContentLoaded', () => {
+      renderHourlyWeather();
+      renderDayTabs();
+      selectMonthTab(1);
+      updateScreen2UI();
+    });
+  </script>
+</body>
+</html>

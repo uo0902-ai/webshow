@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>나 홀로 도둑 잡기 - Winterchr</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js (효과음 생성용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #3E2723; /* 진한 갈색 배경 */
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation; /* 모바일 더블탭 확대 방지 및 빠른 터치 반응 */
+            overscroll-behavior: none; /* 당겨서 새로고침 및 바운스 스크롤 방지 */
+        }
+        .font-game {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 집 안 나무 바닥 & 벽지 텍스처 스타일 */
+        .house-bg {
+            background: linear-gradient(180deg, #F5E6D3 0%, #E6CCB2 42%, #8D5524 42.5%, #6F3E18 100%);
+        }
+        /* 도둑 흔들림 / 피격 애니메이션 */
+        @keyframes thiefWalk {
+            0%, 100% { transform: translateY(0) rotate(-3deg); }
+            50% { transform: translateY(-6px) rotate(3deg); }
+        }
+        .animate-thief {
+            animation: thiefWalk 0.45s infinite ease-in-out;
+        }
+        @keyframes hitShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-10px) rotate(-8deg); }
+            40% { transform: translateX(10px) rotate(8deg); }
+            60% { transform: translateX(-8px); }
+            80% { transform: translateX(8px); }
+        }
+        .animate-hit {
+            animation: hitShake 0.4s ease;
+        }
+        @keyframes handGrab {
+            0% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-28px) scale(1.08); }
+            100% { transform: translateY(0) scale(1); }
+        }
+        .animate-hand {
+            animation: handGrab 0.25s ease-out;
+        }
+        @keyframes pulseAlert {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.06); opacity: 0.85; }
+        }
+        .animate-alert {
+            animation: pulseAlert 0.8s infinite;
+        }
+        /* 터치 영역 전용 클래스: 즉각적인 터치 인식 및 드래그 방지 */
+        .touch-lane, .touch-btn {
+            touch-action: manipulation;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+
+    <!-- 스마트폰/게임기 프레임 컨테이너 -->
+    <div class="relative w-full max-w-md bg-[#FAF3EB] border-[6px] border-[#4E342E] rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col h-[92vh] min-h-[660px] max-h-[860px]">
+        
+        <!-- 상단 스피커 노치 장식 -->
+        <div class="w-full pt-2.5 pb-1 flex justify-center items-center bg-transparent z-30 pointer-events-none">
+            <div class="w-20 h-1.5 bg-[#4E342E] rounded-full opacity-80"></div>
+        </div>
+
+        <!-- =========================================================
+             화면 1: 처음 화면 (난이도 선택 및 게임 설명)
+             ========================================================= -->
+        <section id="screenStart" class="flex-1 flex flex-col justify-between px-6 py-3 text-center">
+            <!-- 상단 타이틀: 나 홀로 도둑 잡기 -->
+            <div class="mt-1">
+                <div class="flex items-center justify-center gap-2 mb-1.5">
+                    <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-red-600 text-white text-xs font-bold shadow">
+                        🏠 Winterchr
+                    </span>
+                    <button type="button" onclick="toggleGuideModal()" class="touch-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#8D5524] hover:bg-[#6F3E18] text-white text-xs font-bold border-2 border-[#3E2723] shadow transition active:scale-95">
+                        📖 게임 설명
+                    </button>
+                </div>
+                <h1 class="font-game text-5xl sm:text-6xl text-[#4E342E] leading-tight tracking-tight drop-shadow-sm">
+                    나 홀로<br>
+                    <span class="text-red-600">도둑 잡기</span>
+                </h1>
+                <p class="text-xs text-[#6D4C41] mt-1 font-medium">
+                    집으로 도둑이 들어오는 것을 여러 가지 장애물로 막아라!
+                </p>
+            </div>
+
+            <!-- 난이도 선택 버튼 3개 (쉬움 / 보통 / 어려움) -->
+            <div class="space-y-2 my-2">
+                <p class="text-xs font-bold text-[#5D4037] text-left pl-1">난이도 단계 선택</p>
+                
+                <!-- 쉬움 -->
+                <button type="button" onclick="selectDifficulty('easy')" id="diff-easy" class="touch-btn diff-btn w-full flex items-center justify-between px-5 py-3 rounded-2xl border-4 border-[#4E342E] bg-[#FFF8E7] text-[#3E2723] shadow-md transition transform active:scale-95">
+                    <span class="font-game text-2xl">쉬움</span>
+                    <svg class="w-8 h-8 pointer-events-none" viewBox="0 0 36 36" fill="none">
+                        <circle cx="18" cy="18" r="15" fill="#FDE047" stroke="#3E2723" stroke-width="2.5"/>
+                        <circle cx="13" cy="14" r="2" fill="#3E2723"/>
+                        <circle cx="23" cy="14" r="2" fill="#3E2723"/>
+                        <path d="M12 21C14 24.5 22 24.5 24 21" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                </button>
+
+                <!-- 보통 -->
+                <button type="button" onclick="selectDifficulty('normal')" id="diff-normal" class="touch-btn diff-btn w-full flex items-center justify-between px-5 py-3 rounded-2xl border-4 border-red-600 bg-red-50 text-[#3E2723] shadow-md transition transform active:scale-95">
+                    <span class="font-game text-2xl">보통</span>
+                    <svg class="w-8 h-8 pointer-events-none" viewBox="0 0 36 36" fill="none">
+                        <circle cx="18" cy="18" r="15" fill="#FDBA74" stroke="#3E2723" stroke-width="2.5"/>
+                        <circle cx="13" cy="14" r="2" fill="#3E2723"/>
+                        <circle cx="23" cy="14" r="2" fill="#3E2723"/>
+                        <line x1="12" y1="22" x2="24" y2="22" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                </button>
+
+                <!-- 어려움 -->
+                <button type="button" onclick="selectDifficulty('hard')" id="diff-hard" class="touch-btn diff-btn w-full flex items-center justify-between px-5 py-3 rounded-2xl border-4 border-[#4E342E] bg-[#FFF8E7] text-[#3E2723] shadow-md transition transform active:scale-95">
+                    <span class="font-game text-2xl">어려움</span>
+                    <svg class="w-8 h-8 pointer-events-none" viewBox="0 0 36 36" fill="none">
+                        <circle cx="18" cy="18" r="15" fill="#F87171" stroke="#3E2723" stroke-width="2.5"/>
+                        <path d="M10 11L15 14" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/>
+                        <path d="M26 11L21 14" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/>
+                        <circle cx="13" cy="16" r="1.8" fill="#3E2723"/>
+                        <circle cx="23" cy="16" r="1.8" fill="#3E2723"/>
+                        <path d="M12 24C14 21 22 21 24 24" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 중앙 일러스트: 케빈 포즈 소년 + 복면 도둑 -->
+            <div class="flex items-end justify-around my-1 px-2 pointer-events-none">
+                <svg class="w-24 h-24 sm:w-28 sm:h-28" viewBox="0 0 120 120" fill="none">
+                    <path d="M35 45C35 24 85 24 85 45" fill="#D97706" stroke="#3E2723" stroke-width="3"/>
+                    <path d="M42 28L45 38M54 25L55 37M66 25L65 37M78 28L75 38" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/>
+                    <rect x="40" y="36" width="40" height="46" rx="18" fill="#FED7AA" stroke="#3E2723" stroke-width="3"/>
+                    <ellipse cx="52" cy="52" rx="4" ry="5.5" fill="white" stroke="#3E2723" stroke-width="2.5"/>
+                    <circle cx="52" cy="52" r="1.8" fill="#3E2723"/>
+                    <ellipse cx="68" cy="52" rx="4" ry="5.5" fill="white" stroke="#3E2723" stroke-width="2.5"/>
+                    <circle cx="68" cy="52" r="1.8" fill="#3E2723"/>
+                    <ellipse cx="60" cy="69" rx="5" ry="7" fill="#EF4444" stroke="#3E2723" stroke-width="2.5"/>
+                    <path d="M28 85L33 48C34 44 40 44 40 49L40 85" fill="#FED7AA" stroke="#3E2723" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M92 85L87 48C86 44 80 44 80 49L80 85" fill="#FED7AA" stroke="#3E2723" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M32 85H88L94 112H26L32 85Z" fill="#DC2626" stroke="#3E2723" stroke-width="3" stroke-linejoin="round"/>
+                </svg>
+
+                <svg class="w-24 h-24 sm:w-28 sm:h-28" viewBox="0 0 120 120" fill="none">
+                    <path d="M68 52C88 42 108 58 104 82C100 102 76 102 64 88Z" fill="#A16207" stroke="#3E2723" stroke-width="3"/>
+                    <rect x="34" y="56" width="32" height="36" rx="10" fill="#1F2937" stroke="#3E2723" stroke-width="3"/>
+                    <line x1="35" y1="66" x2="65" y2="66" stroke="white" stroke-width="3"/>
+                    <line x1="35" y1="76" x2="65" y2="76" stroke="white" stroke-width="3"/>
+                    <path d="M34 64L18 74" stroke="#3E2723" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M66 64L78 58" stroke="#3E2723" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M42 92L36 110" stroke="#3E2723" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M58 92L64 110" stroke="#3E2723" stroke-width="4" stroke-linecap="round"/>
+                    <circle cx="50" cy="38" r="16" fill="#FDE68A" stroke="#3E2723" stroke-width="3"/>
+                    <path d="M34 34C34 20 66 20 66 34H34Z" fill="#DC2626" stroke="#3E2723" stroke-width="3"/>
+                    <rect x="34" y="33" width="32" height="9" rx="4" fill="#111827"/>
+                    <circle cx="43" cy="37.5" r="2" fill="white"/>
+                    <circle cx="57" cy="37.5" r="2" fill="white"/>
+                </svg>
+            </div>
+
+            <!-- 하단 버튼: 게임 시작 & 게임 방법 보기 -->
+            <div class="space-y-2 mb-2">
+                <button type="button" onclick="startGame()" class="touch-btn w-full py-3.5 bg-red-600 hover:bg-red-700 text-white font-game text-3xl rounded-2xl border-4 border-[#3E2723] shadow-[0_5px_0_#3E2723] active:translate-y-1 active:shadow-none transition">
+                    게임 시작
+                </button>
+                <button type="button" onclick="toggleGuideModal()" class="touch-btn w-full py-2.5 bg-[#FFF8E7] hover:bg-amber-100 text-[#4E342E] font-game text-lg rounded-xl border-2 border-[#4E342E] transition active:scale-95">
+                    ❓ 게임 방법 & 규칙 보기
+                </button>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             게임 설명 모달 팝업
+             ========================================================= -->
+        <div id="guideModal" class="hidden absolute inset-0 bg-black/65 z-50 flex items-center justify-center p-4">
+            <div class="bg-[#FAF3EB] border-4 border-[#3E2723] rounded-3xl w-full max-w-sm max-h-[85%] flex flex-col overflow-hidden shadow-2xl">
+                <div class="bg-[#4E342E] text-white px-5 py-3 flex items-center justify-between">
+                    <h2 class="font-game text-2xl flex items-center gap-2">
+                        <span>📖</span>
+                        <span>나 홀로 도둑 잡기 설명서</span>
+                    </h2>
+                    <button type="button" onclick="toggleGuideModal()" class="touch-btn text-amber-200 hover:text-white font-bold text-xl p-2">✕</button>
+                </div>
+
+                <div class="p-4 overflow-y-auto space-y-3.5 text-left text-xs text-[#3E2723]" style="touch-action: pan-y;">
+                    <div class="bg-white p-3 rounded-2xl border-2 border-[#4E342E]">
+                        <h3 class="font-game text-base text-red-600 mb-1">🎯 게임 목표</h3>
+                        <p class="leading-relaxed">
+                            영화 <strong>〈나 홀로 집에〉</strong>처럼 집 안으로 몰래 들어오는 도둑들을 <strong>여러 가지 장애물(함정)</strong>로 물리치고 최고 점수에 도전하세요!
+                        </p>
+                    </div>
+
+                    <div class="bg-white p-3 rounded-2xl border-2 border-[#4E342E]">
+                        <h3 class="font-game text-base text-[#8D5524] mb-1.5">🕹️ 게임 방법</h3>
+                        <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+                            <li><strong>난이도 선택:</strong> 첫 화면에서 <strong>쉬움·보통·어려움</strong> 중 하나를 고르고 <strong>[게임 시작]</strong>을 누릅니다.</li>
+                            <li><strong>장애물 설치:</strong> 하단에서 원하는 장애물을 선택한 뒤, 도둑이 오는 <strong>1·2·3번 통로</strong>를 터치해 설치합니다. (다른 함정을 덮어씌워도 기존 내구도가 누적됩니다!)</li>
+                            <li><strong>상점 구매:</strong> 도둑을 막아 모은 포인트(P)로 오른쪽 위 <strong>[🛠️ 장애물 구매]</strong>에서 새 함정을 살 수 있습니다.</li>
+                        </ol>
+                    </div>
+
+                    <div class="bg-white p-3 rounded-2xl border-2 border-[#4E342E]">
+                        <h3 class="font-game text-base text-[#8D5524] mb-1.5">🪤 4가지 장애물 특징</h3>
+                        <ul class="space-y-1.5">
+                            <li class="flex items-center gap-2">
+                                <span class="text-base">🧱</span>
+                                <span><strong>레고 블록:</strong> 밟으면 너무 아픈 기본 함정 (2회 방어)</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-base">🎲</span>
+                                <span><strong>미끄럼 구슬:</strong> 도둑을 미끄러뜨리는 함정 (3회 방어)</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-base">⭐</span>
+                                <span><strong>별 압정함정:</strong> 공격력 2배! 대장 도둑도 한 번에 제압</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-base">🪣</span>
+                                <span><strong>페인트통 슛:</strong> 가장 강력한 초강력 방어 함정 (4회 방어)</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-amber-50 p-3 rounded-2xl border-2 border-amber-500">
+                        <h3 class="font-game text-base text-amber-800 mb-1">⚖️ 웨이브 & 메가 보스 규칙</h3>
+                        <p class="mb-1">🌊 <strong>웨이브 시스템:</strong> 도둑을 일정 수 물리치면 다음 웨이브로 올라갑니다.</p>
+                        <p class="mb-1">👑 <strong>5웨이브마다 메가 보스 등장:</strong> 체력이 매우 높은 거대 도둑 보스를 막으면 <strong>+1000점 & 보너스 포인트</strong> 획득!</p>
+                        <p>❌ <strong>도둑을 놓치면 (MISS!):</strong> 하트(❤️)가 깎이며(메가 보스는 -2개), 5개가 모두 깨지면 <strong>Game Over!</strong></p>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-[#FAF3EB] border-t-2 border-[#4E342E]/20">
+                    <button type="button" onclick="toggleGuideModal()" class="touch-btn w-full py-3 bg-red-600 hover:bg-red-700 text-white font-game text-xl rounded-xl border-2 border-[#3E2723] active:scale-95 transition">
+                        알겠어요! (닫기)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             화면 2 & 3: 게임 플레이 화면
+             ========================================================= -->
+        <section id="screenPlay" class="hidden flex-1 flex flex-col justify-between house-bg relative">
+            
+            <!-- 상단 HUD: 체력 바·목숨(하트 5개) / 장애물 구매 / 점수판(스코어) -->
+            <div class="p-3 flex items-start justify-between gap-2 z-30">
+                <!-- 왼쪽: 목숨(하트 5개) & 현재 웨이브 배너 -->
+                <div class="flex flex-col gap-1.5">
+                    <div id="heartsContainer" class="flex items-center gap-1 bg-white/90 px-2.5 py-1.5 rounded-2xl border-2 border-[#4E342E] shadow-sm">
+                        <!-- JS로 하트 5개 렌더링 -->
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <div id="waveBadge" class="inline-flex items-center gap-1 bg-[#3E2723] text-amber-300 text-xs font-game px-2.5 py-1 rounded-xl border border-amber-400 shadow">
+                            <span>🌊 WAVE 1</span>
+                        </div>
+                        <div id="intruderAlert" class="inline-flex items-center gap-1 bg-red-600 text-white text-[11px] font-bold px-2 py-1 rounded-xl shadow animate-alert">
+                            <span>🚨 침입 중!</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 오른쪽: 장애물 구매 버튼 & 점수판(스코어) -->
+                <div class="flex flex-col items-end gap-1.5">
+                    <button type="button" onpointerdown="handleShopToggle(event)" class="touch-btn flex items-center gap-1.5 bg-[#8D5524] hover:bg-[#6F3E18] text-white px-3.5 py-2 rounded-xl border-2 border-[#3E2723] shadow font-game text-sm transition active:scale-95">
+                        <span>🛠️ 장애물 구매</span>
+                        <span class="bg-amber-400 text-[#3E2723] text-xs px-1.5 py-0.5 rounded-md font-sans font-black" id="coinDisplay">100P</span>
+                    </button>
+
+                    <div class="bg-white/95 border-2 border-[#4E342E] rounded-2xl px-3.5 py-1 text-right shadow-sm min-w-[105px]">
+                        <span class="block text-[10px] font-bold text-[#6D4C41]">점수 (SCORE)</span>
+                        <span id="scoreDisplay" class="font-game text-2xl text-red-600 leading-none">0000</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 중앙 게임 무대: 집 안 복도, 출입문, 설치된 장애물, 침입하는 도둑 -->
+            <div id="gameStage" class="relative flex-1 w-full overflow-hidden">
+                
+                <!-- 왼쪽 벽의 현관문 -->
+                <div class="absolute left-3 top-4 w-16 h-32 bg-[#A47148] border-4 border-[#4E342E] rounded-t-xl shadow-inner flex flex-col justify-between p-1.5 pointer-events-none">
+                    <div class="w-full h-10 border-2 border-[#6F3E18] rounded bg-[#8D5524]/50"></div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-amber-300 border border-[#3E2723] self-end"></div>
+                    <div class="w-full h-10 border-2 border-[#6F3E18] rounded bg-[#8D5524]/50"></div>
+                </div>
+
+                <!-- 안내 문구 -->
+                <div class="absolute top-2 left-1/2 -translate-x-1/2 bg-black/60 text-white text-[11px] px-3 py-1 rounded-full whitespace-nowrap z-10 pointer-events-none">
+                    바닥 칸을 터치해 장애물 설치! (다른 함정을 올려도 내구도 누적!)
+                </div>
+
+                <!-- 3개의 방어 라인(레인) & 장애물 설치 슬롯 (최상위 터치 레이어 z-30) -->
+                <div id="lanesContainer" class="absolute inset-x-4 top-14 bottom-16 grid grid-cols-3 gap-2 z-30">
+                    <!-- JS로 3개 레인 렌더링 -->
+                </div>
+
+                <!-- 도둑들이 이동하는 동적 레이어 (터치 방해 방지를 위해 pointer-events-none 필수) -->
+                <div id="thievesLayer" class="absolute inset-x-4 top-14 bottom-16 pointer-events-none z-20">
+                    <!-- JS로 도둑 생성 및 이동 -->
+                </div>
+
+                <!-- 명중(HIT!) / 실패(MISS!) 이펙트 팝업 -->
+                <div id="floatingFeedback" class="hidden absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 pointer-events-none text-center w-full px-4">
+                    <span id="feedbackBadge" class="inline-block font-game text-xl sm:text-2xl px-4 py-1.5 rounded-2xl border-4 border-[#3E2723] shadow-xl">
+                        HIT! +100
+                    </span>
+                </div>
+
+                <!-- 하단 1인칭 양손 일러스트 -->
+                <div class="absolute bottom-0 inset-x-0 flex justify-between items-end px-4 pointer-events-none z-20">
+                    <svg id="leftHand" class="w-24 h-24 sm:w-28 sm:h-28 drop-shadow-md" viewBox="0 0 100 100" fill="none">
+                        <path d="M22 98L18 52C17 46 25 45 26 51L29 66L30 34C30 28 38 28 38 34L39 62L43 30C44 24 52 25 51 31L49 62L55 36C56 30 64 32 62 38L57 68L68 54C72 49 79 54 74 60L58 84L55 98H22Z" fill="#FED7AA" stroke="#3E2723" stroke-width="3.5" stroke-linejoin="round"/>
+                    </svg>
+                    <svg id="rightHand" class="w-24 h-24 sm:w-28 sm:h-28 drop-shadow-md" viewBox="0 0 100 100" fill="none">
+                        <path d="M78 98L82 52C83 46 75 45 74 51L71 66L70 34C70 28 62 28 62 34L61 62L57 30C56 24 48 25 49 31L51 62L45 36C44 30 36 32 38 38L43 68L32 54C28 49 21 54 26 60L42 84L45 98H78Z" fill="#FED7AA" stroke="#3E2723" stroke-width="3.5" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 하단 장애물 선택 툴바 -->
+            <div class="bg-[#4E342E] p-3 z-40 border-t-4 border-[#3E2723]">
+                <div class="flex items-center justify-between text-[11px] text-amber-200 mb-2 px-1">
+                    <span>설치할 장애물 선택 (터치 후 통로 터치!)</span>
+                    <button type="button" onclick="quitToHome()" class="touch-btn underline text-red-300 hover:text-white px-2 py-1">그만하기</button>
+                </div>
+                <div id="trapToolbar" class="grid grid-cols-4 gap-2">
+                    <!-- JS로 4가지 장애물 버튼 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 장애물 구매 상점 모달 (열려 있는 동안 게임 일시정지) -->
+            <div id="shopModal" class="hidden absolute inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+                <div class="bg-[#FAF3EB] border-4 border-[#3E2723] rounded-3xl w-full max-w-sm p-5 shadow-2xl">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="font-game text-2xl text-[#3E2723]">🛠️ 장애물 상점</h3>
+                        <span class="bg-amber-400 text-[#3E2723] font-black text-xs px-2.5 py-1 rounded-full border border-[#3E2723]" id="modalCoinDisplay">보유: 100P</span>
+                    </div>
+                    <p class="text-xs text-[#6D4C41] mb-3">
+                        ⏸️ 상점이 열려 있는 동안 도둑이 일시정지됩니다.
+                    </p>
+                    
+                    <div id="shopItemsList" class="space-y-2 mb-4">
+                        <!-- JS로 상점 아이템 렌더링 -->
+                    </div>
+
+                    <button type="button" onclick="toggleShopModal()" class="touch-btn w-full py-3 bg-[#4E342E] hover:bg-[#3E2723] text-white font-game text-xl rounded-xl transition active:scale-95">
+                        닫기 (계속 방어하기)
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             화면 4: Game Over 화면
+             ========================================================= -->
+        <section id="screenGameOver" class="hidden flex-1 flex flex-col justify-between px-6 py-6 text-center bg-[#FAF3EB]">
+            <!-- 상단 깨진 하트 5개 -->
+            <div class="flex justify-center gap-2 mt-2">
+                <span class="text-3xl opacity-30">🤍</span>
+                <span class="text-3xl opacity-30">🤍</span>
+                <span class="text-3xl opacity-30">🤍</span>
+                <span class="text-3xl opacity-30">🤍</span>
+                <span class="text-3xl opacity-30">🤍</span>
+            </div>
+
+            <!-- 중앙 Game Over 타이틀 & 총점 -->
+            <div class="my-auto">
+                <span class="inline-block px-3 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold mb-2">
+                    하트가 모두 깨졌습니다!
+                </span>
+                <h2 class="font-game text-6xl sm:text-7xl text-red-600 tracking-wide drop-shadow-[0_4px_0_#3E2723] leading-none mb-6">
+                    Game<br>Over
+                </h2>
+
+                <!-- 총점 표시 박스 -->
+                <div class="bg-white border-4 border-[#4E342E] rounded-3xl p-5 shadow-md max-w-xs mx-auto">
+                    <p class="text-sm font-bold text-[#6D4C41] mb-1">최종 도달 & 총점</p>
+                    <p class="font-game text-xl text-[#8D5524] mb-1">
+                        도달 웨이브 : <span id="finalWaveText" class="text-red-600">WAVE 1</span>
+                    </p>
+                    <p class="font-game text-4xl text-[#3E2723]">
+                        점수 : <span id="finalScoreText" class="text-red-600">0</span>점
+                    </p>
+                    <p id="bestScoreText" class="text-xs text-amber-700 font-bold mt-2">
+                        🏆 최고 기록: 0점
+                    </p>
+                </div>
+            </div>
+
+            <!-- 하단 처음으로 돌아가기 버튼 -->
+            <button type="button" onclick="quitToHome()" class="touch-btn w-full py-4 bg-[#8D5524] hover:bg-[#6F3E18] text-white font-game text-2xl rounded-2xl border-4 border-[#3E2723] shadow-[0_5px_0_#3E2723] active:translate-y-1 active:shadow-none transition">
+                처음으로 돌아가기
+            </button>
+        </section>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 4가지 장애물 데이터
+        // ==========================================
+        const TRAPS = {
+            lego: {
+                id: 'lego',
+                name: '레고 블록',
+                cost: 20,
+                damage: 1,
+                hitsLeft: 2,
+                desc: '밟으면 너무 아픈 레고! (2회 방어)',
+                color: '#EF4444'
+            },
+            dice: {
+                id: 'dice',
+                name: '미끄럼 구슬',
+                cost: 30,
+                damage: 1,
+                hitsLeft: 3,
+                desc: '도둑이 미끄러져 꽈당! (3회 방어)',
+                color: '#3B82F6'
+            },
+            star: {
+                id: 'star',
+                name: '별 압정함정',
+                cost: 50,
+                damage: 2,
+                hitsLeft: 3,
+                desc: '강력한 데미지! 튼튼한 도둑도 한방!',
+                color: '#F59E0B'
+            },
+            paint: {
+                id: 'paint',
+                name: '페인트통 슛',
+                cost: 80,
+                damage: 3,
+                hitsLeft: 4,
+                desc: '나 홀로 집에 명장면! 초강력 방어!',
+                color: '#10B981'
+            }
+        };
+
+        // 난이도 설정
+        const DIFFICULTIES = {
+            easy:   { label: '쉬움', spawnMs: 2200, speed: 0.35, startCoins: 120 },
+            normal: { label: '보통', spawnMs: 1650, speed: 0.52, startCoins: 100 },
+            hard:   { label: '어려움', spawnMs: 1150, speed: 0.75, startCoins: 80 }
+        };
+
+        // ==========================================
+        // 2. 게임 상태 변수
+        // ==========================================
+        let currentDifficulty = 'normal';
+        let score = 0;
+        let bestScore = parseInt(localStorage.getItem('winterchr_best_score') || '0', 10);
+        let hearts = 5;
+        let coins = 100;
+        let selectedTrapId = 'lego';
+
+        // 웨이브 & 메가 보스 상태 변수
+        let wave = 1;
+        let waveSpawnedCount = 0;
+        let waveDefeatedCount = 0;
+        let waveTargetCount = 5;
+        let bossSpawnedThisWave = false;
+
+        // 보유 중인 장애물 재고
+        let trapInventory = { lego: 3, dice: 2, star: 1, paint: 0 };
+
+        // 3개 통로(레인)에 설치된 장애물 상태: null 또는 { type, hp, damage }
+        let laneTraps = [null, null, null];
+
+        // 활성 도둑 목록: { id, lane, progress(0~100), hp, maxHp, isBig, isMegaBoss }
+        let thieves = [];
+        let thiefIdCounter = 1;
+
+        let gameLoopTimer = null;
+        let spawnTimer = null;
+        let feedbackTimer = null;
+        let isPlaying = false;
+        let isPaused = false;
+
+        // ==========================================
+        // 3. Tone.js 효과음 시스템
+        // ==========================================
+        let synth = null;
+        function playSound(type) {
+            try {
+                if (!synth && typeof Tone !== 'undefined') {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.15 }
+                    }).toDestination();
+                }
+                if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (!synth) return;
+
+                if (type === 'place') synth.triggerAttackRelease("E5", "32n");
+                else if (type === 'hit') synth.triggerAttackRelease(["C5", "G5"], "16n");
+                else if (type === 'miss') synth.triggerAttackRelease(["A3", "Eb3"], "8n");
+                else if (type === 'buy') synth.triggerAttackRelease(["G5", "B5", "D6"], "16n");
+                else if (type === 'boss') {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease("C3", "8n", now);
+                    synth.triggerAttackRelease("G2", "8n", now + 0.15);
+                    synth.triggerAttackRelease("C3", "4n", now + 0.3);
+                }
+                else if (type === 'gameover') {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease("E4", "8n", now);
+                    synth.triggerAttackRelease("D4", "8n", now + 0.15);
+                    synth.triggerAttackRelease("C4", "4n", now + 0.3);
+                }
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 4. 게임 설명 & 상점 모달 열기/닫기
+        // ==========================================
+        function toggleGuideModal() {
+            const modal = document.getElementById('guideModal');
+            modal.classList.toggle('hidden');
+            playSound('place');
+        }
+
+        function handleShopToggle(event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            toggleShopModal();
+        }
+
+        function toggleShopModal() {
+            if (!isPlaying) return;
+            const modal = document.getElementById('shopModal');
+            const isOpening = modal.classList.contains('hidden');
+            
+            if (isOpening) {
+                isPaused = true;
+                renderShopItems();
+                modal.classList.remove('hidden');
+                playSound('place');
+            } else {
+                isPaused = false;
+                modal.classList.add('hidden');
+                playSound('place');
+            }
+        }
+
+        function renderShopItems() {
+            updateHUD();
+            const listEl = document.getElementById('shopItemsList');
+            listEl.innerHTML = Object.values(TRAPS).map(trap => {
+                const count = trapInventory[trap.id] || 0;
+                const canAfford = coins >= trap.cost;
+                return `
+                    <div class="flex items-center justify-between bg-white p-2.5 rounded-2xl border-2 border-[#4E342E]">
+                        <div class="flex items-center gap-2.5">
+                            <div class="bg-[#FAF3EB] p-1.5 rounded-xl border border-[#4E342E]/30">
+                                ${getTrapSVG(trap.id, 36)}
+                            </div>
+                            <div class="text-left">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-game text-base text-[#3E2723]">${trap.name}</span>
+                                    <span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">보유 ${count}개</span>
+                                </div>
+                                <p class="text-[11px] text-[#6D4C41]">${trap.desc}</p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="buyTrap('${trap.id}')" ${!canAfford ? 'disabled' : ''} class="touch-btn px-3 py-2 rounded-xl font-game text-sm border-2 border-[#3E2723] transition active:scale-95 ${canAfford ? 'bg-amber-400 hover:bg-amber-500 text-[#3E2723] shadow-sm' : 'bg-gray-200 text-gray-400 border-gray-300 cursor-not-allowed'}">
+                            ${trap.cost}P 구매
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function buyTrap(trapId) {
+            const trap = TRAPS[trapId];
+            if (!trap || coins < trap.cost) return;
+
+            coins -= trap.cost;
+            trapInventory[trapId] = (trapInventory[trapId] || 0) + 1;
+            selectedTrapId = trapId;
+
+            playSound('buy');
+            renderShopItems();
+            renderToolbar();
+        }
+
+        // ==========================================
+        // 5. SVG 일러스트 생성 헬퍼
+        // ==========================================
+        function getTrapSVG(typeId, size = 44) {
+            if (typeId === 'lego') {
+                return `<svg class="pointer-events-none" width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+                    <rect x="8" y="18" width="32" height="20" rx="3" fill="#EF4444" stroke="#3E2723" stroke-width="3"/>
+                    <rect x="13" y="12" width="8" height="6" rx="1.5" fill="#EF4444" stroke="#3E2723" stroke-width="2.5"/>
+                    <rect x="27" y="12" width="8" height="6" rx="1.5" fill="#EF4444" stroke="#3E2723" stroke-width="2.5"/>
+                    <line x1="12" y1="23" x2="36" y2="23" stroke="#FCA5A5" stroke-width="2" stroke-linecap="round"/>
+                </svg>`;
+            }
+            if (typeId === 'dice') {
+                return `<svg class="pointer-events-none" width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+                    <circle cx="16" cy="31" r="9" fill="#3B82F6" stroke="#3E2723" stroke-width="2.5"/>
+                    <circle cx="13" cy="28" r="2.5" fill="#93C5FD"/>
+                    <circle cx="32" cy="30" r="10" fill="#60A5FA" stroke="#3E2723" stroke-width="2.5"/>
+                    <circle cx="29" cy="27" r="3" fill="#DBEAFE"/>
+                    <circle cx="23" cy="17" r="8" fill="#2563EB" stroke="#3E2723" stroke-width="2.5"/>
+                    <circle cx="21" cy="15" r="2" fill="#93C5FD"/>
+                </svg>`;
+            }
+            if (typeId === 'star') {
+                return `<svg class="pointer-events-none" width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+                    <path d="M24 6L29.2 17.5L41.5 19L32.4 27.6L34.8 39.8L24 33.8L13.2 39.8L15.6 27.6L6.5 19L18.8 17.5L24 6Z" fill="#FACC15" stroke="#3E2723" stroke-width="2.8" stroke-linejoin="round"/>
+                    <circle cx="24" cy="24" r="3.5" fill="#DC2626" stroke="#3E2723" stroke-width="2"/>
+                </svg>`;
+            }
+            if (typeId === 'paint') {
+                return `<svg class="pointer-events-none" width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+                    <path d="M12 18C12 10 36 10 36 18" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/>
+                    <rect x="13" y="17" width="22" height="23" rx="3" fill="#9CA3AF" stroke="#3E2723" stroke-width="2.8"/>
+                    <path d="M13 18H35V24C35 26 32 26 32 23C32 21 29 21 29 25C29 28 25 28 25 23C25 20 21 20 21 24C21 27 17 27 17 22C17 20 13 20 13 22V18Z" fill="#10B981"/>
+                    <rect x="13" y="17" width="22" height="4" rx="1.5" fill="#E5E7EB" stroke="#3E2723" stroke-width="2"/>
+                </svg>`;
+            }
+            return '';
+        }
+
+        function getThiefSVG(isBig = false, isMegaBoss = false) {
+            if (isMegaBoss) {
+                return `
+                    <svg class="w-28 h-28 animate-thief drop-shadow-xl pointer-events-none" viewBox="0 0 90 90" fill="none">
+                        <path d="M25 18L30 8L38 15L45 6L52 15L60 8L65 18H25Z" fill="#FACC15" stroke="#3E2723" stroke-width="2.5" stroke-linejoin="round"/>
+                        <path d="M52 38C70 30 84 44 80 64C76 80 56 80 46 66Z" fill="#D97706" stroke="#3E2723" stroke-width="3"/>
+                        <text x="58" y="60" fill="#FEF08A" font-size="14" font-weight="bold">$</text>
+                        <rect x="20" y="40" width="32" height="30" rx="9" fill="#111827" stroke="#3E2723" stroke-width="3"/>
+                        <line x1="21" y1="49" x2="51" y2="49" stroke="#FACC15" stroke-width="2.5"/>
+                        <line x1="21" y1="58" x2="51" y2="58" stroke="#FACC15" stroke-width="2.5"/>
+                        <path d="M28 70L24 85" stroke="#3E2723" stroke-width="4.5" stroke-linecap="round"/>
+                        <path d="M44 70L48 85" stroke="#3E2723" stroke-width="4.5" stroke-linecap="round"/>
+                        <circle cx="36" cy="27" r="13" fill="#FDBA74" stroke="#3E2723" stroke-width="3"/>
+                        <path d="M23 23C23 14 49 14 49 23H23Z" fill="#7F1D1D" stroke="#3E2723" stroke-width="2.5"/>
+                        <rect x="23" y="22" width="26" height="8" rx="4" fill="#991B1B"/>
+                        <circle cx="30" cy="26" r="2" fill="#FEF08A"/>
+                        <circle cx="42" cy="26" r="2" fill="#FEF08A"/>
+                    </svg>
+                `;
+            }
+            const scale = isBig ? 'w-20 h-20' : 'w-16 h-16';
+            const hatColor = isBig ? '#7C3AED' : '#DC2626';
+            return `
+                <svg class="${scale} animate-thief drop-shadow-md pointer-events-none" viewBox="0 0 80 80" fill="none">
+                    <path d="M46 34C60 28 72 38 69 54C66 66 50 66 42 56Z" fill="#A16207" stroke="#3E2723" stroke-width="2.5"/>
+                    <rect x="22" y="36" width="22" height="24" rx="7" fill="#1F2937" stroke="#3E2723" stroke-width="2.5"/>
+                    <line x1="23" y1="43" x2="43" y2="43" stroke="white" stroke-width="2"/>
+                    <line x1="23" y1="50" x2="43" y2="50" stroke="white" stroke-width="2"/>
+                    <path d="M27 60L23 73" stroke="#3E2723" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M39 60L43 73" stroke="#3E2723" stroke-width="3.5" stroke-linecap="round"/>
+                    <circle cx="33" cy="24" r="11" fill="#FDE68A" stroke="#3E2723" stroke-width="2.5"/>
+                    <path d="M22 21C22 12 44 12 44 21H22Z" fill="${hatColor}" stroke="#3E2723" stroke-width="2.5"/>
+                    <rect x="22" y="20" width="22" height="6.5" rx="3" fill="#111827"/>
+                    <circle cx="28" cy="23.2" r="1.5" fill="white"/>
+                    <circle cx="38" cy="23.2" r="1.5" fill="white"/>
+                </svg>
+            `;
+        }
+
+        // ==========================================
+        // 6. 화면 1: 난이도 선택 및 게임 시작 / 종료
+        // ==========================================
+        function selectDifficulty(diff) {
+            currentDifficulty = diff;
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.classList.remove('border-red-600', 'bg-red-50');
+                btn.classList.add('border-[#4E342E]', 'bg-[#FFF8E7]');
+            });
+            const active = document.getElementById(`diff-${diff}`);
+            active.classList.remove('border-[#4E342E]', 'bg-[#FFF8E7]');
+            active.classList.add('border-red-600', 'bg-red-50');
+            playSound('place');
+        }
+
+        function startGame() {
+            const cfg = DIFFICULTIES[currentDifficulty];
+            score = 0;
+            hearts = 5;
+            coins = cfg.startCoins;
+            selectedTrapId = 'lego';
+            trapInventory = { lego: 3, dice: 2, star: 1, paint: 1 };
+            laneTraps = [null, null, null];
+            thieves = [];
+            isPlaying = true;
+            isPaused = false;
+
+            // 웨이브 초기화
+            wave = 1;
+            waveSpawnedCount = 0;
+            waveDefeatedCount = 0;
+            waveTargetCount = 5;
+            bossSpawnedThisWave = false;
+
+            // 화면 전환
+            document.getElementById('guideModal').classList.add('hidden');
+            document.getElementById('shopModal').classList.add('hidden');
+            document.getElementById('screenStart').classList.add('hidden');
+            document.getElementById('screenGameOver').classList.add('hidden');
+            document.getElementById('screenPlay').classList.remove('hidden');
+
+            updateHUD();
+            renderLanes();
+            renderToolbar();
+            playSound('buy');
+
+            // 첫 도둑 즉시 1명 등장
+            spawnThief();
+
+            // 주기적 도둑 스폰 & 프레임 업데이트 시작
+            clearInterval(spawnTimer);
+            clearInterval(gameLoopTimer);
+            spawnTimer = setInterval(spawnThief, cfg.spawnMs);
+            gameLoopTimer = setInterval(updateGameLoop, 30);
+        }
+
+        function triggerGameOver() {
+            isPlaying = false;
+            clearInterval(spawnTimer);
+            clearInterval(gameLoopTimer);
+
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('winterchr_best_score', String(bestScore));
+            }
+
+            document.getElementById('finalWaveText').textContent = `WAVE ${wave}`;
+            document.getElementById('finalScoreText').textContent = score;
+            document.getElementById('bestScoreText').textContent = `🏆 최고 기록: ${bestScore}점`;
+
+            document.getElementById('shopModal').classList.add('hidden');
+            document.getElementById('screenPlay').classList.add('hidden');
+            document.getElementById('screenGameOver').classList.remove('hidden');
+
+            playSound('gameover');
+        }
+
+        function quitToHome() {
+            isPlaying = false;
+            isPaused = false;
+            clearInterval(spawnTimer);
+            clearInterval(gameLoopTimer);
+
+            document.getElementById('shopModal').classList.add('hidden');
+            document.getElementById('screenPlay').classList.add('hidden');
+            document.getElementById('screenGameOver').classList.add('hidden');
+            document.getElementById('screenStart').classList.remove('hidden');
+            playSound('place');
+        }
+
+        // ==========================================
+        // 7. HUD, 레인(통로), 툴바 렌더링 및 즉각 터치(Pointer) 처리
+        // ==========================================
+        function updateHUD() {
+            const heartsEl = document.getElementById('heartsContainer');
+            let heartsHTML = '';
+            for (let i = 0; i < 5; i++) {
+                if (i < hearts) {
+                    heartsHTML += `<span class="text-lg sm:text-xl transition-transform">❤️</span>`;
+                } else {
+                    heartsHTML += `<span class="text-lg sm:text-xl opacity-25">🤍</span>`;
+                }
+            }
+            heartsEl.innerHTML = heartsHTML;
+
+            const waveBadgeEl = document.getElementById('waveBadge');
+            const alertEl = document.getElementById('intruderAlert');
+            const isBossWave = (wave % 5 === 0);
+
+            if (waveBadgeEl) {
+                waveBadgeEl.innerHTML = isBossWave
+                    ? `<span>👑 WAVE ${wave} (BOSS)</span>`
+                    : `<span>🌊 WAVE ${wave}</span>`;
+                waveBadgeEl.className = isBossWave
+                    ? 'inline-flex items-center gap-1 bg-purple-800 text-amber-300 text-xs font-game px-2.5 py-1 rounded-xl border-2 border-amber-400 shadow animate-pulse'
+                    : 'inline-flex items-center gap-1 bg-[#3E2723] text-amber-300 text-xs font-game px-2.5 py-1 rounded-xl border border-amber-400 shadow';
+            }
+
+            if (alertEl) {
+                alertEl.innerHTML = isBossWave
+                    ? `<span>⚠️ 메가 보스 출현!</span>`
+                    : `<span>🚨 침입 중!</span>`;
+            }
+
+            document.getElementById('scoreDisplay').textContent = String(score).padStart(4, '0');
+            document.getElementById('coinDisplay').textContent = `${coins}P`;
+            const modalCoin = document.getElementById('modalCoinDisplay');
+            if (modalCoin) modalCoin.textContent = `보유: ${coins}P`;
+        }
+
+        function renderLanes() {
+            const container = document.getElementById('lanesContainer');
+            container.innerHTML = [0, 1, 2].map(laneIdx => {
+                const placed = laneTraps[laneIdx];
+                return `
+                    <button type="button" onpointerdown="handleLaneTouch(event, ${laneIdx})" class="touch-lane relative w-full h-full border-2 border-dashed border-[#4E342E]/50 active:border-red-500 bg-white/15 active:bg-white/40 rounded-2xl flex flex-col items-center justify-end pb-8 transition focus:outline-none">
+                        <span class="absolute top-2 text-[10px] font-bold text-[#3E2723]/80 bg-white/75 px-2 py-0.5 rounded-full pointer-events-none">
+                            통로 ${laneIdx + 1}
+                        </span>
+                        
+                        ${placed ? `
+                            <div class="flex flex-col items-center animate-bounce pointer-events-none">
+                                ${getTrapSVG(placed.type, 50)}
+                                <span class="mt-1 px-2 py-0.5 bg-[#3E2723] text-white text-[10px] font-bold rounded-full">
+                                    내구도 ${placed.hp}
+                                </span>
+                            </div>
+                        ` : `
+                            <div class="text-center opacity-80 px-1 pointer-events-none">
+                                <span class="block text-xl">➕</span>
+                                <span class="text-[10px] font-bold text-[#3E2723]">장애물 설치</span>
+                            </div>
+                        `}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // 하단 장애물 툴바 즉각 터치 핸들러
+        function handleToolTouch(event, trapId) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            selectTrapTool(trapId);
+        }
+
+        // 하단 장애물 툴바 선택 함수
+        function selectTrapTool(trapId) {
+            selectedTrapId = trapId;
+            playSound('place');
+            renderToolbar();
+        }
+
+        // 하단 4가지 장애물 버튼 렌더링
+        function renderToolbar() {
+            const toolbar = document.getElementById('trapToolbar');
+            toolbar.innerHTML = Object.values(TRAPS).map(trap => {
+                const count = trapInventory[trap.id] || 0;
+                const isSelected = selectedTrapId === trap.id;
+                return `
+                    <button type="button" onpointerdown="handleToolTouch(event, '${trap.id}')" class="touch-btn relative flex flex-col items-center justify-center p-1.5 rounded-xl border-2 transition active:scale-95 ${isSelected ? 'bg-amber-100 border-amber-400 shadow-md -translate-y-0.5' : 'bg-[#FAF3EB] border-[#3E2723] opacity-90 hover:opacity-100'}">
+                        <span class="pointer-events-none absolute -top-2 -right-1.5 bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full border border-[#3E2723]">
+                            ${count}
+                        </span>
+                        ${getTrapSVG(trap.id, 32)}
+                        <span class="pointer-events-none font-game text-[11px] text-[#3E2723] mt-0.5 leading-tight truncate w-full text-center">
+                            ${trap.name}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // 통로 즉각 터치 핸들러 (터치 씹힘/지연 원천 차단)
+        function handleLaneTouch(event, laneIdx) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            placeTrapOnLane(laneIdx);
+        }
+
+        // 통로 터치/클릭 시 선택한 장애물 설치 + 같은 함정/다른 함정 모두 내구도 누적
+        function placeTrapOnLane(laneIdx) {
+            if (!isPlaying || isPaused) return;
+
+            // 손 움직임 애니메이션 트리거
+            const handEl = document.getElementById(laneIdx === 0 ? 'leftHand' : 'rightHand');
+            if (handEl) {
+                handEl.classList.remove('animate-hand');
+                void handEl.offsetWidth;
+                handEl.classList.add('animate-hand');
+            }
+
+            const count = trapInventory[selectedTrapId] || 0;
+            if (count <= 0) {
+                showFloatingFeedback('재고 부족! 상점에서 구매하세요', 'bg-amber-400 text-[#3E2723]');
+                return;
+            }
+
+            const trapInfo = TRAPS[selectedTrapId];
+            const existingTrap = laneTraps[laneIdx];
+
+            trapInventory[selectedTrapId] -= 1;
+
+            if (existingTrap) {
+                // 이미 장애물이 설치되어 있으면 같은 종류든 다른 종류든 기존 내구도에 누적!
+                const accumulatedHp = existingTrap.hp + trapInfo.hitsLeft;
+                const isChangedType = existingTrap.type !== trapInfo.id;
+
+                laneTraps[laneIdx] = {
+                    type: trapInfo.id,
+                    hp: accumulatedHp,
+                    damage: trapInfo.damage
+                };
+
+                if (isChangedType) {
+                    showFloatingFeedback(`🔄 ${trapInfo.name} 교체 & 내구도 +${trapInfo.hitsLeft} 누적! (총 ${accumulatedHp})`, 'bg-purple-600 text-white');
+                } else {
+                    showFloatingFeedback(`🛡️ ${trapInfo.name} 내구도 +${trapInfo.hitsLeft} 누적! (총 ${accumulatedHp})`, 'bg-blue-500 text-white');
+                }
+            } else {
+                // 빈 통로에 새로 설치
+                laneTraps[laneIdx] = {
+                    type: trapInfo.id,
+                    hp: trapInfo.hitsLeft,
+                    damage: trapInfo.damage
+                };
+            }
+
+            playSound('place');
+            renderLanes();
+            renderToolbar();
+        }
+
+        function showFloatingFeedback(text, colorClass) {
+            const container = document.getElementById('floatingFeedback');
+            const badge = document.getElementById('feedbackBadge');
+            if (!container || !badge) return;
+
+            badge.textContent = text;
+            badge.className = `inline-block font-game text-lg sm:text-xl px-4 py-1.5 rounded-2xl border-4 border-[#3E2723] shadow-xl ${colorClass}`;
+            
+            container.classList.remove('hidden');
+            container.classList.remove('animate-hit');
+            void container.offsetWidth;
+            container.classList.add('animate-hit');
+
+            clearTimeout(feedbackTimer);
+            feedbackTimer = setTimeout(() => {
+                container.classList.add('hidden');
+            }, 950);
+        }
+
+        // ==========================================
+        // 8. 도둑 생성, 이동 및 충돌 규칙
+        // ==========================================
+        function advanceWaveIfReady() {
+            if (wave % 5 === 0) {
+                if (bossSpawnedThisWave && thieves.length === 0) {
+                    wave += 1;
+                    waveSpawnedCount = 0;
+                    waveDefeatedCount = 0;
+                    waveTargetCount = 5 + Math.floor(wave * 1.2);
+                    bossSpawnedThisWave = false;
+                    updateHUD();
+                    showFloatingFeedback(`🎉 WAVE ${wave} 시작!`, 'bg-emerald-500 text-white');
+                }
+            } else {
+                if (waveSpawnedCount >= waveTargetCount && thieves.length === 0) {
+                    wave += 1;
+                    waveSpawnedCount = 0;
+                    waveDefeatedCount = 0;
+                    waveTargetCount = 5 + Math.floor(wave * 1.2);
+                    bossSpawnedThisWave = false;
+                    updateHUD();
+                    if (wave % 5 === 0) {
+                        showFloatingFeedback(`👑 WAVE ${wave} 메가 보스 경보!`, 'bg-purple-700 text-amber-300');
+                    } else {
+                        showFloatingFeedback(`🌊 WAVE ${wave} 돌파!`, 'bg-emerald-500 text-white');
+                    }
+                }
+            }
+        }
+
+        function spawnThief() {
+            if (!isPlaying || isPaused) return;
+
+            // 5웨이브마다 메가 보스 등장 (체력 20 고정)
+            if (wave % 5 === 0) {
+                if (!bossSpawnedThisWave) {
+                    bossSpawnedThisWave = true;
+                    const lane = Math.floor(Math.random() * 3);
+                    const bossMaxHp = 20;
+
+                    thieves.push({
+                        id: thiefIdCounter++,
+                        lane: lane,
+                        progress: 0,
+                        hp: bossMaxHp,
+                        maxHp: bossMaxHp,
+                        isBig: true,
+                        isMegaBoss: true
+                    });
+
+                    playSound('boss');
+                    showFloatingFeedback(`⚠️ WAVE ${wave} 메가 보스 등장! (HP 20)`, 'bg-purple-700 text-amber-300');
+                }
+                return;
+            }
+
+            if (waveSpawnedCount >= waveTargetCount) return;
+
+            waveSpawnedCount += 1;
+            const lane = Math.floor(Math.random() * 3);
+            const isBig = wave >= 2 && Math.random() < Math.min(0.45, 0.15 + wave * 0.04);
+            const maxHp = isBig ? 2 : 1;
+
+            thieves.push({
+                id: thiefIdCounter++,
+                lane: lane,
+                progress: 0,
+                hp: maxHp,
+                maxHp: maxHp,
+                isBig: isBig,
+                isMegaBoss: false
+            });
+        }
+
+        function updateGameLoop() {
+            if (!isPlaying || isPaused) return;
+            const cfg = DIFFICULTIES[currentDifficulty];
+            const layer = document.getElementById('thievesLayer');
+
+            const waveSpeedBonus = Math.min(0.35, (wave - 1) * 0.025);
+
+            for (let i = thieves.length - 1; i >= 0; i--) {
+                const t = thieves[i];
+                // 메가 보스 이동 속도를 일반 도둑보다 더 빠르게(1.2배) 설정
+                const moveSpeed = t.isMegaBoss
+                    ? (cfg.speed + waveSpeedBonus) * 1.2
+                    : (cfg.speed + waveSpeedBonus);
+                t.progress += moveSpeed;
+
+                // 장애물 위치(약 74% 지점)에 도달했을 때 충돌 판정
+                const placedTrap = laneTraps[t.lane];
+                if (placedTrap && t.progress >= 72 && t.progress <= 86) {
+                    const dmg = placedTrap.damage || 1;
+                    t.hp -= dmg;
+                    placedTrap.hp -= 1;
+
+                    if (placedTrap.hp <= 0) {
+                        laneTraps[t.lane] = null;
+                    }
+                    renderLanes();
+
+                    if (t.hp <= 0) {
+                        // 도둑 제압 성공!
+                        thieves.splice(i, 1);
+                        waveDefeatedCount += 1;
+
+                        const gainScore = t.isMegaBoss ? 1000 : (t.isBig ? 200 : 100);
+                        const gainCoins = t.isMegaBoss ? 150 : (t.isBig ? 25 : 15);
+                        score += gainScore;
+                        coins += gainCoins;
+
+                        playSound('hit');
+                        showFloatingFeedback(
+                            t.isMegaBoss ? `👑 보스 격파! +${gainScore}점 & +${gainCoins}P` : `HIT! +${gainScore}점 (+${gainCoins}P)`,
+                            'bg-emerald-500 text-white'
+                        );
+                        updateHUD();
+                        advanceWaveIfReady();
+                        continue;
+                    } else {
+                        // 체력이 남은 도둑 뒤로 튕겨내기
+                        t.progress -= t.isMegaBoss ? 12 : 18;
+                        playSound('hit');
+                        showFloatingFeedback(
+                            t.isMegaBoss ? `💥 보스 타격! (남은 체력 ${t.hp})` : '쾅! 한 번 더!',
+                            'bg-amber-400 text-[#3E2723]'
+                        );
+                    }
+                }
+
+                // 집 안 방어선 돌파(100% 도달) -> 하트 차감
+                if (t.progress >= 100) {
+                    thieves.splice(i, 1);
+                    const heartLoss = t.isMegaBoss ? 2 : 1;
+                    hearts = Math.max(0, hearts - heartLoss);
+
+                    playSound('miss');
+                    showFloatingFeedback(
+                        t.isMegaBoss ? '😱 보스 침입! 하트 -2!' : 'MISS! 도둑 침입!',
+                        'bg-red-600 text-white'
+                    );
+                    updateHUD();
+
+                    if (hearts <= 0) {
+                        triggerGameOver();
+                        return;
+                    }
+                    advanceWaveIfReady();
+                }
+            }
+
+            // 화면에 도둑 렌더링
+            layer.innerHTML = thieves.map(t => {
+                const leftPercent = (t.lane * 33.333) + 16.666;
+                const topPercent = Math.min(82, t.progress * 0.78);
+                return `
+                    <div style="left: ${leftPercent}%; top: ${topPercent}%; transform: translate(-50%, -20%);" class="absolute flex flex-col items-center pointer-events-none transition-none">
+                        ${t.maxHp > 1 ? `
+                            <div class="mb-0.5 px-1.5 py-0.2 bg-black/75 text-white text-[10px] font-bold rounded-full border border-white/40">
+                                HP ${t.hp}/${t.maxHp}
+                            </div>
+                        ` : ''}
+                        ${getThiefSVG(t.isBig, t.isMegaBoss)}
+                    </div>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
