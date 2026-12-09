@@ -288,7 +288,7 @@ function updateRateBtn(){
 }
 function closeApp(){
   if(!current) return;
-  clearInterval(tick); current = null;
+  clearInterval(tick); current = null; $('toast').hidden = true;
   $('frameBox').replaceChildren(); $('viewer').hidden = true; $('modal').hidden = true;
   render();
 }
@@ -298,10 +298,16 @@ function toast(msg){
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3500);
 }
-addEventListener('popstate', () => {                                                        // 태블릿의 뒤로 가기
+let fwd = false;
+addEventListener('popstate', e => {                                                         // 태블릿의 뒤로 가기
   if(!current) return closeApp();
-  history.pushState({app:1}, '');                                                           // 앱 화면에 그대로 머물고 안내만 보여 줌
+  if(fwd){ fwd = false; return; }                                                           // 우리가 '앞으로'로 돌아온 것
   toast('앱 전시장으로 나가려면 왼쪽 위의 ‘← 목록’ 버튼을 누르세요.');
+  if(e.state && e.state.app) return;                                                        // 앱 화면 칸이면 그대로 머묾
+  // 목록 칸으로 물러났으므로, 새 칸을 만들지 않고 '앞으로'로 앱 화면 칸에 돌아옴
+  // (사용자 조작 없이 새로 만든 칸은 브라우저가 건너뛰어 사이트 밖으로 나가질 수 있음)
+  fwd = true; history.forward();
+  setTimeout(() => { fwd = false; if(current && !(history.state && history.state.app)) history.pushState({app:1}, ''); }, 400);   // 앞으로 갈 칸이 없을 때만 대비
 });
 
 /* ---------- 별점 ---------- */
